@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "천장",
  "view_gfx.cat.stair": "계단",
  "view_gfx.cat.railing": "난간",
- "view_gfx.cat.mep_run": "MEP 배관/덕트",
+ "view_gfx.cat.mep_run": "MEP 배관 경로",
  "view_gfx.cat.comp": "구성요소",
  "view_gfx.cat.shaft": "샤프트",
  "view_gfx.cat.mass": "매스",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "템플릿은 일부 속성을 제어: “(템플릿)”으로 표시되며 템플릿에서 변경",
  "view_props.by_template": "{value} (템플릿)",
  "view_props.refused": "뷰 속성이 변경되지 않음: {why}",
- "view_gfx.cat.group": "그룹"
+ "view_gfx.cat.group": "그룹",
+ "view_gfx.tpl.save_first": "먼저 템플릿을 저장하세요. 저장하지 않은 변경 사항이 있습니다.",
+ "view_gfx.tpl.applied_locked": "적용했습니다. 연결된 템플릿이 잠근 설정이 유지된 뷰: {n}."
 }

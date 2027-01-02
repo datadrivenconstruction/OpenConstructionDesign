@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Δεν υπάρχουν ακόμη σενάρια",
  "view_cmds.scripts.empty_hint": "Ένα σενάριο είναι αρχείο επεξεργασίας (φάκελος JSON). Προσθέστε ένα με Προσθήκη σεναρίου· αντιγράφεται σε αυτόν τον φάκελο.",
  "view_cmds.scripts.pick": "Επιλέξτε ένα σενάριο στη λίστα",
- "view_cmds.scripts.blocked": "Αυτό το σενάριο δεν μπορεί να διαβαστεί",
+ "view_cmds.scripts.blocked": "Αυτό το σενάριο δεν μπορεί να διαβαστεί. Επιλέξτε άλλο σενάριο.",
  "view_cmds.scripts.unreadable": "Το σενάριο δεν διαβάστηκε: {e}",
  "view_cmds.scripts.group": "{title}: {n} λειτουργίες",
  "view_cmds.scripts.counts": "δημιουργεί {new}, αλλάζει {changed}, διαγράφει {deleted}",

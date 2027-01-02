@@ -224,3 +224,30 @@ fn a_cancel_after_the_work_takes_the_step_back_and_the_clock_there_does_not() {
     let o = r.call("create_elements", &wall);
     assert!(!o.is_error && r.core_mut().plan.items.len() == 1, "{}", o.text);
 }
+
+/// A number that is no element, a level by a wrong name and a length with its unit: each refusal
+/// says how to send it right.
+#[test]
+fn a_refusal_of_any_tool_says_how_to_correct_it() {
+    let mut r = run("elsewhere");
+    let w = made(&mut r, "wall", json!([{"a": [0, 0], "b": [6, 0]}]));
+    let o = r.call("delete_elements", &json!({"title": "t", "target": {"refs": ["wall:987"]}}));
+    assert!(o.is_error, "{}", o.text);
+    let v: J = serde_json::from_str(&o.text).unwrap();
+    let hint = v["hint"].as_str().unwrap_or_default();
+    assert!(hint.contains("wall:987 is not in the project (1 of wall are") && hint.contains("query_elements"), "{v}");
+    // doors and windows share a table: the refusal counts the kind that was named
+    made(&mut r, "door", json!([{"wall": w["created"][0], "along": 1.0, "width": 0.9, "height": 2.1}]));
+    let o = r.call("delete_elements", &json!({"title": "t", "target": {"refs": ["window:987"]}}));
+    assert!(o.is_error && o.text.contains("(0 of window are"), "{}", o.text);
+    let (err, v) = call(&mut r, "wall", json!([{"a": [0, 5], "b": [6, 5], "height": "2750 mm"}]));
+    assert!(err && v["hint"].as_str().unwrap_or_default().contains("send 2.75"), "{v}");
+    let (err, v) = call(&mut r, "wall", json!([{"a": [0, 5], "b": [6, 5], "height": 2.75}]));
+    assert!(!err, "the hint is a call that passes: {v}");
+    let c = r.core_mut();
+    let name = c.ed.levels()[0].1.clone();
+    let args = json!({"level": format!("{name}x"), "depth": 3000});
+    let said = crate::ai::advice::elsewhere(c, "some_tool", &args, "no level", false).unwrap();
+    assert!(said.hint.contains(&name) && !said.hint.contains("millimetres"), "{said:?}");
+    assert_eq!(said.args.unwrap()["level"], json!(name));
+}

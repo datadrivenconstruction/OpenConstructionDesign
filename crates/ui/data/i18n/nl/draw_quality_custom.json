@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Toepassen, of verwerpen?",
  "draw_quality.halftone": "{category} halftoon",
  "draw_quality.styles.name": "Lijnstijlen",
- "draw_quality.styles.other_level": "Niet-opgeslagen stijlwijzigingen van verdieping {level}: pas ze toe of draai ze terug om deze verdieping te bewerken."
+ "draw_quality.styles.other_level": "Niet-opgeslagen stijlwijzigingen van verdieping {level}: pas ze toe of draai ze terug om deze verdieping te bewerken.",
+ "draw_quality.range.other_level": "Niet-opgeslagen weergavebereik van verdieping {level}: pas het toe of draai het terug om deze verdieping te bewerken."
 }

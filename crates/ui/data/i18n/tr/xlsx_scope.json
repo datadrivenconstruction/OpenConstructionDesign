@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "akslar",
  "xlsx_scope.nothing_selected": "Hiçbir şey seçili değil: önce öğeleri seçin veya başka bir kapsam seçin.",
  "xlsx_scope.no_categories": "En az bir kategori işaretleyin.",
- "xlsx_scope.no_level": "Etkin kat bulunamadı.",
+ "xlsx_scope.no_level": "Etkin kat bulunamadı. Bir kat seçip yeniden dışa aktarın.",
  "xlsx_scope.export": "Dışa aktar",
  "xlsx_scope.preview_scope": "Dışa aktarılan kapsam: {scope}. Kapsam dışındaki öğeler asla değiştirilmez veya silinmez."
 }

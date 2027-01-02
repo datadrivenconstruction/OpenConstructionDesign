@@ -7,7 +7,7 @@
  "browser.place": "Umieść na arkuszu",
  "sheets.tab": "Arkusz · {number} {name}",
  "sheets.err.no_number": "Numer arkusza jest pusty",
- "sheets.err.not_created": "arkusz nie został utworzony",
+ "sheets.err.not_created": "arkusz nie został utworzony. Spróbuj ponownie; jeśli się powtórzy, zgłoś to z Pomocy.",
  "sheets.default_set": "Wydanie",
  "sheets.default_name": "Arkusz",
  "sheets.print.none": "brak arkuszy do wydruku",

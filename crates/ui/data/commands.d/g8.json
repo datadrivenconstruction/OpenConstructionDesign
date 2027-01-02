@@ -274,7 +274,7 @@
  },
  {
   "id": "view.orbit_center",
-  "icon": "",
+  "icon": "orbit-center",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "view",
@@ -286,7 +286,7 @@
  },
  {
   "id": "view.orbit_auto",
-  "icon": "",
+  "icon": "orbit-auto",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "view",

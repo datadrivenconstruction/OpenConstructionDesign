@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Exportă raportul…",
  "req.exported": "Raport salvat",
- "req.failed": "Verificarea nu a putut rula.",
+ "req.failed": "Verificarea nu a putut rula. Încercați din nou; dacă se repetă, raportați din Ajutor.",
  "req.fix": "Creează ciorna corecțiilor ({n})",
  "req.fix_prompt": "{n} valori nu îndeplinesc cerințele de informare și au o corecție automată. Rulează check_requirements, pregătește apply_fix pentru constatările corectabile și listează restul pentru lucru manual. Elemente: {els}",
  "req.fix_tip": "Asistentul AI pregătește corecțiile automate; nimic nu se schimbă până nu aplici cartela",

@@ -1,7 +1,7 @@
 {
  "cmd.drawing.to_detail": "Plano a detalle",
  "cmd.drawing.to_detail.desc": "Convierte las primitivas de plano seleccionadas, o todo el plano de esta planta, en líneas de detalle, notas de texto y regiones sobre la planta. El plano no cambia.",
- "detail_items.st.no_drawing": "No hay plano en esta planta",
+ "detail_items.st.no_drawing": "No hay plano en este nivel",
  "detail_items.st.nothing": "Nada que convertir: no hay líneas, arcos, textos ni rellenos en las capas visibles",
  "detail_items.st.done": "Elementos de detalle añadidos: líneas {lines}, textos {texts}, regiones {regions}",
  "detail_items.st.failed": "No se pudieron añadir elementos de detalle: {e}",

@@ -6,5 +6,7 @@
  "ribbon.types.none": "Бул долбоордо азырынча түрлөр жок",
  "ribbon.types.wall": "Дубал түрлөрү",
  "ribbon.types.window": "Терезе түрлөрү",
- "ribbon.unpin": "Тез кирүү панелинен алып салуу"
+ "ribbon.unpin": "Тез кирүү панелинен алып салуу",
+ "ribbon.types.no_size": "{name} түрүнүн өлчөмү азырынча жок: жаңы элементтер {size} алат",
+ "ribbon.types.gone": "{name} түрү долбоордо жок болуп калды: курал эми {other} колдонот"
 }

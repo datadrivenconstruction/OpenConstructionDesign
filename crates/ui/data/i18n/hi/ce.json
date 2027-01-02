@@ -25,7 +25,7 @@
  "ce.f.max_drop": "वोल्टेज ड्रॉप सीमा",
  "ce.devices": "डिवाइस लोड",
  "ce.device": "घटक:{comp} {connector}",
- "ce.reset": "परिवार मान",
+ "ce.reset": "फ़ैमिली मान",
  "ce.totals": "भार {load} W, मार्ग {len} m",
  "ce.rules": "नियम जाँच",
  "ce.apply": "लागू करें",

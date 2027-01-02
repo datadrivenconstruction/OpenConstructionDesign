@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Wcześniejsza wersja odczytała ciężary z tego pliku w złej jednostce i nie są one zapisywane: zaimportuj plik ponownie",
  "ifc_patch.reason.no_export": "Ten nowy element nie ma reprezentacji w IFC. Zapisz projekt, aby go zachować",
  "ifc_patch.reason.new_kind": "Ten nowy element nie został zapisany w pliku źródłowym. Zapisz projekt, aby go zachować, lub wyeksportuj projekt do nowego pliku IFC",
+ "ifc_patch.reason.circuits": "Obwody elektryczne tej rozdzielnicy zmieniono lub usunięto, a plik źródłowy nadal zawiera stare. Zapisz projekt, aby zachować zmianę, lub wyeksportuj projekt do nowego pliku IFC",
+ "ifc_patch.reason.zone": "Strefę tego pomieszczenia zmieniono, a plik źródłowy nie zawiera tej zmiany. Zapisz projekt, aby zachować zmianę, lub wyeksportuj projekt do nowego pliku IFC",
  "ifc_patch.reason.openings": "Otwory lub świetliki tego elementu zmieniono lub usunięto, a plik źródłowy nadal zawiera stare. Zapisz projekt, aby zachować zmianę, lub wyeksportuj projekt do nowego pliku IFC",
  "ifc_patch.reason.link": "Element jest w pliku, ale łącze do jego materiału lub typu nie jest zapisywane; jest wymieniony jako niezapisany",
  "ifc_patch.drop": "Porzuć",

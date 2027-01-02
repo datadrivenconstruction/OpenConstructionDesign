@@ -1,5 +1,5 @@
 {
- "cmd.keys.undo_import": "Den letzten Tastenimport rückgängig machen",
+ "cmd.keys.undo_import": "Tastenimport zurücknehmen",
  "keys_import.title": "„{file}“ importieren: {new} neu, {changed} geändert, {conflicts} Konflikte",
  "keys_import.none": "Diese Datei ändert nichts an Ihren Tastenkürzeln.",
  "keys_import.new_head": "Neue Tastenkürzel",

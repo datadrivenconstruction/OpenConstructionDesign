@@ -3,7 +3,7 @@
  "cmd.ann.number": "Pagnunumero",
  "hint.distribute.pick": "Ipamahagi: pumili ng pinto o bintana · Esc — lumabas",
  "hint.distribute.set": "Ipamahagi: mag-type ng bilang, Enter — ilapat · Space — pantay/hakbang · Esc — ibang opening",
- "hint.tag.first": "Tag: mag-click ng pinto, bintana, pader o kuwarto · i-drag ang tag · Delete — alisin · Esc — lumabas",
+ "hint.tag.first": "Tag: mag-click ng pinto, bintana, pader, muwebles o kuwarto · i-drag ang tag · Delete — alisin · Esc — lumabas",
  "hint.number.first": "Pagnunumero: mag-click ng mga elemento ayon sa pagkakasunod; tataas ang numero · Esc — lumabas",
  "dt.equal": "Pantay",
  "dt.step": "Hakbang",

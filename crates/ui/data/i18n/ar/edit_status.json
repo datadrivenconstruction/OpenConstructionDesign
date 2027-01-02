@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "الجدار {id}: الطبقة {l}، الجزء {k}: {e}",
  "edit_status.diag.filler": "حشوة الوصلة: {e}",
  "edit_status.corner.pinned": "الجدار #{id} مثبت: بقي في مكانه والزاوية مفتوحة",
+ "edit_status.corner.pinned_beam": "الكمرة #{id} مثبتة: بقيت في مكانها ولم تعد ترتكز على ما تحرّك",
  "edit_status.corner.join_off": "لا يُسمح للجدار #{id} بالاتصال هنا: بقي في مكانه والزاوية مفتوحة",
  "edit_status.corner.no_room": "سيقطع الجدار #{id} عنصرًا مستضافًا أو يختفي: بقي في مكانه والزاوية مفتوحة",
- "edit_status.corner.pinned_hosted": "الجدار #{id} يحمل عنصرًا مثبتًا: بقي في مكانه والزاوية مفتوحة"
+ "edit_status.corner.pinned_hosted": "الجدار #{id} يحمل عنصرًا مثبتًا: بقي في مكانه والزاوية مفتوحة",
+ "edit_status.corner.curved": "الجدار #{id} لا يتبع عند جدار منحنٍ: بقي في مكانه والزاوية مفتوحة",
+ "edit_status.corner.off_end": "الجدار #{id}: الجدار الذي كان ينتهي عنده لم يعد يصل إليه، والوصلة مفتوحة",
+ "cmd.edit.select_left": "تحديد الجدران ذات الوصلة المفتوحة",
+ "edit_status.opening.above_top": "الفتحة #{id} أعلى من قمة جدارها",
+ "edit_status.corner.grouped": "الجدار #{id} ضمن مجموعة: بقي في مكانه والزاوية مفتوحة",
+ "edit_status.corner.grouped_beam": "الكمرة #{id} ضمن مجموعة: بقيت في مكانها ولم تعد ترتكز على ما تحرّك"
 }

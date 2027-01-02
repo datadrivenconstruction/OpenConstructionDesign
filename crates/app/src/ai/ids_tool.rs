@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `check_ids`: the model against a buildingSMART IDS, the project's or a named `.ids` file;
-//! the Checks tab runs the same [`ddc_io::ids::check`]. `export_ids_report` and `ids_to_issues`
+//! the Checks tab runs the same [`ddc_io::ids::check_steps`]. `export_ids_report` and `ids_to_issues`
 //! hand its report or its issues to the person as chat cards; nothing is kept until they confirm.
 
 use super::fmt::{self, Out};
@@ -42,7 +42,7 @@ pub fn source(c: &Core, path: Option<&str>) -> Result<(Ids, String), String> {
 /// One reason as words: `missing Pset_WallCommon.FireRating = EI30 (found: none)`.
 pub fn reason_text(r: &ids::Reason) -> String {
     let found = if r.found.is_empty() { String::new() } else { format!(" (found: {})", r.found.join(", ")) };
-    format!("{} {}{found}", r.code, r.facet)
+    format!("{} {}{found}", r.word(), r.facet)
 }
 
 fn spec_json(s: &SpecResult, limit: usize) -> J {
@@ -93,6 +93,10 @@ fn reply(c: &Core, rep: &Report, source: &str, only: Option<&str>, limit: usize)
     o.put("source", &json!(fmt::text(source)));
     o.put("elements", &json!(rep.elements));
     o.put("specs_passed", &json!(format!("{passed} of {}", specs.len())));
+    if !rep.unread.is_empty() {
+        let lost: Vec<String> = rep.unread.iter().map(|x| fmt::text(x)).collect();
+        o.put("quantities_not_checked", &json!(lost));
+    }
     o.put("basis", &json!(BASIS));
     o.list("specs", &list);
     Ok(o.finish().into())
@@ -113,19 +117,36 @@ fn check_file(c: &Core, ifc: &str, d: &Ids) -> Result<Report, String> {
     Ok(ids::check_facts(d, &facts.elems))
 }
 
+/// The model of the call against `d`, its steps on the card of the call `tool`. A copy that is still
+/// as the open project is shares the elements of the Checks tab's last check, both ways.
+fn check_model(c: &mut Core, d: &Ids, tool: &str) -> Result<Report, String> {
+    let slot = c.tools_now.clone();
+    let tell = move |step: ids::Step, done: usize, total: usize| {
+        if let Some(card) = super::tool_progress::current(&slot) {
+            super::ui::ids::tell_call(&card, tool, step, done, total);
+        }
+    };
+    let at = ids::State::of(&c.ed.model, &crate::project::DERIVED);
+    let (kept, at) = match c.head_of_copy() {
+        Some(head) => (c.ids_kept.clone(), at.map(|s| s.at_head(head))),
+        None => (c.ids_draft.clone(), at),
+    };
+    ddc_io::sheets::finish(ids::check_steps(&mut c.ed.model, d, &kept, at, &tell))
+}
+
 /// The IDS check the call asks for: the model, or an `.ifc` file when `ifc` names one.
-fn run(c: &mut Core, a: &J) -> Result<(Report, String), String> {
+fn run(c: &mut Core, a: &J, tool: &str) -> Result<(Report, String), String> {
     let (d, name) = source(c, a["path"].as_str())?;
     let rep = match a["ifc"].as_str() {
         Some(p) => check_file(c, p, &d)?,
-        None => ids::check(&mut c.ed.model, &d)?,
+        None => check_model(c, &d, tool)?,
     };
     Ok((rep, name))
 }
 
 pub(super) fn check_ids(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let limit = a["limit"].as_u64().map_or(LIMIT, |n| n.min(200) as usize);
-    let (rep, name) = run(c, a)?;
+    let (rep, name) = run(c, a, "check_ids")?;
     reply(c, &rep, &name, a["spec"].as_str(), limit)
 }
 
@@ -139,7 +160,7 @@ pub(super) fn export_ids_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result
         None => Fmt::Html,
         Some(w) => Fmt::parse(w).ok_or("format must be html, xlsx or pdf")?,
     };
-    let (rep, name) = run(c, a)?;
+    let (rep, name) = run(c, a, "export_ids_report")?;
     let passed = passed_text(&rep);
     c.send(FromWorker::Req(ReqOffer::Ids { rep: Box::new(rep), source: name.clone(), fmt: f }));
     let mut o = Out::new(c.max_chars);
@@ -155,7 +176,7 @@ pub(super) fn export_ids_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result
 /// has its issue is skipped and counted.
 pub(super) fn ids_to_issues(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (d, name) = source(c, a["path"].as_str())?;
-    let mut rep = ids::check(&mut c.ed.model, &d)?;
+    let mut rep = check_model(c, &d, "ids_to_issues")?;
     if let Some(only) = a["spec"].as_str() {
         rep.specs.retain(|s| s.name == only);
         if rep.specs.is_empty() {
@@ -214,6 +235,32 @@ mod tests {
         let [FromWorker::Req(ReqOffer::Ids { rep, source, fmt })] = offers.as_slice() else { panic!("one IDS offer") };
         assert_eq!((source.as_str(), *fmt, rep.specs.len()), ("client.ids", Fmt::Xlsx, 1));
         assert!(run.call("export_ids_report", &json!({"format": "docx"})).is_error);
+    }
+
+    /// The first check of the assistant leaves the elements to the Checks tab and to its own next
+    /// one; a draft is checked by itself.
+    #[test]
+    fn the_export_is_shared_with_the_checks_tab_until_there_is_a_draft() {
+        let ed = editor();
+        let quantity = IDS.replace("Pset_WallCommon", "Qto_WallBaseQuantities").replace("FireRating", "Length");
+        ids::store(&ed.model, "client.ids", &quantity).unwrap();
+        let mut run = PureRun::of_editor(&ed, "check_ids");
+        let kept = ids::Kept::default();
+        run.core_mut().ids_kept = kept.clone();
+        for tool in ["check_ids", "export_ids_report", "check_ids"] {
+            let o = run.call(tool, &json!({}));
+            assert!(!o.is_error && o.text.contains("1 of 1"), "{}", o.text);
+            assert_eq!(kept.exports(), 1, "{tool}");
+        }
+        let d = ids::parse(&quantity).unwrap();
+        let (mut m, at) = (ddc_model::Model::open(":memory:").unwrap(), ids::State::of(&ed.model, &crate::project::DERIVED));
+        let rep = ddc_io::sheets::finish(ids::check_steps(&mut m, &d, &kept, at, &|_, _, _| {})).unwrap();
+        assert_eq!((rep.elements, kept.exports()), (1, 1), "the tab reads what the assistant left");
+        let c = run.core_mut();
+        c.ed.model.add_level("L2", 3.0).unwrap();
+        assert!(c.head_of_copy().is_none());
+        check_model(c, &d, "check_ids").unwrap();
+        assert_eq!(kept.exports(), 1, "a draft leaves the shared elements alone");
     }
 
     #[test]

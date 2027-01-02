@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "سلسلة نقاط",
  "measure.orphan": "مرجع مفقود",
  "measure.not_planar": "الأوجه غير متوازية",
- "measure.unsupported": "لا يمكن قياس هذا",
+ "measure.unsupported": "لا يمكن قياس هذا. اختر عنصراً آخر.",
  "cmd.ann.measure_distance": "قياس المسافة",
  "cmd.ann.measure_gap": "قياس الفراغ بين وجهين",
  "cmd.ann.measure_angle": "قياس الزاوية",
@@ -33,7 +33,7 @@
  "measure.no_volume": "الجسم لا يحصر أي حجم",
  "measure.overlap": "قد تُحسب الأجزاء المتداخلة مرتين",
  "measure.zoom": "تكبير إلى",
- "measure.zoom_elsewhere": "افتح العرض الذي أُجري فيه هذا القياس",
+ "measure.zoom_elsewhere": "افتح المنظر الذي أُجري فيه هذا القياس",
  "measure.copy_table": "نسخ كجدول",
  "measure.list_empty": "لا توجد قياسات محفوظة بعد"
 }

@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Show rooms in 3D",
  "plan.hud.axes_tip": "Hold {key} to show full axes",
  "status.axes_full.on": "Full axes on",
- "status.axes_full.off": "Full axes off"
+ "status.axes_full.off": "Full axes off",
+ "status.snaps.on": "Object snaps on",
+ "status.snaps.off": "Object snaps off"
 }

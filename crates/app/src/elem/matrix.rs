@@ -158,6 +158,7 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("anno_line_style", "dictionary"),
     ("tag_type", "dictionary"),
     ("anno_dim_style", "dictionary"),
+    ("option_member", "which design option an element belongs to"),
 ];
 
 const OFFSET: (f64, f64) = (0.5, 0.25);

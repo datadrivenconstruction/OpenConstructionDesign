@@ -12,5 +12,6 @@
  "area_scheme.empty": "Tällä tasolla ei ole vielä alueita. Piirrä ensimmäinen.",
  "hint.scheme_area.first": "Alueen ääriviivan ensimmäinen piste",
  "hint.scheme_area.pick": "Luo alue napsauttamalla suljetun seinäkehän sisällä",
- "tool.scheme_area": "Kaavion alue"
+ "tool.scheme_area": "Kaavion alue",
+ "area_scheme.not_counted": "Ei mukana (piha, avoin tila)"
 }

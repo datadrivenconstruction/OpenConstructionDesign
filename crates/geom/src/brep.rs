@@ -164,13 +164,17 @@ impl Solid {
         Ok(())
     }
 
-    /// Volume via the divergence theorem: sum of signed tetrahedra from the origin
+    /// Volume via the divergence theorem: sum of signed tetrahedra from a point of the body
     /// over a fan triangulation of each loop (hole loops are oriented in reverse and subtract).
     pub fn volume(&self) -> f64 {
         let mut six_v = 0.0;
+        let mut o = None;
         for f in &self.faces {
             for &l in &f.loops {
-                let pts = self.loop_points(l);
+                let mut pts = self.loop_points(l);
+                let Some(&first) = pts.first() else { continue };
+                let o = *o.get_or_insert(first);
+                pts.iter_mut().for_each(|p| *p = *p - o);
                 for w in 1..pts.len() - 1 {
                     six_v += pts[0].dot(pts[w].cross(pts[w + 1]));
                 }

@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "آن‌ها را اعمال کنیم یا کنار بگذاریم؟",
  "draw_quality.halftone": "نیم‌تُن {category}",
  "draw_quality.styles.name": "سبک‌های خط",
- "draw_quality.styles.other_level": "ویرایش‌های ذخیره‌نشده سبک‌های تراز {level}: برای ویرایش این تراز، آن‌ها را اعمال یا برگردانید."
+ "draw_quality.styles.other_level": "ویرایش‌های ذخیره‌نشده سبک‌های تراز {level}: برای ویرایش این تراز، آن‌ها را اعمال یا برگردانید.",
+ "draw_quality.range.other_level": "محدوده دید تراز {level} ذخیره نشده است: برای ویرایش این تراز آن را اعمال یا برگردانید."
 }

@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Raščlanjivanje datoteke",
  "job.stage.check": "Provjera projekta",
+ "job.stage.requant": "Ponovni izračun količina",
  "job.stage.done": "Gotovo",
  "job.kind.wall": "Zidovi",
  "job.kind.opening": "Vrata i prozori",

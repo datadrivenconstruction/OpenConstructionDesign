@@ -179,10 +179,10 @@ fn run_tool(a: &mut EditorApp) {
     if picked.is_empty() {
         a.ed.status = Some(a.sh.cat.t("elem.mep_fitting.hint"));
     } else {
-        a.ed.status = Some(
-            a.sh.cat
-                .tf("elem.mep_fitting.picked", &[("n", &picked.len().to_string())]),
-        );
+        let said = a.sh.cat.tf("elem.mep_fitting.picked", &[("n", &picked.len().to_string())]);
+        // a section draws fittings with their runs, not as picked
+        let away = crate::view_cmds::unseen_here(a, &a.label("mep.fitting"));
+        a.ed.status = Some(away.map_or(said.clone(), |w| format!("{said} \u{b7} {w}")));
         a.ed.selection = picked;
     }
 }
@@ -198,6 +198,22 @@ mod tests {
     use crate::selection::{candidates, in_box, BoxMode};
     use crate::wall_tool::Event;
     use ddc_model::{PipeMaterial, RunSpec, SystemKind};
+
+    /// In a section the picked fittings are not marked: the button says where they are.
+    #[test]
+    fn fittings_picked_in_a_section_say_where_they_show() {
+        let mut a = EditorApp::new(bent().0, None, "test".into());
+        crate::view_cmds::note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
+        assert!(a.run("mep.fitting"));
+        let plain = a.ed.status.clone().unwrap();
+        assert_eq!(a.ed.selection.len(), 1);
+        assert!(a.run("view.section_here") && a.section.is_some());
+        a.ed.selection.clear();
+        assert!(a.run("mep.fitting"));
+        assert_eq!(a.ed.selection.len(), 1);
+        let why = crate::view_cmds::unseen_here(&a, &a.label("mep.fitting")).expect("only the section is shown");
+        assert_eq!(a.ed.status, Some(format!("{plain} \u{b7} {why}")));
+    }
 
     /// Editor with one pipe bent at (3, 0): one elbow; returns the run id.
     fn bent() -> (Editor, i64) {

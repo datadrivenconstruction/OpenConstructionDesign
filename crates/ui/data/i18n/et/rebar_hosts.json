@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Plaat",
  "rebar_hosts.kind.footing": "Vundament",
  "rebar_hosts.kind.raft": "Vundamendiplaat",
+ "rebar_hosts.kind.strip_footing": "Lintvundament",
  "rebar_hosts.n.column": {
   "one": "# post",
   "other": "# posti"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# vundamendiplaat",
   "other": "# vundamendiplaati"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# lintvundament",
+  "other": "# lintvundamenti"
  },
  "rebar_hosts.mixed_note": "Postid ja talad võtavad vardaid ja vardaraudu; seinad, plaadid ja vundamendid võrku. Armatuuri lisamiseks vali üks grupp.",
  "rebar_hosts.why.mixed": "Valik segab postid või talad seinte, plaatide või vundamentidega. Vali üks grupp.",

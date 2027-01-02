@@ -120,7 +120,7 @@
  "xlw.offer_export": "ייצא לגיליון אלקטרוני…",
  "settings.spreadsheet": "גיליון אלקטרוני",
  "settings.spreadsheet_open_after": "פתח את חוברת העבודה אחרי הייצוא",
- "xlw.scope_not_extended": "הוחל, אך השורות החדשות לא נוספו להיקף הבחירה.",
+ "xlw.scope_not_extended": "הוחל, אך השורות החדשות לא נוספו להיקף הבחירה. הוסיפו אותם לבחירה וייצאו שוב.",
  "xlw.new_rows_not_in_book": "{n} שורות חדשות לא נוספו לחוברת העבודה, ייצא שוב.",
  "xl.msg.row_already_created_as_x_export_again": "השורה כבר נוצרה כ-{}, ייצא שוב את חוברת העבודה",
  "xlw.applied_not_refreshed": "הוחל, אך התצוגה לא רועננה:",

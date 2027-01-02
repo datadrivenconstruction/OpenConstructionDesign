@@ -26,5 +26,7 @@
  "off_why.in_use": "使用中です",
  "off_why.unsaved": "先に保存してください",
  "off_why.read_end": "先に文章を最後までお読みください",
- "off_why.read_width": "文章全体を表示するには、ウィンドウの幅を広げてください"
+ "off_why.read_width": "文章全体を表示するには、ウィンドウの幅を広げてください",
+ "off_why.no_sheet": "先にシートを開いてください",
+ "off_why.no_set": "シートセットはまだありません"
 }

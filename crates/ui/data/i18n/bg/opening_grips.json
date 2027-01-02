@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Обърнато: {n}",
  "opening_grips.flip.none": "Изберете врата или прозорец за обръщане",
  "opening_grips.flip.fail": "Не е обърнато: {why}",
- "opening_grips.overlap": "Ще се застъпи с друг отвор"
+ "opening_grips.overlap": "Ще се застъпи с друг отвор",
+ "opening_grips.space": "Разпредели равномерно",
+ "opening_grips.space.no": "Изберете три или повече врати или прозорци на една стена, които се побират между крайните два",
+ "opening_grips.flip.hint": "Интервал: посока на отваряне · F: страна на пантите",
+ "opening_grips.butts": "Стена {wall} се опира в тази там, където е отворът"
 }

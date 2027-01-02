@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Gemeten tot {name}, de verdieping erboven.",
  "level_props.level.plan_sheet": "Plattegrondblad maken",
  "level_props.level.plan_sheet_tip": "Zet de plattegrond van de nieuwe verdieping op een eigen blad. Eén keer ongedaan maken verwijdert beide.",
+ "level_props.level.copy": "Kopieer wat op {name} staat",
  "level_props.sheets.pick": "Kies minstens één verdieping"
 }

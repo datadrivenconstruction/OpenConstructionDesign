@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Neposunuty, otvor nebo nakreslený vrch by se nevešel: {walls}",
  "boundary_link.follow.columns": "Sloupy posunuté s podlahou: {n}",
  "boundary_link.follow.columns_kept": "Neposunuty, sloupu by nezbyla žádná výška: {columns}",
- "boundary_link.follow.blocked": "Podlaha {slab} nemůže sledovat stěnu {wall}: její obrys by byl neplatný"
+ "boundary_link.follow.blocked": "Podlaha {slab} nemůže sledovat stěnu {wall}: její obrys by byl neplatný",
+ "boundary_link.follow.grouped": "Neposunuto, součást skupiny: {items}"
 }

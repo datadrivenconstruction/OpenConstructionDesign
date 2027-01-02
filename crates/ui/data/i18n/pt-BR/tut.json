@@ -53,5 +53,6 @@
  "tut.docs.title": "Cotas e vistas",
  "tut.docs.1": "Posicione uma cota: escolha dois pontos ou uma parede.",
  "tut.docs.2": "Crie um corte: desenhe a linha de corte atravessando o edifício.",
- "tut.docs.3": "Posicione uma etiqueta: clique em uma porta, uma janela ou um ambiente."
+ "tut.docs.3": "Posicione uma etiqueta: clique em uma porta, uma janela ou um ambiente.",
+ "help.sample.no_sheet": "O projeto não tem nenhuma prancha para imprimir"
 }

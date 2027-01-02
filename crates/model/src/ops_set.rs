@@ -163,7 +163,7 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
             let ty: Option<Ref> = serde_json::from_value(f.value.v["type"].clone())
                 .map_err(|e| bad_value(format!("`layers`: bad type: {e}")))?;
             let walls: Vec<i64> = targets(m, run, t)?.into_iter().filter(|(c, _)| *c == Cat::Wall).map(|(_, id)| id).collect();
-            let id = super::layered_wall_type(m, ty.as_ref(), &f.value.v["layers"], &walls)?;
+            let id = super::layered_wall_type(m, run, ty.as_ref(), &f.value.v["layers"], &walls)?;
             return super::set_type(m, run, t, &Ref::id(Cat::WallType, id));
         }
     }
@@ -697,6 +697,7 @@ fn opening_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Vec<Edit>, Fail> {
     if geom {
         // the refusal creating it gives: an opening is never left outside its wall
         m.opening_fits(wall, &s)?;
+        m.opening_under_top(wall, Some(id), &s)?;
         out.push(Edit::Opening { id, wall, spec: s });
     }
     if swing {

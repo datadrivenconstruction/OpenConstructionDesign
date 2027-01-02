@@ -82,6 +82,29 @@ fn hosted_and_free_components_keep_their_place() {
     assert_eq!(rows(&m, "comp"), before);
 }
 
+/// A door in a wall over two storeys, tagged on both plans: one tag is left on the plan that stays.
+#[test]
+fn a_door_tagged_on_both_plans_keeps_one_tag() {
+    let (mut m, lv, to) = base();
+    let wall_type = m.add_wall_type("W200", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let tall = WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: to, base_offset: 0.0, height: 6.0, wall_type, offset0: None };
+    let w = m.add_wall(&tall).unwrap();
+    let hole = crate::OpeningSpec { kind: "door".into(), along: 2.0, width: 1.0, sill: 3.0, height: 2.1 };
+    let door = TagHost::Opening(m.add_opening(w, &hole).unwrap());
+    let stays = m.tag_element(to, door, false).unwrap();
+    m.tag_element(lv, door, false).unwrap();
+    // tagged on the upper plan only: this tag comes along
+    let comes = m.tag_element(lv, TagHost::Wall(w), false).unwrap();
+    assert_eq!(m.tags(lv).unwrap().len(), 2);
+    let before = rows(&m, "dim");
+    m.delete_level_into(lv, to).unwrap();
+    let left: Vec<i64> = m.tags(to).unwrap().iter().map(|t| t.id).collect();
+    assert_eq!(left, [stays, comes]);
+    m.assert_integrity();
+    m.undo().unwrap();
+    assert_eq!(rows(&m, "dim"), before);
+}
+
 #[test]
 fn dimensions_and_tags_move_with_the_level_and_go_with_a_deleted_one() {
     let (mut m, lv, to) = base();

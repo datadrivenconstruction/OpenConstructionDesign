@@ -206,7 +206,7 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
         }
         ui.add_space(space::XS);
     }
-    if st.card.in_card && !ui.ctx().wants_keyboard_input() {
+    if st.card.in_card && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
         // arrows walk the answers, Enter on the focused one picks it
         if let Some(at) = ids.iter().position(|id| ui.memory(|m| m.has_focus(*id))) {
             for (key, down) in [(egui::Key::ArrowDown, true), (egui::Key::ArrowUp, false)] {
@@ -331,7 +331,7 @@ const DIGITS: [egui::Key; 9] = [
 /// (or nowhere, the pointer is over it and no tool takes typed values: `tool_types`) and not in
 /// a text field.
 fn typed_digit(ui: &Ui, tool_types: bool) -> Option<usize> {
-    if ui.ctx().wants_keyboard_input() {
+    if crate::shell::pane_focus::keys_taken(ui.ctx()) {
         return None;
     }
     let mine = match kit::focus_inside(ui, ui.max_rect()) {

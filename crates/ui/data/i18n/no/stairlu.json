@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} stigninger (totalt {m})",
  "tool.stair.err_split": "Hvert løp trenger minst 2 stigninger: første løp har {n} av {m}",
  "tool.stair.err_comfort": "Stigning og trinn bryter komfortregelen (2S + T)",
- "tool.stair.err_input": "Trappestørrelsen er utenfor området: kontroller bredde, høyde og podest"
+ "tool.stair.err_input": "Trappestørrelsen er utenfor området: kontroller bredde, høyde og podest",
+ "tool.stair.no_well": "Dekket over fikk ingen åpning; skjær den for hånd ({why})."
 }

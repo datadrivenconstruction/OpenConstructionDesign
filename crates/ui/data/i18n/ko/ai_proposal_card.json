@@ -21,7 +21,7 @@
  "ai.proposal.el.component": "구성 요소",
  "ai.proposal.el.room": "실",
  "ai.proposal.el.shaft": "샤프트",
- "ai.proposal.el.mep_run": "MEP 배관",
+ "ai.proposal.el.mep_run": "MEP 배관 경로",
  "ai.proposal.el.level": "레벨",
  "ai.proposal.el.grid": "그리드",
  "ai.proposal.el.mesh": "메시"

@@ -185,5 +185,7 @@
  "sch.group_fold": "Бүлгийг хумих",
  "sch.group_unfold": "Бүлгийг дэлгэх",
  "sch.partial_tip": "Хэсэгчилсэн нийлбэр: {m} мөрийн зөвхөн {n}-д утга бий. Утгагүй: {rows}",
- "sch.partial_total": "{total} ({m}-аас {n})"
+ "sch.partial_total": "{total} ({m}-аас {n})",
+ "sch.f.empty_zero": "Тэг гэж тооцов, утгагүй: {cols}",
+ "sch.f.empty_note": "Хоосон утгыг тэг гэж тооцсон нүд: {n}"
 }

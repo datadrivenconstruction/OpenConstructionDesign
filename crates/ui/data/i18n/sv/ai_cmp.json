@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Bästa avvägning",
  "ai.cmp.show": "Visa",
  "ai.cmp.apply": "Tillämpa",
- "ai.cmp.apply_unavailable": "Det här alternativet kan inte tillämpas än",
+ "ai.cmp.apply_unavailable": "Det här alternativet kan inte tillämpas än. Be om ett nytt förslag.",
  "ai.tab.options": "Alternativ",
  "ai.cmp.discard": "Kassera",
  "ai.cmp.rejected": "Kasserad",

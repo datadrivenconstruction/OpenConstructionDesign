@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Удалён чертёжный вид «{name}»",
  "drafting_view.err": "Чертёжный вид: {e}",
  "drafting_view.name_taken": "Чертёжный вид «{name}» уже есть",
- "drafting_view.name_empty": "Имя не может быть пустым",
+ "drafting_view.name_empty": "Имя не может быть пустым. Введите название.",
  "drafting_view.stale": "Готово, но вид не обновился: {e}",
  "drafting_view.delete_ask": "Удалить «{name}» и его аннотации ({n})?",
  "drafting_view.delete_yes": "Удалить",

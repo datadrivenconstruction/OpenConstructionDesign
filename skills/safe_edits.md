@@ -13,17 +13,16 @@ discipline. Do not use it for a first build on an empty project; there the disci
    ids: the edit touches these and nothing else.
 2. Take a baseline. `run_checks` on the same scope before the edit, so findings after it can be
    told apart.
-3. Propose the smallest change that does what was asked, in one group: `changeset_begin`, the
-   writes (`update_elements` before delete-and-recreate, `replace_type` before editing every
+3. Propose the smallest change that does what was asked, in one group: `changeset_begin` with a
+   title that says what changes and where, the writes (`update_elements` before delete-and-recreate, `replace_type` before editing every
    instance, `create_elements` only for what is new), `changeset_commit`. Use `ops_dry_run` for
    anything that touches more than a handful of elements.
-4. Check the receipt. `draft_status` lists what is created, changed and deleted: every changed id
-   must be one you wrote down in step 1 or one you created; nothing deleted unless deletion was
-   asked. Then `run_checks` on the same scope as the baseline; new findings are yours to fix or
+4. Check the receipt. `draft_status` counts what each queued operation creates, changes and
+   deletes: the counts must match the targets you wrote down in step 1 and what you asked to
+   create; nothing deleted unless deletion was asked. Then `run_checks` on the same scope as the baseline; new findings are yours to fix or
    report.
 5. Look. `view_snapshot` of the changed area with its surroundings.
-6. `request_apply` with a title that says what changed and where. The person applies it as one
-   undo step.
+6. `request_apply`. The person applies it as one undo step.
 
 ## Rules of thumb
 - Ask before you widen the scope. If the request is ambiguous about which elements, read and ask,
@@ -38,6 +37,6 @@ discipline. Do not use it for a first build on an empty project; there the disci
 - A write refused because an element is pinned or a rule is locked: tell the person which one
   and why; do not unpin or unlock on your own.
 - A write refused because the target no longer exists: the model changed; read again from step 1.
-- The receipt shows changes outside the targets: `discard_draft` and propose again with a
+- The counts do not match the targets: `discard_draft` and propose again with a
   narrower group; do not ask the person to apply a draft you cannot explain.
 - The person discards the draft: start again from step 1.

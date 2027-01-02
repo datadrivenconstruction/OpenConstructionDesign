@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Зурах харагдац “{name}” устгагдлаа",
  "drafting_view.err": "Зурах харагдац: {e}",
  "drafting_view.name_taken": "“{name}” нэртэй зурах харагдац аль хэдийн байна",
- "drafting_view.name_empty": "Нэр хоосон байж болохгүй",
+ "drafting_view.name_empty": "Нэр хоосон байж болохгүй. Нэр бичнэ үү.",
  "drafting_view.stale": "Хийгдсэн, гэвч харагдац шинэчлэгдсэнгүй: {e}",
  "drafting_view.delete_ask": "“{name}” болон түүний {n} тэмдэглэгээг устгах уу?",
  "drafting_view.delete_yes": "Устгах",

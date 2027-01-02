@@ -6,5 +6,7 @@
  "ribbon.types.none": "هنوز نوعی در این پروژه نیست",
  "ribbon.types.wall": "انواع دیوار",
  "ribbon.types.window": "انواع پنجره",
- "ribbon.unpin": "برداشتن از نوار دسترسی سریع"
+ "ribbon.unpin": "برداشتن از نوار دسترسی سریع",
+ "ribbon.types.no_size": "نوع {name} هنوز اندازه ندارد: عناصر جدید {size} می‌گیرند",
+ "ribbon.types.gone": "نوع {name} دیگر در پروژه نیست: ابزار اکنون از {other} استفاده می‌کند"
 }

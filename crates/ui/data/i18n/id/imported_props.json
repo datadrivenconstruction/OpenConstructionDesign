@@ -19,6 +19,6 @@
  "imported_props.done": "{key} diset pada {n} elemen",
  "imported_props.err.name": "Nama properti kosong: tidak ada yang ditulis",
  "imported_props.err.number": "“{text}” bukan angka yang valid: tidak ada yang ditulis",
- "imported_props.err.locked": "Nilai ini tidak dapat diedit di sini",
+ "imported_props.err.locked": "Nilai ini tidak dapat diedit di sini. Ubah di berkas sumber.",
  "imported_props.err.failed": "Properti tidak ditulis: {error}"
 }

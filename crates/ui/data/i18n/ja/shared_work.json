@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "自分用のコピーで作業…",
+ "cmd.file.own_copy.desc": "開いているプロジェクトを自分用のコピーとして保存し、ほかの人が共有ファイルを使っている間も作業できます。",
+ "cmd.file.bring_changes": "自分の変更を共有ファイルに取り込む…",
+ "cmd.file.bring_changes.desc": "共有ファイルを開き、このコピーを統合します。先にプレビューが表示されます。",
+ "project.own_copy.hint": "自分用のコピーならすぐに作業でき、変更は後で共有ファイルに取り込めます。",
+ "project.changed.title": "ファイルがほかの人によって変更されました",
+ "project.changed.body": "「{name}」は開いた後に変更されました。そのバージョンを自分のものと統合するか、別名で保存するか、自分のものを保存して相手のものを隣に残してください。",
+ "project.changed.merge": "相手のバージョンを統合…",
+ "project.changed.beside": "自分のものを保存し、相手のものを隣に残す",
+ "project.bring.no_copy": "先にプロジェクトを自分のファイルに保存してください。",
+ "project.bring.pick": "共有ファイルを選択"
+}

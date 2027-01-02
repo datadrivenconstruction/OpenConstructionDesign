@@ -47,6 +47,9 @@ pub fn human(detail: &str) -> String {
     let Some(r) = refusal::from_json(&v, &registry::known_command) else {
         return detail.to_string();
     };
+    if let Some(said) = r.detail.as_deref().and_then(super::access::said) {
+        return said;
+    }
     let args: Vec<(&str, &str)> = r.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let what = crate::tr(&refusal::what_key(r.msg_key), &args);
     let try_ = crate::tr(r.msg_key, &args);

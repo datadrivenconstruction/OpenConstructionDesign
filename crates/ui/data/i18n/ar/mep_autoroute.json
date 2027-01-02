@@ -21,6 +21,7 @@
  "mep.circuit.overload": "حمل زائد: {current} A على قاطع {breaker} A",
  "mep.circuit.drop": "هبوط الجهد {pct} % أعلى من {max} % عند comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} غير متصل بلوحة التوزيع",
+ "mep.circuit.crowded": "أنبوب أو حامل كابلات هذه الدائرة ممتلئ أكثر من اللازم: الكابلات ({cables}) تشغل {pct} % منه. اختر مقاسًا أكبر أو خطّط التمديدات من جديد.",
  "mep.circuit.shared": "{circuits} دوائر تشترك في المسار: يتحمل الكابل {amps} A، أي أقل من القاطع {breaker} A. يكفي مقطع {section} mm². الافتراض: هذه الدائرة عند التيار المقنن لقاطعها، وجاراتها عند تيارها التصميمي.",
  "mep.circuit.shared_count": "{circuits} دوائر تشترك في المسار: يتحمل الكابل {amps} A، أي أقل من القاطع {breaker} A. يكفي مقطع {section} mm².",
  "mep.circuit.shared_none": "{circuits} دوائر تشترك في المسار: لا يثبت أن أي كابل في القائمة يتحمل القاطع {breaker} A. قسّم المسار. الافتراض: هذه الدائرة عند التيار المقنن لقاطعها، وجاراتها عند تيارها التصميمي.",

@@ -488,6 +488,20 @@ fn to_detail_in_3d_refused() {
     assert!(annos(&ed).is_empty());
 }
 
+/// The command that makes nothing says so as a refusal, the one that does as news.
+#[test]
+fn the_command_refuses_aloud_and_reports_what_it_made() {
+    let mut app = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    assert!(app.run("drawing.to_detail"));
+    assert!(is_msg(app.ed.status.as_deref().unwrap_or(""), "detail_items.st.no_drawing"), "{:?}", app.ed.status);
+    assert_eq!(app.ed.status_severity(), Some(Severity::Refusal));
+    let level = app.ed.level;
+    app.plan.drawings.add_underlay(mixed_plan(), 1.0, "d", None, level, Origin::AsIs, v2(0.0, 0.0));
+    app.run("drawing.to_detail");
+    assert_eq!(annos(&app.ed).len(), 7);
+    assert_eq!(app.ed.status_severity(), Some(Severity::Info));
+}
+
 #[test]
 fn to_detail_reload_fail_is_warning_one_undo() {
     let (mut ed, ds) = setup(mixed_plan());

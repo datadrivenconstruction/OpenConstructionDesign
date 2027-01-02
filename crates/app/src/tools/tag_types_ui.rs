@@ -3,6 +3,7 @@
 //! Tag types window: what the tags of a category say, line by line, and which tags have the type.
 //! A type is edited as a draft and written by Save as one undo step; every tag of it follows.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::off_why::Why as _;
 use crate::status::Severity;
@@ -125,7 +126,7 @@ fn write<R: 'static>(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Resul
         seen(f(m)?);
         Ok(())
     }));
-    ed.run_op(op).map_err(|e| crate::tr("tagt.failed", &[("e", &e.to_string())]))
+    ed.run_op(op).map_err(|e| crate::tr("tagt.failed", &[("e", &e.in_words())]))
 }
 
 impl Dlg {
@@ -336,9 +337,7 @@ fn pick(ui: &mut egui::Ui, th: &Theme, name: &str, salt: impl std::hash::Hash, a
     if ui.layout().main_wrap() && ui.available_size_before_wrap().x < widgets::field::dropdown_want(ui, th, &caps, w) {
         ui.end_row();
     }
-    let r = widgets::dropdown(ui, th, salt, at, &caps, Some(w));
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, name));
-    r.changed()
+    ddc_ui::widgets::field::in_row_named(name, || widgets::dropdown(ui, th, salt, at, &caps, Some(w))).changed()
 }
 
 fn unit_label(u: TagUnit) -> String {

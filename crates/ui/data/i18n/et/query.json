@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "välja „{key}“ ei saa valitud elementidel muuta",
+ "query.err.cannot_change": "välja „{key}“ ei saa valitud elementidel muuta. Valige muu väli.",
  "query.err.div0": "nulliga jagamine",
  "query.err.empty_cond": "tühi tingimus",
  "query.err.expect_assign": "oodati „väli=väärtus“",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ruum",
   "other": "# ruumi"
- }
+ },
+ "query.err.no_material": "Materjali „{name}“ pole: see on ümber nimetatud või kustutatud."
 }

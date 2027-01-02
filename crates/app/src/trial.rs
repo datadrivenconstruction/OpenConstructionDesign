@@ -5,8 +5,8 @@
 //! still for `SETTLE` seconds. The result is a ghost of the changed walls and slabs, or a refusal
 //! attached to the input field that caused it; a refusal blocks the commit. Newer input drops the
 //! stale result, and a ghost is shown only for the document and frame it was asked for.
-//! A trial slower than `BUDGET` turns trials off for the rest of the tool session (the tool keeps
-//! its plain outline); a smaller selection or a new tool turns them on again.
+//! A trial slower than `BUDGET` turns trials off for `REST` times what it took (the tool keeps its
+//! plain outline); a smaller selection or a new tool turns them on at once.
 
 use crate::editor::OpFn;
 use ddc_geom::{v2, V2};
@@ -18,8 +18,11 @@ use web_time::Instant;
 /// Seconds the input must stay unchanged before a trial runs.
 pub const SETTLE: f64 = 0.25;
 
-/// Seconds one trial may take; a slower one turns trials off for the tool session.
+/// Seconds one trial may take; a slower one turns trials off for a while.
 pub const BUDGET: f64 = 0.030;
+
+/// The pause after a slow trial, in times of its length: trials take 2 % of the time at most.
+pub const REST: f64 = 50.0;
 
 /// Tool input that a refusal is shown under.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -50,6 +53,8 @@ pub struct Ask {
     pub op: OpFn,
     /// Elements the edit touches; fewer than when trials went off turns them on again.
     pub size: usize,
+    /// Line elements other than walls whose result belongs to the ghost.
+    pub lines: Vec<ddc_model::Target>,
 }
 
 /// Builds an input key from its parts; lengths are compared to 1e-6 m.
@@ -80,7 +85,8 @@ impl Key {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Verdict {
-    /// Changed and new walls (two points) and slab outlines (closed rings) on the level.
+    /// Changed and new walls (two points) and slab outlines (closed rings) on the level, and the
+    /// lines asked for.
     Ghost(Vec<Vec<V2>>),
     Refused { field: Field, reason: String },
 }
@@ -92,6 +98,14 @@ struct Done {
     verdict: Verdict,
 }
 
+/// A trial over `BUDGET`: the `Ask::size` it had, its seconds and when the pause ends.
+#[derive(Clone, Copy, Debug)]
+struct Off {
+    size: usize,
+    took: f64,
+    until: f64,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Trial {
     /// Current input key and the time it last changed.
@@ -101,8 +115,8 @@ pub struct Trial {
     asked: Option<u64>,
     /// Trials run so far.
     pub runs: u64,
-    /// Set by a trial over `BUDGET`: the `Ask::size` it had. No trials run while set.
-    off: Option<usize>,
+    /// Set by a trial over `BUDGET`. No trials run while set.
+    off: Option<Off>,
     /// Seconds allowed on top of `BUDGET`; 0 in the app. Result tests on a loaded machine
     /// raise it so a slow run does not turn the ghost off.
     pub(crate) slack: f64,
@@ -120,12 +134,15 @@ impl Trial {
         frame: u64,
     ) -> bool {
         self.asked = Some(frame);
+        if self.off.is_some_and(|o| now >= o.until) {
+            self.off = None;
+        }
         let Some(ask) = ask else {
             self.input = None;
             self.done = None;
             return false;
         };
-        if self.off.is_some_and(|n| ask.size < n) {
+        if self.off.is_some_and(|o| ask.size < o.size) {
             self.off = None;
         }
         if self.input.map(|(k, _)| k) != Some(ask.key) {
@@ -146,8 +163,9 @@ impl Trial {
         }
         let t0 = Instant::now();
         let verdict = run(model, level, ask);
-        if t0.elapsed().as_secs_f64() > BUDGET + self.slack {
-            self.off = Some(ask.size);
+        let took = t0.elapsed().as_secs_f64();
+        if took > BUDGET + self.slack {
+            self.off = Some(Off { size: ask.size, took, until: now + REST * took });
         }
         // kept even when over budget: its refusal still blocks the commit of this input
         self.done = Some(Done {
@@ -159,14 +177,19 @@ impl Trial {
         true
     }
 
-    /// Trials are off for this tool session (the last one was over `BUDGET`).
+    /// Trials are paused (the last one was over `BUDGET`).
     pub fn is_off(&self) -> bool {
         self.off.is_some()
     }
 
     /// Muted hint shown in the tool bar while trials are off.
     pub fn off_hint(&self) -> Option<String> {
-        self.is_off().then(|| crate::tr("trial.preview_off", &[]))
+        self.off.map(|o| crate::tr("trial.preview_off", &[("ms", &format!("{:.0}", o.took * 1e3))]))
+    }
+
+    /// Seconds until the pause after a slow trial ends, for the repaint that brings the ghost back.
+    pub fn rest(&self, now: f64) -> Option<f64> {
+        self.off.map(|o| (o.until - now).max(0.0))
     }
 
     /// Seconds until the pending trial is due (for a repaint), if one is waiting.
@@ -266,6 +289,7 @@ pub fn run(model: &mut Model, level: i64, ask: &Ask) -> Verdict {
             .map(|(k, _)| k)
             .collect();
         keys.sort();
+        let lines: Vec<_> = ask.lines.iter().filter_map(|t| m.line_axis(*t)).collect();
         Ok(keys
             .into_iter()
             .map(|k| {
@@ -275,6 +299,7 @@ pub fn run(model: &mut Model, level: i64, ask: &Ask) -> Verdict {
                 }
                 s
             })
+            .chain(lines.iter().map(|l| crate::modify_tools::line_pts(l, None)))
             .collect::<Vec<_>>())
     });
     match r {

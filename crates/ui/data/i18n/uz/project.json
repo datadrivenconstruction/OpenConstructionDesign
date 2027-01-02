@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” boshqa OpenConstructionDesign oynasida ochiq, shuning uchun unga yozib bo'lmaydi. U yerda yoping yoki boshqa nom tanlang.",
  "project.newer.title": "Yangiroq versiya fayli",
  "project.newer.body": "Bu loyihani OpenConstructionDesignning yangiroq versiyasi saqlagan (format {found}, bu versiya {supported} gacha o'qiydi). Uni ochish uchun dasturni yangilang. Fayl o'zgartirilmadi.",
+ "project.newer.page": "Bu faylni yangiroq versiya saqlagan. Uni ochish uchun sahifani qayta yuklang. Fayl oʻzgartirilmadi.",
  "project.damaged.title": "Fayl shikastlangan",
  "project.damaged.body": "Loyihani o'qib bo'lmadi: {detail}. Fayl o'zgartirilmadi.",
  "project.damaged.prev": "Oldingi nusxa: {name}, saqlangan {date}. U faqat o'qish uchun ochiladi; Saqlash yangi nom so'raydi.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Tanlangan versiyalar butunlay o'chirilsinmi? Tanlangan: {n}. Tugmani yana bosing.",
  "project.kept_review.empty": "Saqlab qolingan versiyalar yo'q.",
  "project.kept_review.done": "O'chirilgan versiyalar: {n}. Ishlatilayotgani yoki o'zgargani uchun qolgani: {left}.",
- "project.values_withdrawn": "Quyidagilar uchun qiymat endi birga berilmaydi: {fields}. O‘z qiymatlaringizni «Loyihaviy qiymatlar» oynasida kiriting."
+ "project.values_withdrawn": "Quyidagilar uchun qiymat endi birga berilmaydi: {fields}. O‘z qiymatlaringizni «Loyihaviy qiymatlar» oynasida kiriting.",
+ "project.rooms_not_counted": "Nomlari sababli maydonlarda hisoblanmaydi: {names}, jami {area}. 2.1.5 gacha bo‘lgan versiyalar ularni hisoblagan. Xonani hisoblash uchun nomiga so‘z qo‘shing."
 }

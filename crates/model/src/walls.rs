@@ -81,6 +81,50 @@ pub(crate) fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Erro
     Ok(n > 0)
 }
 
+/// The wall turned round, what it holds staying where it is; the inverse of it.
+pub(crate) fn flip_in(db: &Connection, id: i64) -> Result<Inv, Error> {
+    let (a, b) = wall_ends(db, id)?;
+    let bulge: f64 = db.query_row("SELECT bulge FROM wall WHERE id=?1", [id], |r| r.get(0))?;
+    let len = ddc_geom::arc::axis_length(v2(a.0, a.1), v2(b.0, b.1), bulge);
+    let mut inv = Inv::default().restore(db, "wall", "id", id)?;
+    inv = inv.restore(db, "opening", "wall", id)?;
+    inv = inv.restore(db, "comp", "host_wall", id)?;
+    // the leaf stays as it stands: left of a→b and the start change places
+    db.execute(
+        "UPDATE opening SET along=?2-along-width, swing_side=1-swing_side, swing_hinge=1-swing_hinge WHERE wall=?1",
+        params![id, len],
+    )?;
+    for table in ["wall_sweep", "wall_join", "wall_profile"] {
+        if crate::wall_edit::has_table(db, table)? {
+            inv = inv.restore(db, table, "wall", id)?;
+        }
+    }
+    crate::modify::flip_wall_parts(db, id)?;
+    crate::wall_frame::mirror_profile(db, id, len)?;
+    for (dim, refs) in crate::wall_frame::turned_dims(db, &[id].into())? {
+        inv = inv.restore(db, "dim", "id", dim)?;
+        db.execute("UPDATE dim SET refs=?2 WHERE id=?1", params![dim, refs])?;
+    }
+    db.execute(
+        "UPDATE comp SET x=?2-x, y=-y, rotation=rotation+?3 WHERE host_wall=?1",
+        params![id, len, std::f64::consts::PI],
+    )?;
+    crate::opening_reveal::mirror_laps(db, "wall=?1", id)?;
+    for (rid, r) in crate::constraints::load(db)? {
+        if matches!(
+            r.kind,
+            crate::ConstraintKind::LockDist | crate::ConstraintKind::LockDistGrid
+        ) && r.walls[0] == id
+        {
+            inv = inv.restore(db, "constraint_rule", "id", rid)?;
+            db.execute("UPDATE constraint_rule SET value=-value WHERE id=?1", [rid])?;
+        }
+    }
+    inv = write_axis(db, inv, id, b, a)?;
+    db.execute("UPDATE wall SET bulge=-bulge, lean=-lean WHERE id=?1", [id])?;
+    Ok(inv.then(crate::constraints::propagate(db, &[id])?))
+}
+
 /// Arc axis of a wall and the offsets of its two faces; None when it is straight.
 pub(crate) fn arc_and_faces(db: &Connection, wall: i64) -> Result<Option<(ArcAxis, f64, f64)>, Error> {
     let (a, b, bulge, off, t) = db.query_row(
@@ -135,7 +179,8 @@ impl Model {
                 params![name, elevation],
             )?;
             let id = db.last_insert_rowid();
-            Ok((id, id, Inv::default().delete("level", "id", id)))
+            let left = crate::view_gfx::drop_view(db, Inv::default(), crate::phases::ViewKey::Plan(id))?;
+            Ok((id, id, Inv::default().delete("level", "id", id).then(left)))
         })
     }
 
@@ -308,12 +353,23 @@ impl Model {
         })
     }
 
-    /// Changes the axis curvature with the same ends; 0 is straight. Undoable.
-    pub fn set_wall_bulge(&mut self, id: i64, bulge: f64) -> Result<(), Error> {
+    /// Why [`Self::set_wall_bulge`] would be refused, without writing: for the drag to say it.
+    pub fn may_bend(&self, id: i64, bulge: f64) -> Result<(), Error> {
         crate::wall_spline::refuse_piece(&self.db, id)?;
         let (a, b) = wall_ends(&self.db, id)?;
         check_bulge(a, b, bulge)?;
+        crate::cuts::refuse_bend(&self.db, id, bulge)?;
+        if self.regen.held {
+            return Ok(());
+        }
+        crate::modify::keep_on_bend(&self.db, id, bulge)
+    }
+
+    /// Changes the axis curvature with the same ends; 0 is straight. Undoable.
+    pub fn set_wall_bulge(&mut self, id: i64, bulge: f64) -> Result<(), Error> {
+        self.may_bend(id, bulge)?;
         let same = self.wall_bulge(id)? == bulge;
+        let left = if same { vec![] } else { crate::modify::left_by_bend(&self.db, id, bulge)? };
         self.op("wall_bulge", |db| {
             let inv = Inv::default().restore(db, "wall", "id", id)?;
             // u runs along the axis length: another curvature means another length, so the profile is reset (undo
@@ -328,7 +384,9 @@ impl Model {
             )?;
             let inv = crate::roof_auto::sync(db, inv, Some(&[id]))?;
             Ok(((), id, inv))
-        })
+        })?;
+        crate::modify::note_left(&left);
+        Ok(())
     }
 
     /// Top polyline of a straight wall (u along the axis from `a`, h above the bottom; ascending u); `None`
@@ -414,7 +472,8 @@ impl Model {
     }
 
     /// An opening fits its host wall: along the axis within its extent, the sill not below the bottom, the top not
-    /// above the wall height (for a wall with a top profile a protrusion is clipped at assembly, not an error).
+    /// above the wall height (a top profile clips the hole at assembly; what a person may set is
+    /// [`Self::opening_under_top`]).
     pub fn opening_fits(&self, wall: i64, o: &OpeningSpec) -> Result<(), Error> {
         const EPS: f64 = 1e-6;
         let len = self.wall_length(wall)?;
@@ -485,36 +544,7 @@ impl Model {
     /// the sign of distance locks from this wall changes along with its normal.
     pub fn flip_wall(&mut self, id: i64) -> Result<(), Error> {
         crate::wall_spline::refuse_piece(&self.db, id)?;
-        let (a, b) = wall_ends(&self.db, id)?;
-        let len = self.wall_length(id)?;
-        self.op("wall_flip", |db| {
-            let mut inv = Inv::default().restore(db, "wall", "id", id)?;
-            inv = inv.restore(db, "opening", "wall", id)?;
-            inv = inv.restore(db, "comp", "host_wall", id)?;
-            db.execute(
-                "UPDATE opening SET along=?2-along-width WHERE wall=?1",
-                params![id, len],
-            )?;
-            db.execute(
-                "UPDATE comp SET x=?2-x, y=-y, rotation=rotation+?3 WHERE host_wall=?1",
-                params![id, len, std::f64::consts::PI],
-            )?;
-            crate::opening_reveal::mirror_laps(db, "wall=?1", id)?;
-            for (rid, r) in crate::constraints::load(db)? {
-                if matches!(
-                    r.kind,
-                    crate::ConstraintKind::LockDist | crate::ConstraintKind::LockDistGrid
-                ) && r.walls[0] == id
-                {
-                    inv = inv.restore(db, "constraint_rule", "id", rid)?;
-                    db.execute("UPDATE constraint_rule SET value=-value WHERE id=?1", [rid])?;
-                }
-            }
-            inv = write_axis(db, inv, id, b, a)?;
-            db.execute("UPDATE wall SET bulge=-bulge WHERE id=?1", [id])?;
-            let inv = inv.then(crate::constraints::propagate(db, &[id])?);
-            Ok(((), id, inv))
-        })
+        self.op("wall_flip", |db| Ok(((), id, flip_in(db, id)?)))
     }
 
     pub fn set_wall_type(&mut self, id: i64, wall_type: i64) -> Result<(), Error> {
@@ -667,7 +697,8 @@ impl Model {
         }
         self.op("wall_delete_many", |db| {
             let mut inv = Inv::default();
-            for &id in ids {
+            for (k, &id) in ids.iter().enumerate() {
+                crate::tick::step("delete", k, ids.len())?;
                 inv = drop_wall_row(db, inv, id)?;
             }
             inv = crate::roof_edge::drop_hosts(db, inv, "wall", ids)?;
@@ -933,11 +964,18 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 .as_deref()
                 .and_then(parse_top_profile)
                 .map(|p| top_profile_text(&p.iter().map(|q| (q.0 - t, q.1)).collect::<Vec<_>>()));
+            let core: Option<String> =
+                db.query_row("SELECT top_core FROM wall WHERE id=?1", [id], |r| r.get(0))?;
+            let right_core = core
+                .as_deref()
+                .and_then(parse_top_profile)
+                .map(|p| top_profile_text(&p.iter().map(|q| (q.0 - t, q.1)).collect::<Vec<_>>()));
             db.execute(
-                "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile) \
-                 SELECT level,wtype,?2,?3,bx,by,base_offset,height,offset0,?4<>0,?4,?5 \
+                "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile,\
+                 lean,top_scale,top_roof,top_auto,top_core) \
+                 SELECT level,wtype,?2,?3,bx,by,base_offset,height,offset0,?4<>0,?4,?5,lean,top_scale,top_roof,top_auto,?6 \
                  FROM wall WHERE id=?1",
-                params![id, split_pt.x, split_pt.y, bulges.1, right_top],
+                params![id, split_pt.x, split_pt.y, bulges.1, right_top, right_core],
             )?;
             let new = db.last_insert_rowid();
             db.execute(
@@ -971,6 +1009,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                     .length()
             };
             let loads = crate::floor_loads::split(db, "wall", id, new, t, len)?;
+            let inv = crate::wall_frame::split(db, inv, id, new, t)?;
             Ok((new, inv.delete("wall", "id", new).then(loads)))
         }
     }
@@ -1272,9 +1311,11 @@ pub(crate) fn effective_lean(db: &Connection, id: i64, top: bool) -> Result<Lean
 
 /// `effective_lean` of these walls of one level, read together.
 fn level_leans(db: &Connection, level: i64, walls: &[WallRow]) -> Result<Vec<Lean>, Error> {
-    let mut st = db.prepare_cached("SELECT id, lean, top_scale FROM wall WHERE level=?1")?;
+    // the id range spares a scan of the other levels' rows
+    let (lo, hi) = walls.iter().fold((i64::MAX, i64::MIN), |m, w| (m.0.min(w.0), m.1.max(w.0)));
+    let mut st = db.prepare_cached("SELECT id, lean, top_scale FROM wall WHERE level=?1 AND id BETWEEN ?2 AND ?3")?;
     let stored: std::collections::HashMap<i64, Lean> = st
-        .query_map([level], |r| Ok((r.get(0)?, Lean::new(r.get(1)?, r.get(2)?))))?
+        .query_map([level, lo, hi], |r| Ok((r.get(0)?, Lean::new(r.get(1)?, r.get(2)?))))?
         .collect::<Result<_, _>>()?;
     Ok(walls
         .iter()
@@ -1358,9 +1399,9 @@ impl AboveTop {
 /// Openings protruding above their wall's top profile: (opening id, description).
 pub(crate) fn openings_above_top(db: &Connection) -> Result<Vec<(i64, String)>, Error> {
     let mut st = db.prepare(
-        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile, w.top_auto = 1 OR w.top_roof IS NOT NULL, w.id FROM opening o \
+        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile, w.top_auto = 1 OR w.top_roof IS NOT NULL, w.id, w.bulge <> 0 FROM opening o \
          JOIN wall w ON w.id = o.wall \
-         WHERE w.top_profile IS NOT NULL AND w.bulge = 0 ORDER BY o.id",
+         WHERE w.top_profile IS NOT NULL ORDER BY o.id",
     )?;
     let rows = st.query_map([], |r| {
         Ok((
@@ -1369,16 +1410,20 @@ pub(crate) fn openings_above_top(db: &Connection) -> Result<Vec<(i64, String)>, 
             r.get::<_, String>(5)?,
             r.get::<_, bool>(6)?,
             r.get::<_, i64>(7)?,
+            r.get::<_, bool>(8)?,
         ))
     })?;
     let mut out = vec![];
     for row in rows {
-        let (id, [along, width, sill, height], text, roof, wall) = row?;
+        let (id, [along, width, sill, height], text, roof, wall, curved) = row?;
         if let Some(t) = parse_top_profile(&text) {
-            let h = ddc_geom::top::min_height(&t, along, along + width);
+            // on an arc the hole reaches past the opening
+            let arc = if curved { arc_and_faces(db, wall)? } else { None };
+            let e = arc.map_or(0.0, |(ax, o0, o1)| ax.opening_margin(width, o0, o1));
+            let h = ddc_geom::top::min_height(&t, along - e, along + width + e);
             // in a leaning wall the opening is measured along the surface
             let head = ddc_geom::wall_lean::head_z(&effective_lean(db, wall, true)?, sill, height);
-            if head > h + 1e-9 {
+            if head > h + crate::TOP_EPS {
                 out.push((id, above_top_text(head, h, roof)));
             }
         }
@@ -1648,17 +1693,19 @@ pub(crate) fn join_walls(
 }
 
 /// Footprints and quantities of one level's walls; a geometry error names the wall/opening.
-pub(crate) fn level_walls(
-    db: &Connection,
-    level: i64,
-    elevation: f64,
-) -> Result<LevelWalls, Error> {
+pub(crate) fn level_walls(db: &Connection, level: i64, elevation: f64) -> Result<LevelWalls, Error> {
+    level_walls_as(db, level, elevation, false)
+}
+
+/// [`level_walls`]; `shown`: with the returns around openings without a depth rule too, which the
+/// picture has and the quantities take from the perimeter.
+pub(crate) fn level_walls_as(db: &Connection, level: i64, elevation: f64, shown: bool) -> Result<LevelWalls, Error> {
     let walls: Vec<WallRow> = {
         let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
         let rows = st.query_map([level], wall_row)?;
         rows.collect::<Result<_, _>>()?
     };
-    build_walls(db, elevation, &walls, None)
+    build_walls(db, elevation, &walls, None, shown)
 }
 
 /// A level's joint and the walls in it that have no quantities because of their openings.
@@ -1671,7 +1718,7 @@ fn level_joints(db: &Connection, level: i64, elevation: f64) -> Result<Checked, 
         let rows = st.query_map([level], wall_row)?;
         rows.collect::<Result<_, _>>()?
     };
-    let lw = build_walls(db, elevation, &walls, Some(&Default::default()))?;
+    let lw = build_walls(db, elevation, &walls, Some(&Default::default()), false)?;
     let bad = openings_outside(db, level, &walls, &lw.undrawn)?;
     Ok((lw, bad))
 }
@@ -1708,36 +1755,170 @@ fn openings_outside(db: &Connection, level: i64, walls: &[WallRow], undrawn: &[u
 pub const ROOM_CUT: f64 = 1.2;
 
 /// Wall footprints the rooms of a level are bounded by: the plan join at the base, or, when
-/// a wall leans or tapers, the joined section at `ROOM_CUT` above the level.
+/// a wall leans or tapers, the joined section at `ROOM_CUT` above the level; and the walls of
+/// other levels that stand across that height.
 pub(crate) fn room_wall_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
-    match leaning_section(db, level, elevation)? {
-        Some(p) => Ok(p),
-        None => plan_polys(db, level, elevation),
-    }
+    let mut polys = own_wall_polys(db, level, elevation)?;
+    polys.extend(rising_walls(db, level, elevation)?.0);
+    Ok(polys)
 }
 
-/// `level_walls(..).polys` without quantities, openings, shapes and faces, which are read wall
-/// by wall: the queries here do not grow with the walls.
+/// [`room_wall_polys`] of the walls of this level alone.
+pub(crate) fn own_wall_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
+    // read once: both the section and the plan are of these walls
+    let walls = walls_of(db, level)?;
+    Ok(match section_at(db, level, elevation, &walls, elevation + ROOM_CUT)? {
+        Some(p) => p,
+        None => rings_of(db, elevation, &walls)?.0,
+    })
+}
+
+/// (wall, footprint ring) as the rooms of a level meet the walls: their own, and those of other
+/// levels between its floor and `top` above it (a high room has their windows over its own walls).
+pub(crate) fn room_wall_rings(
+    db: &Connection,
+    level: i64,
+    elevation: f64,
+    top: f64,
+) -> Result<Vec<(i64, Vec<ddc_geom::V2>)>, Error> {
+    let cut = elevation + ROOM_CUT;
+    let mut out = vec![];
+    for (l, e) in levels(db)? {
+        let mut walls: Vec<WallRow> = {
+            let mut st = db.prepare_cached(&format!(
+                "{WALL_SEL} WHERE level=?1 AND (?1=?3 OR ?2+base_offset<?4) ORDER BY id"
+            ))?;
+            let rows = st.query_map(rusqlite::params![l, e, level, elevation + top], wall_row)?;
+            rows.collect::<Result<_, _>>()?
+        };
+        walls.retain(|w| l == level || e + w.2[4] + top_of(w.2[5], w.5.as_deref()) > elevation);
+        // those of another level wholly above or below the cut are joined apart, at their base
+        let apart: Vec<WallRow> = match l == level {
+            true => vec![],
+            false => {
+                let (crossing, rest) = walls
+                    .into_iter()
+                    .partition(|w| e + w.2[4] < cut && cut < e + w.2[4] + top_of(w.2[5], w.5.as_deref()));
+                walls = crossing;
+                rest
+            }
+        };
+        for (walls, sectioned) in [(walls, true), (apart, false)] {
+            if walls.is_empty() {
+                continue;
+            }
+            let _tables = crate::wall_edit::TableMemo::start();
+            let (strips, _): (Vec<_>, Vec<_>) = strips_of(db, &walls, e)?.into_iter().unzip();
+            let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
+            let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
+            let prefs = crate::wall_edit::join_prefs(db, &ids)?;
+            let leans = level_leans(db, l, &walls)?;
+            let (strips, bulges) = match !sectioned || leans.iter().all(Lean::is_plain) {
+                true => (strips, bulges),
+                false => ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, cut),
+            };
+            let j = join_walls(&strips, &bulges, &prefs, Tol::default()).map_err(|e| join_error(&walls, e))?;
+            for (w, layers) in walls.iter().zip(&j.walls.rings) {
+                out.extend(layers.iter().flatten().map(|r| (w.0, r.tessellate(CHORD_SAG))));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// How high above its bottom a wall really goes: an attached or drawn top passes the row's height.
+fn top_of(height: f64, profile: Option<&str>) -> f64 {
+    profile.and_then(parse_top_profile).map_or(height, |p| p.iter().fold(0.0, |m, q| m.max(q.1)))
+}
+
+/// Lowest bottom and highest top of the walls of a level.
+pub(crate) fn level_span(db: &Connection, level: i64) -> Result<Option<(f64, f64)>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT l.elevation+w.base_offset, w.height, w.top_profile FROM wall w JOIN level l ON l.id=w.level \
+         WHERE w.level=?1",
+    )?;
+    let mut rows = st.query([level])?;
+    let mut out: Option<(f64, f64)> = None;
+    while let Some(r) = rows.next()? {
+        let (base, height, profile): (f64, f64, Option<String>) = (r.get(0)?, r.get(1)?, r.get(2)?);
+        let top = base + top_of(height, profile.as_deref());
+        out = Some(out.map_or((base, top), |(lo, hi)| (lo.min(base), hi.max(top))));
+    }
+    Ok(out)
+}
+
+/// Footprints and arc faces of the walls of other levels at the room cut of this one. Each
+/// level's walls are joined among themselves.
+pub(crate) fn rising_walls(
+    db: &Connection,
+    level: i64,
+    elevation: f64,
+) -> Result<(Vec<Vec<ddc_geom::V2>>, Vec<ArcFace>), Error> {
+    let cut = elevation + ROOM_CUT;
+    let (mut polys, mut faces) = (vec![], vec![]);
+    // one read for all other levels, the walls that stop below the cut left out by SQLite: a
+    // statement per level scans the whole table each time, quadratic in the levels
+    let mut others: std::collections::BTreeMap<i64, (f64, Vec<WallRow>)> = Default::default();
+    let all = levels(db)?;
+    if all.iter().any(|l| l.0 != level) {
+        // the least base_offset + height that reaches the cut from a level below it, so that most
+        // walls are left out before their level is looked up; from a level above only a sunk wall
+        let low = all.iter().filter(|l| l.0 != level && l.1 < cut).fold(f64::INFINITY, |m, l| m.min(cut - l.1));
+        let mut st = db.prepare_cached(
+            "SELECT w.id,w.wtype,w.ax,w.ay,w.bx,w.by,w.base_offset,w.height,w.offset0,w.bulge,w.top_profile,w.level,l.elevation \
+             FROM wall w CROSS JOIN level l ON l.id=w.level WHERE w.level<>?1 \
+             AND (w.top_profile IS NOT NULL OR w.base_offset+w.height>?3 OR w.base_offset<0) AND l.elevation+w.base_offset<?2 \
+             AND (w.top_profile IS NOT NULL OR l.elevation+w.base_offset+w.height>?2) ORDER BY w.level, w.id",
+        )?;
+        let rows = st.query_map(rusqlite::params![level, cut, low], |r| {
+            Ok((wall_row(r)?, r.get::<_, i64>(11)?, r.get::<_, f64>(12)?))
+        })?;
+        for row in rows {
+            let (w, l, e) = row?;
+            if e + w.2[4] + top_of(w.2[5], w.5.as_deref()) > cut {
+                others.entry(l).or_insert_with(|| (e, vec![])).1.push(w);
+            }
+        }
+    }
+    for (l, (e, walls)) in others {
+        let (plan, round) = rings_of(db, e, &walls)?;
+        faces.extend(round);
+        match section_at(db, l, e, &walls, cut)? {
+            Some(p) => polys.extend(p),
+            None => polys.extend(plan),
+        }
+    }
+    Ok((polys, faces))
+}
+
+fn walls_of(db: &Connection, level: i64) -> Result<Vec<WallRow>, Error> {
+    let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+    let rows = st.query_map([level], wall_row)?;
+    rows.collect::<Result<_, _>>().map_err(Into::into)
+}
+
+#[cfg(test)]
 fn plan_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
-    let walls: Vec<WallRow> = {
-        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
-        let rows = st.query_map([level], wall_row)?;
-        rows.collect::<Result<_, _>>()?
-    };
+    Ok(rings_of(db, elevation, &walls_of(db, level)?)?.0)
+}
+
+/// Footprints and arc faces of `walls`, joined among themselves.
+fn rings_of(db: &Connection, elevation: f64, walls: &[WallRow]) -> Result<(Vec<Vec<ddc_geom::V2>>, Vec<ArcFace>), Error> {
     let _tables = crate::wall_edit::TableMemo::start();
-    let (strips, _): (Vec<_>, Vec<_>) = strips_of(db, &walls, elevation)?.into_iter().unzip();
+    let (strips, _): (Vec<_>, Vec<_>) = strips_of(db, walls, elevation)?.into_iter().unzip();
     let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
     let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
     let prefs = crate::wall_edit::join_prefs(db, &ids)?;
     let Joined { walls: joined, undrawn, .. } =
-        join_walls(&strips, &bulges, &prefs, Tol::default()).map_err(|e| join_error(&walls, e))?;
+        join_walls(&strips, &bulges, &prefs, Tol::default()).map_err(|e| join_error(walls, e))?;
     let lost: Vec<i64> = undrawn.iter().map(|&i| walls[i].0).collect();
     reject_undrawn(db, &lost)?;
     let mut polys: Vec<Vec<ddc_geom::V2>> =
         joined.rings.iter().flatten().flatten().map(|r| r.tessellate(CHORD_SAG)).collect();
     let fillers = joined.fillers.into_iter().zip(joined.filler_owners).collect();
     polys.extend(sorted_fillers(fillers).into_iter().map(|f| f.0));
-    Ok(polys)
+    let round = strips.iter().zip(&bulges).filter(|(_, b)| **b != 0.0);
+    Ok((polys, round.flat_map(|(s, b)| arc_faces(s, *b)).collect()))
 }
 
 /// A join error, naming the wall by its id and the fix: the join counts walls by index.
@@ -1787,19 +1968,30 @@ pub(crate) fn leaning_section(
         let rows = st.query_map([level], wall_row)?;
         rows.collect::<Result<_, _>>()?
     };
-    let leans = level_leans(db, level, &walls)?;
+    section_at(db, level, elevation, &walls, elevation + ROOM_CUT)
+}
+
+/// The joined section of `walls` (all of `level`) at height `z`; None when none leans or tapers.
+fn section_at(
+    db: &Connection,
+    level: i64,
+    elevation: f64,
+    walls: &[WallRow],
+    z: f64,
+) -> Result<Option<Vec<Vec<ddc_geom::V2>>>, Error> {
+    let leans = level_leans(db, level, walls)?;
     if leans.iter().all(Lean::is_plain) {
         return Ok(None);
     }
     let mut strips = vec![];
-    for w in &walls {
+    for w in walls {
         strips.push(wall_strip(db, w, elevation)?.0);
     }
     let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
     let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
     let prefs = crate::wall_edit::join_prefs(db, &ids)?;
     let (cut, cut_b) =
-        ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, elevation + ROOM_CUT);
+        ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, z);
     let j = join_walls(&cut, &cut_b, &prefs, Tol::default())
         .map_err(|e| Error::Geom(format!("walls at the room cut height: {e}")))?;
     let mut polys: Vec<Vec<ddc_geom::V2>> =
@@ -1902,10 +2094,10 @@ pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Resu
     Ok(out)
 }
 
-/// Ids of the walls whose body leans or tapers.
-pub(crate) fn leaning_ids(db: &Connection) -> Result<Vec<i64>, Error> {
-    let mut st = db.prepare_cached("SELECT id FROM wall WHERE (top_profile IS NULL OR (top_auto = 1 AND bulge = 0)) AND (lean<>0 OR top_scale<>1) ORDER BY id")?;
-    let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+/// Ids of the walls from `lo` to `hi` whose body leans or tapers.
+pub(crate) fn leaning_ids(db: &Connection, lo: i64, hi: i64) -> Result<Vec<i64>, Error> {
+    let mut st = db.prepare_cached("SELECT id FROM wall WHERE (top_profile IS NULL OR (top_auto = 1 AND bulge = 0)) AND (lean<>0 OR top_scale<>1) AND id BETWEEN ?1 AND ?2 ORDER BY id")?;
+    let ids: Vec<i64> = st.query_map([lo, hi], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let mut out = vec![];
     for id in ids {
         if !effective_lean(db, id, false)?.is_plain() {
@@ -1930,6 +2122,11 @@ fn openings_past_a_joint(
     use ddc_geom::poly::{area, clip_convex};
     const NONE: f64 = 1e-7;
     let mut past = vec![];
+    // a drawn top counts when all of it stands above the hole
+    let clear = |j: usize, z: f64| {
+        let top = walls[j].5.as_deref().and_then(parse_top_profile);
+        top.is_none_or(|p| strips[j].base + p.iter().fold(f64::MAX, |m, q| m.min(q.1)) >= z - 1e-9)
+    };
     let span = |p: &[ddc_geom::V2]| {
         p.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, v| [m[0].min(v.x), m[1].min(v.y), m[2].max(v.x), m[3].max(v.y)])
     };
@@ -1968,6 +2165,9 @@ fn openings_past_a_joint(
                 continue;
             }
             let (z0, z1) = (s.base + o.sill, s.base + o.sill + o.height);
+            if !clear(i, z1) {
+                continue;
+            }
             let hole = span(&rects.concat());
             let near = |j: usize| {
                 let w = boxes[j];
@@ -1975,7 +2175,7 @@ fn openings_past_a_joint(
             };
             // (layer of the holder, wall, its layer, plan area)
             let mut found = vec![];
-            for (j, w) in strips.iter().enumerate().filter(|(j, _)| *j != i && plain[*j] && near(*j)) {
+            for (j, w) in strips.iter().enumerate().filter(|(j, _)| *j != i && plain[*j] && near(*j) && clear(*j, z1)) {
                 for (l, layer) in rings[j].iter().enumerate() {
                     // of a wall that runs over a lower one, what stands at the height of the hole
                     let cuts = crossed.cuts.get(j).map_or(&[][..], |c| c.as_slice());
@@ -1984,7 +2184,9 @@ fn openings_past_a_joint(
                     for (k, r) in rects.iter().enumerate() {
                         let a: f64 = there.iter().map(|g| area(&clip_convex(g, r)).abs()).sum();
                         if a > NONE {
-                            let high = (z1.min(w.base + w.height) - z0.max(w.base)).max(0.0);
+                            // a drawn top stands above the hole here, whatever the stored height
+                            let top = if walls[j].5.is_some() { z1 } else { z1.min(w.base + w.height) };
+                            let high = (top - z0.max(w.base)).max(0.0);
                             found.push((k, j, l, a, high));
                         }
                     }
@@ -2013,12 +2215,54 @@ fn openings_past_a_joint(
     Ok(past)
 }
 
+impl Model {
+    /// What openings reaching past a joint take from the neighbours, as cuts of their bodies:
+    /// one list per wall of `ids`, the walls of one level as joined in `joined`.
+    pub fn past_hole_cuts(
+        &self,
+        ids: &[i64],
+        strips: &[Strip],
+        bulges: &[f64],
+        joined: &ddc_geom::arc::Walls,
+        left_out: &[(usize, usize)],
+    ) -> Result<Vec<Vec<ddc_geom::crossing::Cut>>, Error> {
+        use ddc_geom::crossing::{Cut, Plane};
+        let mut read = self.db.prepare_cached(&format!("{WALL_SEL} WHERE id=?1"))?;
+        let walls = ids.iter().map(|&id| read.query_row([id], wall_row)).collect::<Result<Vec<_>, _>>()?;
+        let crossed = crate::wall_cross::crossed(&self.db, ids, strips, bulges, joined, left_out)?;
+        let mut plain = vec![false; walls.len()];
+        for (i, w) in walls.iter().enumerate() {
+            plain[i] = bulges[i] == 0.0
+                && effective_lean(&self.db, w.0, w.5.is_some())?.is_plain()
+                && crossed.whole(i, w.0);
+        }
+        // the bodies only: no figures are asked for
+        let mut qtys: Vec<Vec<_>> = walls.iter().map(|_| vec![]).collect();
+        let past = openings_past_a_joint(&self.db, &walls, strips, &joined.rings, &plain, &mut qtys, &crossed)?;
+        let mut out: Vec<Vec<Cut>> = vec![vec![]; ids.len()];
+        for h in past {
+            let Some(i) = ids.iter().position(|&id| id == h.wall) else { continue };
+            let cut = Cut {
+                layer: h.layer as usize,
+                wall: h.wall,
+                ring: h.ring.to_vec(),
+                lo: Plane::flat(h.z),
+                hi: Plane::flat(h.z + h.height),
+                through: (false, false),
+            };
+            out[i].push(cut);
+        }
+        Ok(out)
+    }
+}
+
 /// The joint of these walls and the quantities of those in `keep` (None means all).
 fn build_walls(
     db: &Connection,
     elevation: f64,
     walls: &[WallRow],
     keep: Option<&std::collections::BTreeSet<i64>>,
+    shown: bool,
 ) -> Result<LevelWalls, Error> {
     let _tables = crate::wall_edit::TableMemo::start();
     let tol = Tol::default();
@@ -2073,6 +2317,7 @@ fn build_walls(
     let mut first_layer = vec![0; strips.len()];
     let mut opened = vec![];
     let mut pieces = Pieces::new();
+    let mut niches: Vec<(usize, Option<Vec<(f64, f64)>>)> = vec![];
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
             holes_all.push(vec![]);
@@ -2232,6 +2477,35 @@ fn build_walls(
                 }
             }
         }
+        // niches and holes of the outline, over the layer plan; an opening over one is not taken twice
+        let mut niche = None;
+        if let Some(p) = crate::cuts::outline_voids(db, walls[i].0)? {
+            let foot = crate::cuts::base_profile(db, &mut shapes, walls[i].0)?.unwrap_or_default();
+            let head = top.clone().unwrap_or_else(|| vec![(0.0, s.height), (alen, s.height)]);
+            let v = p.void_height(&[&foot], &[&head]);
+            let bo = s.bounds();
+            for (k, ((lq, rings), l)) in q.iter_mut().zip(fp).zip(&s.layers).enumerate() {
+                let out: f64 = rings
+                    .iter()
+                    .map(|r| match &arc_ax {
+                        Some(ax) => ddc_geom::top::integral_arc(&r.tessellate(CHORD_SAG), r.area().abs(), ax, &v),
+                        None => ddc_geom::top::integral(&r.tessellate(CHORD_SAG), s.a, s.dir(), &v).abs(),
+                    })
+                    .sum();
+                lq.volume -= out;
+                for o in &ops {
+                    let (lo, hi) = ([(0.0, o.sill), (1.0, o.sill)], [(0.0, o.sill + o.height), (1.0, o.sill + o.height)]);
+                    let twice = p.void_height(&[&foot, &lo], &[&head, &hi]);
+                    let under = |a: f64, b: f64| ddc_geom::top::area_under(&twice, a, b, 0.0, f64::MAX);
+                    lq.volume += match &arc_ax {
+                        None => under(o.along, o.along + o.width) * l.thickness,
+                        Some(ax) => ax.hole_volume(o.along, o.width, bo[k], bo[k + 1], under),
+                    };
+                }
+            }
+            niche = Some(v);
+        }
+        niches.push((i, niche));
         // what a wall running through this one keeps; a wall that could not be measured stays at zero
         let measured = q.iter().any(|lq| lq.plan_area > 0.0);
         if let Some(gone) = crossed.removed(i, &ops).filter(|_| measured) {
@@ -2253,11 +2527,9 @@ fn build_walls(
     }
     let mut past = vec![];
     if !keep.is_some_and(|k| k.is_empty()) {
-        // straight, upright, whole walls only: a top drawn by hand or a crossing keeps its own figures
+        // straight, upright, whole walls only: a crossing keeps its own figures
         let plain: Vec<bool> = (0..walls.len())
-            .map(|i| {
-                bulges[i] == 0.0 && leans[i].is_plain() && walls[i].5.is_none() && crossed.whole(i, walls[i].0)
-            })
+            .map(|i| bulges[i] == 0.0 && leans[i].is_plain() && crossed.whole(i, walls[i].0))
             .collect();
         past = openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys, &crossed)?;
     }
@@ -2297,6 +2569,12 @@ fn build_walls(
             Some(t) => ddc_geom::top::integral(poly, strips[w].a, strips[w].dir(), t).abs(),
             None => area * strips[w].height,
         };
+        if let Some(v) = niches.iter().find(|n| n.0 == w).and_then(|n| n.1.as_ref()) {
+            // a joint piece of three walls or more: as the straight axis, arc walls left whole
+            if bulges[w] == 0.0 {
+                qtys[w][l].volume -= ddc_geom::top::integral(poly, strips[w].a, strips[w].dir(), v).abs();
+            }
+        }
     }
     for (poly, (w, l)) in fillers {
         // the layer is whole with its joint pieces, wound as its other rings
@@ -2316,8 +2594,14 @@ fn build_walls(
     let axes = AxisIndex::new(&strips);
     let mut rows = vec![];
     let mut reveals = vec![];
-    let revealed = crate::opening_reveal::any(db)?;
-    let around = crate::opening_reveal::Around::new(&strips, if revealed { &joined.rings[..] } else { &[] });
+    let revealed = shown || crate::opening_reveal::any(db)?;
+    let around = match revealed {
+        true => {
+            let lines = walls.iter().map(|w| w.5.as_deref().and_then(parse_top_profile)).collect();
+            crate::opening_reveal::Around::new(&strips, &joined.rings, lines)
+        }
+        false => crate::opening_reveal::Around::new(&strips, &[], vec![]),
+    };
     // wall edits: profiles, structure regions, return, stacked type
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
@@ -2350,8 +2634,8 @@ fn build_walls(
             at: i,
             around: &around,
         };
-        let own_reveals = if ops.is_empty() { vec![] } else { crate::opening_reveal::of_wall(db, &host, &ops)? };
-        let reveal_of = |id: i64| own_reveals.iter().find(|r| r.opening == id).map(|r| r.delta(s.layers.len()));
+        let own_reveals = if ops.is_empty() { vec![] } else { crate::opening_reveal::of_wall(db, &host, &ops, shown)? };
+        let reveal_of = |id: i64| own_reveals.iter().find(|r| r.ruled && r.opening == id).map(|r| r.delta(s.layers.len()));
         let q = crate::wall_edit::WallQ {
             id: walls[i].0,
             wtype: walls[i].1,
@@ -2538,8 +2822,14 @@ fn outside_wall(wall: i64, opening: i64, o: &Opening, len: f64, height: Option<f
         .filter(|(_, v)| *v >= 50.0)
         .map(|(n, v)| format!("; {n} {v} is in metres here: did you mean {} m?", v / 1000.0))
         .collect();
+    // past an end of a wall that is long enough: say where it would go
+    let room = len - o.width;
+    let past = o.along < 0.0 || o.along > room;
+    let fits = (past && o.width > 0.0 && room >= 0.0)
+        .then(|| format!("; a {:.3} m opening fits at along 0.000 to {room:.3}", o.width))
+        .unwrap_or_default();
     Error::Geom(format!(
-        "wall {wall} opening {opening}: outside wall bounds or non-positive size: it takes {:.3} to {:.3} m along and {:.3} to {:.3} m up; the wall is {len:.3} m long{tall}{unit}",
+        "wall {wall} opening {opening}: outside wall bounds or non-positive size: it takes {:.3} to {:.3} m along and {:.3} to {:.3} m up; the wall is {len:.3} m long{tall}{fits}{unit}",
         o.along,
         o.along + o.width,
         o.sill,
@@ -2693,7 +2983,7 @@ pub(crate) fn regenerate_near(
     for id in &all {
         walls.push(read(&mut rows, *id)?);
     }
-    let Ok(lw) = build_walls(db, elevation, &walls, Some(&keep)) else {
+    let Ok(lw) = build_walls(db, elevation, &walls, Some(&keep), false) else {
         return Ok(None);
     };
     if !lw.overlaps.is_empty() {
@@ -2758,7 +3048,7 @@ impl Model {
                         rows.collect::<Result<_, _>>()?
                     };
                     for w in &walls {
-                        if build_walls(&self.db, elevation, std::slice::from_ref(w), None).is_err() {
+                        if build_walls(&self.db, elevation, std::slice::from_ref(w), None, false).is_err() {
                             out.push(ElementWarning {
                                 table: "wall",
                                 id: w.0,
@@ -3142,6 +3432,33 @@ mod tests {
     fn near(v: &[(String, f64)], brick: f64, ins: f64) {
         assert!((v[0].1 - brick).abs() < 1e-9, "{v:?}");
         assert!((v[1].1 - ins).abs() < 1e-9, "{v:?}");
+    }
+
+    /// Axes 6 + 4 m in an L turning left, height 3, door 0.9x2.1. Layers stand from the right face to
+    /// the left: the middle of the brick is 0.05 outside the axis, of the insulation 0.1 inside. Brick
+    /// (6.05 + 4.05)*0.2*3 - 0.378 = 5.682, insulation (5.9 + 3.9)*0.1*3 - 0.189 = 2.751.
+    #[test]
+    fn layers_of_a_joined_wall_with_a_door_add_up_by_hand() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let t = m.add_wall_type("ext", &layers()).unwrap();
+        let ids: Vec<i64> = [((0., 0.), (6., 0.)), ((6., 0.), (6., 4.))]
+            .into_iter()
+            .map(|(a, b)| {
+                let spec = WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+                m.add_wall(&spec).unwrap()
+            })
+            .collect();
+        m.add_opening(ids[0], &op_spec("door", 1.0, 0.9, 0.0, 2.1)).unwrap();
+        let layer = |pos: i64| -> f64 {
+            let sql = "SELECT SUM(volume) FROM wall_qty WHERE pos=?1";
+            m.sql().query_row(sql, [pos], |r| r.get(0)).unwrap()
+        };
+        let (brick, ins) = (layer(0), layer(1));
+        assert!((brick - 5.682).abs() < 1e-6, "{brick}");
+        assert!((ins - 2.751).abs() < 1e-6, "{ins}");
+        let whole = wall_volume(&m, ids[0]) + wall_volume(&m, ids[1]);
+        assert!((whole - brick - ins).abs() < 1e-9, "{whole}");
     }
 
     fn wall_volume(m: &Model, w: i64) -> f64 {

@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Име на КС",
  "data_export.info.crs_vertical": "Вертикален датум",
  "data_export.web.saved": "Изтеглено: {file}",
- "data_export.web.desktop": "Все още не е налично в браузъра: използвайте настолната програма"
+ "data_export.web.desktop": "Все още не е налично в браузъра: използвайте настолната програма",
+ "data_export.links_left": "Свързаните модели не са във файла: {names}",
+ "data_export.left.items": "Не е записано: {what}",
+ "data_export.left.rebar": "Незаписани армировъчни комплекти: {n}",
+ "data_export.left.cut": "Изрязването не е записано: {what}",
+ "data_export.left.open": "Тялото не е затворено: {what}"
 }

@@ -3,5 +3,5 @@
  "trial.field.distance": "Відстань",
  "trial.field.target": "Елемент",
  "trial.refused": "{field}: {reason}. Змініть значення, щоб застосувати",
- "trial.preview_off": "Попередній перегляд вимкнено: модель завелика"
+ "trial.preview_off": "Попередній перегляд призупинено: його розрахунок тривав {ms} мс"
 }

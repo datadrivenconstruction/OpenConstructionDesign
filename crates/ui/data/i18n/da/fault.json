@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Ændringen blev ikke udført. Kontrollér værdierne og markeringen, og prøv igen.",
+ "fault.shape": "Ændringen blev ikke udført: formen ville blive ugyldig (længde nul eller krydsende linjer). Flyt punkterne, og prøv igen.",
+ "fault.unsupported": "Dette element kan ikke ændres på den måde. Vælg et andet element eller brug et andet værktøj.",
+ "fault.modify": "Markeringen kunne ikke ændres. Kontrollér, hvad der er markeret, og prøv igen.",
+ "fault.used": "Ikke slettet: andre elementer bruger det stadig. Fjern eller ændr dem først.",
+ "fault.opening": "Ændringen blev ikke udført: en dør eller et vindue ville ikke længere passe i sin vært. Flyt eller tilpas åbningen først.",
+ "fault.newer": "Filen er gemt med en nyere version af programmet. Opdatér programmet for at åbne den.",
+ "fault.db": "Projektfilen kunne ikke læses eller skrives. Kontrollér ledig diskplads, og at intet andet program bruger filen, og prøv igen.",
+ "fault.damaged": "Dataene er beskadiget og kunne ikke læses. Åbn en tidligere kopi af filen.",
+ "fault.io": "Filen kunne ikke læses eller skrives. Kontrollér, at den findes, ikke er åben i et andet program, og at mappen tillader skrivning.",
+ "fault.undo": "Der er intet at fortryde.",
+ "fault.cancelled": "Stoppet. Intet blev ændret.",
+ "fault.shared": "Andre elementer deler denne type. Ændr selve typen, eller opret en ny type til dette element.",
+ "fault.formula": "Dette mål kommer fra en formel. Ændr den parameter, formlen bruger.",
+ "fault.family": "Familien blev ikke ændret. Ret formlen eller målet, der nævnes her.",
+ "fault.table": "Tabellen blev ikke importeret. Ret linjen, der nævnes her, og importér igen.",
+ "fault.other": "Handlingen kunne ikke gennemføres. Gem dit arbejde, og prøv igen."
+}

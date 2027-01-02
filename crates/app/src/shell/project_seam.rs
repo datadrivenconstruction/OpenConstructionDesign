@@ -51,7 +51,7 @@ pub fn new_project(app: &mut EditorApp, units: Option<Units>) -> bool {
     }
     let done = !handled || app.ed.revision != rev;
     match units {
-        Some(u) if done => app.ed.set_units(u),
+        Some(u) if done => app.ed.start_units(u),
         Some(u) => app.chrome.start.pending_units = Some(u),
         None => {}
     }
@@ -71,7 +71,8 @@ pub fn follow_lang(app: &mut EditorApp, was: ddc_ui::i18n::Lang) -> bool {
     if now == was || !untouched || seeded(now) == seeded(was) {
         return false;
     }
-    new_project(app, None)
+    let units = app.ed.stored_units();
+    new_project(app, units)
 }
 
 pub fn open_project(app: &mut EditorApp, path: PathBuf) {
@@ -191,5 +192,23 @@ mod tests {
         app.set_lang(Lang::En);
         assert!(!follow_lang(&mut app, Lang::Ru));
         assert_eq!(level_names(&app), ["Ground"]);
+    }
+
+    #[test]
+    fn units_chosen_on_the_start_screen_are_stored_in_the_new_project() {
+        use ddc_ui::i18n::Lang;
+        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        app.set_lang(Lang::En);
+        for u in [Units::Imperial, Units::Metric] {
+            assert!(new_project(&mut app, Some(u)));
+            assert_eq!(app.ed.model.display_units().unwrap().as_deref(), Some(u.key()));
+            assert_eq!(app.ed.tool.units, u);
+            assert!(!app.ed.is_dirty(), "a choice of template is no edit");
+        }
+        assert!(new_project(&mut app, Some(Units::Imperial)));
+        app.set_lang(Lang::Ru);
+        assert!(follow_lang(&mut app, Lang::En));
+        assert_eq!(app.ed.stored_units(), Some(Units::Imperial), "a change of language keeps them");
+        app.ed.set_units(Units::Metric);
     }
 }

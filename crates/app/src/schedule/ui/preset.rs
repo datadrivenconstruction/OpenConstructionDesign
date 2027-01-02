@@ -51,7 +51,7 @@ impl Preset {
             .and_then(|(k, asc)| index(tb, k).map(|j| (j, *asc)));
         let mut ord = schedule::order(tb, &filters, sort, u);
         let by: Vec<usize> = self.group.iter().filter_map(|k| index(tb, k)).collect();
-        group::sort(tb, &mut ord, &by);
+        group::sort(tb, &mut ord, &by, u);
         let lines = group::lines(tb, &ord, &by, self.subtotals, u);
         let cols = if self.columns.is_empty() {
             (0..tb.cols.len()).collect()
@@ -67,7 +67,11 @@ impl View {
     /// sorting there are replaced, and every one of them can be changed again. Returns the
     /// columns of filters the table no longer has: those filters do not act.
     pub fn apply_preset(&mut self, ed: &Editor, p: &Preset) -> Vec<String> {
+        self.follow_mark(ed);
         let tb = schedule::build_in(ed, p.cat, self.lang);
+        let mut p = p.clone();
+        let own = &schedule::multi::own_filter;
+        schedule::multi::map_filters(&mut p.filters, &mut p.format, &|k| tb.numeric(k), own);
         self.scope = p.scope.clone();
         let n = tb.cols.len();
         let mut t = TabState::default();
@@ -111,6 +115,18 @@ impl View {
         let mut p = self.preset_of(self.cat);
         p.columns = self.visible_cols().iter().map(|&j| tb.cols[j].key.clone()).collect();
         Some(crate::schedule::views::def_of_preset(&p, tb, name))
+    }
+
+    /// Whether this tab lays out otherwise than the stored view `d`; the number and the name are
+    /// the view's own, and a filter typed in another number style is no change.
+    pub fn tab_differs(&self, d: &crate::schedule::multi::MultiDef) -> bool {
+        let Some((tab, tb)) = self.tab_def(&d.name).zip(self.table.as_ref()) else { return false };
+        let mut now = crate::schedule::multi::MultiDef { id: d.id, name: d.name.clone(), ..tab };
+        let mut stored = crate::schedule::views::plain(d, tb);
+        // all filters hold together: their order is that of the columns or of the typing
+        now.filters.sort();
+        stored.filters.sort();
+        now != stored
     }
 
     /// The group levels and sort the view holds for `cat`, by column key (for tests and the card).

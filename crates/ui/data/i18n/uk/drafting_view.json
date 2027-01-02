@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Вид креслення «{name}» видалено",
  "drafting_view.err": "Вид креслення: {e}",
  "drafting_view.name_taken": "Вид креслення з назвою «{name}» уже існує",
- "drafting_view.name_empty": "Назва не може бути порожньою",
+ "drafting_view.name_empty": "Назва не може бути порожньою. Введіть назву.",
  "drafting_view.stale": "Виконано, але вид не оновлено: {e}",
  "drafting_view.delete_ask": "Видалити «{name}» та її анотації ({n})?",
  "drafting_view.delete_yes": "Видалити",

@@ -5,7 +5,7 @@
  "phui.current": "Saat ini",
  "phui.current_tip": "Fase elemen baru",
  "phui.delete_tip": "Hapus: elemen pindah ke fase di sebelahnya",
- "phui.delete_last": "Fase terakhir tidak dapat dihapus",
+ "phui.delete_last": "Fase terakhir tidak dapat dihapus. Tambahkan dulu fase lain.",
  "phui.new_hint": "Fase baru",
  "phui.name_needed": "Masukkan nama fase",
  "phui.add": "Tambah",

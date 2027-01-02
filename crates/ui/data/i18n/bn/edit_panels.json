@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} স্তর চলে{node}",
  "edit_panels.we.node": " · {n}টি দেয়ালের নোড",
  "edit_panels.we.enter_number": "একটি সংখ্যা লিখুন",
- "edit_panels.we.layer": "\n{name} {mm} mm · অগ্রাধিকার {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · অগ্রাধিকার {pr}{core}",
  "edit_panels.we.core": " · কোর",
- "edit_panels.we.totals": "ফাঁকা অংশে ফেরত: {wrap}\nপ্রক্ষেপণ: {add} m³\nপ্রতি স্তরে খাঁজ: {cut}{layers}",
+ "edit_panels.we.totals": "ফাঁকা অংশে ফেরত: {wrap}\nপ্রক্ষেপণ: {add}\nপ্রতি স্তরে খাঁজ: {cut}{layers}",
  "edit_panels.sv.section": "সেকশন",
  "edit_panels.sv.elevation": "এলিভেশন",
  "edit_panels.sv.mark.north": "উ",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "আগে শুরুর বিন্দু নির্দিষ্ট করুন",
  "edit_panels.dim.min_refs": "অন্তত দুটি রেফারেন্স নির্দিষ্ট করুন",
  "edit_panels.dim.no_wall": "এই গ্রিড লাইন কোনো সোজা দেয়াল অতিক্রম করে না, অথচ মাত্রাটি ধরে রাখতে একটি দেয়াল দরকার",
+ "edit_panels.dim.angle_lines": "কোণের জন্য দুটি সোজা দেয়াল দরকার যা সমান্তরাল নয়",
  "edit_panels.dim.fail": "মাত্রা তৈরি হয়নি: {e}",
  "edit_panels.sec.added_grips": "“{name}” যোগ হয়েছে: পাশ ঘোরাতে তীরটি এবং গভীরতা ঠিক করতে ড্যাশ করা প্রান্তটি টানুন"
 }

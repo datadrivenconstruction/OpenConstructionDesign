@@ -380,6 +380,7 @@ impl View {
         let mut rebuild = false;
         let (near, far) = sides(self.lang.is_rtl());
         let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let (mut narrow, mut level_below, mut level_w) = (false, false, 0.0);
         ui.allocate_ui_with_layout(row, near, |ui| {
             for it in items.iter().filter(|i| !i.id.trailing()) {
                 let title = crate::tr(it.id.label_key(), &[]);
@@ -405,7 +406,7 @@ impl View {
                     }
                     Tool::Formulas => {
                         let r = menu_trigger(ui, th, it, &title);
-                        rebuild |= self.formulas_menu(&r, th);
+                        rebuild |= self.formulas_menu(&r, th, &cols, u);
                     }
                     Tool::Format => {
                         let label = match self.tabs[ti].format.len() {
@@ -420,6 +421,21 @@ impl View {
                 }
             }
             self.shown_chip(ui, th);
+            // the field takes what the buttons at the far end leave, else a row of its own
+            let gap = ui.spacing().item_spacing.x;
+            let files = items.iter().filter(|i| i.id.trailing()).count() as f32 * (th.d().control + space::XS + gap);
+            let level = match self.level.is_empty() {
+                true => 0.0,
+                false => space::SM + gap + scope_button(&self.level).width(ui, th),
+            };
+            level_below = files + level > ui.available_width();
+            level_w = level + gap;
+            let room = ui.available_width() - (files + level + gap).max(8.0 * th.d().control);
+            if room >= 4.0 * th.d().control {
+                self.find_field(ui, u, room.min(7.0 * th.d().control));
+            } else {
+                narrow = true;
+            }
             ui.with_layout(far, |ui| {
                 for it in items.iter().rev().filter(|i| i.id.trailing()) {
                     let title = crate::tr(it.id.label_key(), &[]);
@@ -439,11 +455,30 @@ impl View {
                         _ => {}
                     }
                 }
-                self.level_note(ui, th);
+                if !level_below {
+                    self.level_note(ui, th);
+                }
             });
         });
+        if narrow {
+            ui.allocate_ui_with_layout(row, near, |ui| {
+                let left = ui.available_width() - if level_below { level_w } else { 0.0 };
+                let w = left.clamp(4.0 * th.d().control, 12.0 * th.d().control);
+                self.find_field(ui, u, w);
+                if level_below {
+                    self.level_note(ui, th);
+                }
+            });
+        }
         if rebuild {
             self.key = None;
+        }
+    }
+
+    fn find_field(&mut self, ui: &mut egui::Ui, u: Units, width: f32) {
+        if crate::ui_kit::find::list_search(ui, "schedule.find", &mut self.find, width).changed() {
+            self.dirty = true;
+            self.reorder(u);
         }
     }
 
@@ -483,6 +518,7 @@ impl View {
                 .clicked()
         {
             self.tabs[ti].filters.iter_mut().for_each(String::clear);
+            self.find.clear();
             self.dirty = true;
         }
     }
@@ -515,7 +551,7 @@ impl View {
         let t = &mut self.tabs[self.cat.index()];
         let mut i = opts.iter().position(|m| *m == t.phase).unwrap_or(0);
         let r = crate::off_why::greyed(ui, it.enabled, |ui| {
-                widgets::dropdown(ui, th, "ddc.sch.phase", &mut i, &names, None)
+                ddc_ui::widgets::field::in_row_named(&crate::tr(it.id.label_key(), &[]), || widgets::dropdown(ui, th, "ddc.sch.phase", &mut i, &names, None))
             })
             .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
         let changed = r.changed();
@@ -606,17 +642,16 @@ impl View {
     }
 
     /// Calculated columns editor; `true` when the table has to be rebuilt.
-    fn formulas_menu(&mut self, resp: &egui::Response, th: &Theme) -> bool {
+    fn formulas_menu(&mut self, resp: &egui::Response, th: &Theme, cols: &[Col], u: Units) -> bool {
         let turned = self.lang.is_rtl();
         let ti = self.cat.index();
         let t = &mut self.tabs[ti];
         let errs = &self.calc_errs;
         let mut rebuild = false;
         drop_menu(resp, turned, true, |ui| {
-            ui.label(th.rich(
-                ddc_ui::theme::Role::Body,
-                &crate::tr("sch.ui.formula_help", &[]),
-            ));
+            // units read the same in every language
+            let help = format!("{}  ·  900mm, 2'6\"", crate::tr("sch.ui.formula_help", &[]));
+            ui.label(th.rich(ddc_ui::theme::Role::Body, &help));
             let mut drop = None;
             for (n, c) in t.calcs.iter_mut().enumerate() {
                 ui.horizontal(|ui| {
@@ -637,7 +672,7 @@ impl View {
                     let labels: Vec<String> = CALC_KINDS.iter().map(|k| kind_name(*k)).collect();
                     let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                     let mut i = CALC_KINDS.iter().position(|k| *k == c.kind).unwrap_or(0);
-                    if widgets::dropdown(ui, th, ("ddc.calc.kind", n), &mut i, &names, None)
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("fe.col.kind", &[]), || widgets::dropdown(ui, th, ("ddc.calc.kind", n), &mut i, &names, None))
                         .changed()
                     {
                         c.kind = CALC_KINDS[i];
@@ -648,6 +683,22 @@ impl View {
                         drop = Some(n);
                     }
                 });
+                if u == Units::Imperial {
+                    let mut write = None;
+                    for b in crate::schedule::formula::bare_numbers(&c.expr, cols) {
+                        ui.horizontal(|ui| {
+                            ui.label(th.rich(ddc_ui::theme::Role::Body, &b.reading(self.lang)));
+                            let label = format!("{t} \u{2192} {t}{}", b.unit(), t = b.text);
+                            if Button::secondary(&label).small().show(ui, th).clicked() {
+                                write = Some((b.at, b.unit()));
+                            }
+                        });
+                    }
+                    if let Some((at, unit)) = write {
+                        c.expr.insert_str(at, unit);
+                        rebuild = true;
+                    }
+                }
                 if let Some(Some(e)) = errs.get(n) {
                     ui.label(
                         egui::RichText::new(crate::tr("sch.ui.error", &[("e", e)]))
@@ -747,7 +798,14 @@ impl View {
                 .show(ui, th)
                 .clicked()
             {
-                acts.push(Action::Export(self.export_path.clone().into()));
+                let (to, exists) = crate::file_pick::export_target(&self.export_path, &super::EXPORT_EXTS);
+                if exists {
+                    // the system dialog asks before a file is replaced
+                    self.export_path = to.to_string_lossy().into_owned();
+                    save_as = true;
+                } else {
+                    acts.push(Action::Export(to));
+                }
                 ui.close();
             }
         });

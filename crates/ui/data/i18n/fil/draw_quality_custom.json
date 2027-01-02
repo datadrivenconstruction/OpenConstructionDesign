@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Ilapat ang mga ito, o itapon?",
  "draw_quality.halftone": "Kalahating tono ng {category}",
  "draw_quality.styles.name": "Mga line style",
- "draw_quality.styles.other_level": "Mga hindi pa naii-save na pagbabago sa style ng level {level}: ilapat o ibalik ang mga ito para ma-edit ang level na ito."
+ "draw_quality.styles.other_level": "Mga hindi pa naii-save na pagbabago sa style ng level {level}: ilapat o ibalik ang mga ito para ma-edit ang level na ito.",
+ "draw_quality.range.other_level": "Hindi pa nase-save ang view range ng level {level}: ilapat o ibalik ito para ma-edit ang level na ito."
 }

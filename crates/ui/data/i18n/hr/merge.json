@@ -7,7 +7,7 @@
  "merge.working": "Čitam {file} i tražim zajedničku osnovu…",
  "merge.no_base": "Ove datoteke nemaju zajedničku osnovu, pa se ne mogu spojiti. Obje moraju potjecati od kopija istog projekta napravljenih ovom ili novijom verzijom.",
  "merge.newer": "Ova datoteka je spremljena novijom verzijom. Ažuriraj aplikaciju za spajanje.",
- "merge.damaged": "Ova datoteka je oštećena i ne može se pročitati.",
+ "merge.damaged": "Ova datoteka je oštećena i ne može se pročitati. Otvorite ranije spremljenu kopiju.",
  "merge.failed": "Spajanje nije uspjelo: {e}",
  "merge.nothing": "Nema što spojiti: sve iz ove datoteke već je u tvom modelu.",
  "merge.total": "Ukupno",

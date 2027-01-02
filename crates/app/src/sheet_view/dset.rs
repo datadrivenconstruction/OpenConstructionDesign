@@ -11,8 +11,9 @@ use crate::doc_lang::AsLang;
 use ddc_io::sheets::{DsetOptions, Stage, DISCIPLINES};
 use ddc_ui::widgets;
 
-const SCALES: [&str; 6] = ["50", "100", "200", "250", "400", "500"];
-const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
+/// Scales and paper the window offers, in a metric and in a feet project.
+const SCALES: [&[f64]; 2] = [&[50.0, 100.0, 200.0, 250.0, 400.0, 500.0], &[48.0, 96.0, 192.0, 240.0, 384.0, 480.0]];
+const PAPERS: [&[&str]; 2] = [&["A3", "A2", "A1", "A0"], &["ARCH B", "ARCH C", "ARCH D"]];
 /// Title blocks in list order: the international one, then the national ones.
 pub(super) const STANDARDS: [&str; 3] = ["iso", "gost", "us"];
 
@@ -24,6 +25,9 @@ pub(super) fn standard_at(key: &str) -> usize {
 pub(super) fn standard_names(ru: bool) -> [String; 3] {
     STANDARDS.map(|s| msg(ru, &format!("dset.dlg.std_{s}"), &[]))
 }
+
+/// Words of a finding and the element a click on it leads to.
+pub(super) type Found = (String, Option<(&'static str, i64)>);
 
 /// The dialog state; `scale` and `paper` 0 is automatic.
 pub struct DsetDialog {
@@ -37,12 +41,13 @@ pub struct DsetDialog {
     /// Axes are added where the model has none.
     axes: bool,
     /// Findings of the last self-check of the sheets, in words.
-    found: Option<Vec<String>>,
+    found: Option<Vec<Found>>,
     /// The self-check was asked for.
     check: bool,
     scale: usize,
     paper: usize,
     standard: usize,
+    feet: bool,
     /// Pen set the sheets draw with; empty: the title block's own.
     pens: String,
     /// The project's own pen sets, read again every frame.
@@ -56,8 +61,8 @@ pub struct DsetDialog {
     had_tpl: bool,
     open_tpl: bool,
     /// Sheet number and name of the preview, with the summary line; refreshed on change.
-    preview: Option<Result<(String, Vec<(String, String)>), String>>,
-    err: String,
+    pub(super) preview: Option<Result<(String, Vec<(String, String)>), String>>,
+    pub(super) err: String,
 }
 
 impl Default for DsetDialog {
@@ -75,6 +80,7 @@ impl Default for DsetDialog {
             scale: 0,
             paper: 0,
             standard: 0,
+            feet: false,
             pens: String::new(),
             pen_names: Vec::new(),
             editor: None,
@@ -130,6 +136,15 @@ impl DsetDialog {
         }
     }
 
+    /// A feet project offers inch scales and ARCH paper, and starts on the US title block.
+    pub fn in_units(mut self, m: &ddc_model::Model, units: Units) -> Self {
+        self.feet = units == Units::Imperial;
+        if self.feet && m.sheets().is_ok_and(|s| s.is_empty()) {
+            self.standard = standard_at("us");
+        }
+        self
+    }
+
     /// The stage and the disciplines it asks for.
     pub fn set_stage(&mut self, s: Stage) {
         self.stage = Stage::ALL.iter().position(|x| *x == s).unwrap_or(0);
@@ -150,8 +165,8 @@ impl DsetDialog {
             sections: self.sections,
             elevations: self.elevations,
             schedules: self.schedules,
-            scale: (self.scale > 0).then(|| SCALES[self.scale - 1].parse().unwrap_or(100.0)),
-            paper: (self.paper > 0).then(|| PAPERS[self.paper - 1].to_string()),
+            scale: (self.scale > 0).then(|| SCALES[usize::from(self.feet)][self.scale - 1]),
+            paper: (self.paper > 0).then(|| PAPERS[usize::from(self.feet)][self.paper - 1].to_string()),
             standard: STANDARDS[self.standard].to_string(),
             stamp: self.stamp_choice(),
             pens: self.pens.clone(),
@@ -315,7 +330,7 @@ pub fn audit_made(ed: &Editor, ids: &[i64], forced: bool, lang: Lang) -> Result<
     // a set made again keeps the axes it finds: say those the building has left
     let names = io::loose_axes(&ed.model).map_err(|e| e.0)?;
     if !names.is_empty() {
-        let f = io::Finding { code: "axis_loose", sheet: String::new(), at: String::new(), count: names.len(), names };
+        let f = io::Finding { code: "axis_loose", sheet: String::new(), at: String::new(), count: names.len(), names, element: None };
         out.push(finding_words(&f, lang));
     }
     if forced {
@@ -401,9 +416,9 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
     let ui = app.sh.cat.lang;
     let ru = ui == Lang::Ru;
     let base = app.ed.model.change_head();
-    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()), forced: o.scale.is_some() || o.paper.is_some() };
+    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()), forced: o.scale.is_some() || o.paper.is_some(), kept: 0 };
     let axes = o.axes;
-    crate::export_job::start_copy_steps(
+    let started = crate::export_job::start_copy_steps(
         app,
         "dset.dlg.title",
         DSET_STAGES,
@@ -426,7 +441,8 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
             Box::pin(Paced(Box::pin(work)))
         },
         move |app, r| write_planned(app, r, base, added, axes, ui),
-    )
+    );
+    crate::export_job::writes_project(app, started)
 }
 
 /// What the set adds to the model besides its sheets: marks, room numbers; `axes` are those
@@ -438,6 +454,8 @@ struct Added {
     axes: usize,
     /// The paper or the scale was asked for, so it may not hold the views.
     forced: bool,
+    /// What was placed by hand and left as it was.
+    kept: usize,
 }
 
 fn write_planned(
@@ -455,13 +473,16 @@ fn write_planned(
         }
         let lang = crate::doc_lang::doc_lang_in(&app.ed.model, ui);
         let plan = Arc::new(plan);
+        let kept = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = kept.clone();
         op_in(&mut app.ed, ru, move |m| {
             m.atomic("drawing_set", |m| {
                 tag(m, lang, axes)?;
-                m.apply_drawing_set(&plan)?;
+                count.store(m.apply_drawing_set(&plan)?.kept, std::sync::atomic::Ordering::Relaxed);
                 Ok(())
             })
         })?;
+        added.kept = kept.load(std::sync::atomic::Ordering::Relaxed);
         set_ids(&app.ed)
     });
     match written {
@@ -483,6 +504,7 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
         (added.marks, "dset.marks_assigned"),
         (added.rooms, "dset.rooms_numbered"),
         (added.axes, "dset.axes_added"),
+        (added.kept, "dset.kept_by_hand"),
     ] {
         if k > 0 {
             m = format!("{m}; {}", msg(ru, key, &[("n", &k.to_string())]));
@@ -503,7 +525,7 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
 }
 
 /// The preview: the summary line and the sheets' numbers and names.
-type Preview = Result<(String, Vec<(String, String)>), String>;
+pub(super) type Preview = Result<(String, Vec<(String, String)>), String>;
 
 fn preview(ed: &Editor, o: &DsetOptions, ui: Lang) -> Preview {
     let ru = ui == Lang::Ru;
@@ -546,7 +568,7 @@ fn preview(ed: &Editor, o: &DsetOptions, ui: Lang) -> Preview {
 }
 
 pub(super) fn cmd_drawing_set(app: &mut EditorApp) {
-    let d = DsetDialog::for_project(&app.ed.model);
+    let d = DsetDialog::for_project(&app.ed.model).in_units(&app.ed.model, app.ed.tool.units);
     with(|s| s.dset = Some(d));
 }
 
@@ -586,17 +608,17 @@ impl DsetDialog {
     /// Content, scale, paper and title block, then the preview; the preview resets on a change.
     pub fn controls(&mut self, ui: &mut egui::Ui, ru: bool) {
         options_ui(ui, ru, self);
-        preview_ui(ui, ru, self);
+        preview_ui(ui, ru, self.preview.as_ref());
     }
 }
 
 fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     let auto = msg(ru, "dset.dlg.auto", &[]);
     let scales: Vec<String> = std::iter::once(auto.clone())
-        .chain(SCALES.iter().map(|s| format!("1:{s}")))
+        .chain(SCALES[usize::from(d.feet)].iter().map(|&s| io::scale_text(s, if d.feet { LengthUnits::Imperial } else { LengthUnits::Metric })))
         .collect();
     let papers: Vec<String> = std::iter::once(auto)
-        .chain(PAPERS.iter().map(|s| s.to_string()))
+        .chain(PAPERS[usize::from(d.feet)].iter().map(|s| s.to_string()))
         .collect();
     let stds = standard_names(ru);
     let th = ddc_ui::theme::of(ui.ctx());
@@ -652,6 +674,11 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     if widgets::Button::quiet(&open).show(ui, &th).on_hover_text(tip).clicked() {
         d.open_tpl = true;
     }
+    // the title blocks of every sheet are filled from here, once
+    let project = msg(ru, "sheets.project.open", &[]);
+    if widgets::Button::quiet(&project).show(ui, &th).clicked() {
+        with(|s| s.open_project = true);
+    }
     if changed {
         d.preview = None;
     }
@@ -702,27 +729,32 @@ fn pens_actions(ui: &mut egui::Ui, app: &mut EditorApp, ru: bool, d: &mut DsetDi
     });
 }
 
-fn preview_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
+/// The preview takes the same room before and after it is there: it comes from another thread, and
+/// the window must not grow under the pointer.
+pub(super) fn preview_ui(ui: &mut egui::Ui, ru: bool, preview: Option<&Preview>) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
     ui.label(RichText::new(msg(ru, "dset.dlg.preview", &[])).strong());
-    match &d.preview {
-        Some(Ok((line, rows))) => {
-            ui.label(RichText::new(line).color(th.sem().text_secondary));
-            egui::ScrollArea::vertical()
-                .id_salt("dset.preview")
-                .max_height(space::XXXL * 5.0)
-                .show(ui, |ui| {
-                    for (n, name) in rows {
-                        ui.label(format!("{n}  {name}"));
-                    }
-                });
-        }
-        Some(Err(e)) => {
-            ui.label(RichText::new(e).color(th.sem().error));
-        }
-        None => {}
-    }
+    let room = space::XXXL * 5.0;
+    egui::ScrollArea::vertical()
+        .id_salt("dset.preview")
+        .auto_shrink(false)
+        .min_scrolled_height(room)
+        .max_height(room)
+        .show(ui, |ui| match preview {
+            Some(Ok((line, rows))) => {
+                ui.label(RichText::new(line).color(th.sem().text_secondary));
+                for (n, name) in rows {
+                    ui.label(format!("{n}  {name}"));
+                }
+            }
+            Some(Err(e)) => {
+                ui.label(RichText::new(e).color(th.sem().error));
+            }
+            None => {
+                ui.label(RichText::new(msg(ru, "job.stage.plan", &[])).color(th.sem().text_secondary));
+            }
+        });
 }
 
 /// Stages of the preview in the task card: the copy, then the layout.
@@ -779,7 +811,7 @@ pub(crate) fn refresh_off_thread(app: &EditorApp, d: &mut DsetDialog) {
 pub const CHECK_STAGES: &[&str] = &["save.stage.snapshot", "dset.check.stage"];
 
 thread_local! {
-    static CHECK: std::cell::RefCell<Option<crate::jobs::Job<Vec<String>>>> = const { std::cell::RefCell::new(None) };
+    static CHECK: std::cell::RefCell<Option<crate::jobs::Job<Vec<Found>>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The self-check the dialog asked for, on a copy of the project off the UI thread.
@@ -794,7 +826,7 @@ fn check_off_thread(app: &EditorApp, d: &mut DsetDialog) {
                 p.set(done as u64);
                 !p.is_cancelled()
             })?;
-            Ok(r.findings.iter().map(|f| finding_words(f, lang)).collect::<Vec<String>>())
+            Ok(found_of(&r, lang))
         });
         match job {
             Ok(j) => CHECK.with(|c| *c.borrow_mut() = Some(j)),
@@ -813,6 +845,10 @@ fn check_off_thread(app: &EditorApp, d: &mut DsetDialog) {
     }
 }
 
+pub(super) fn found_of(r: &io::AuditReport, lang: Lang) -> Vec<Found> {
+    r.findings.iter().map(|f| (finding_words(f, lang), f.element)).collect()
+}
+
 /// The running self-check for the status bar and the task card.
 pub fn check_view(_a: &EditorApp) -> Option<crate::jobs::JobView> {
     CHECK.with(|c| c.borrow().as_ref().map(|j| j.view(CHECK_STAGES, None)))
@@ -826,21 +862,32 @@ pub fn check_cancel(_a: &mut EditorApp) {
     });
 }
 
-/// What the self-check found, or that the sheets agree with the model.
-fn found_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
-    let Some(v) = &d.found else { return };
+/// What the self-check found, or that the sheets agree with the model; the element clicked on.
+fn found_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) -> Option<(&'static str, i64)> {
+    let v = d.found.as_ref()?;
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
     if v.is_empty() {
         ui.label(RichText::new(msg(ru, "dset.check.clean", &[])).color(th.sem().success));
-        return;
+        return None;
     }
+    let mut go = None;
     ui.label(RichText::new(msg(ru, "dset.check.found", &[("n", &v.len().to_string())])).strong());
     egui::ScrollArea::vertical().id_salt("dset.found").max_height(space::XXXL * 4.0).show(ui, |ui| {
-        for s in v {
-            ui.label(s);
+        for (s, element) in v {
+            match element {
+                Some(e) => {
+                    if crate::ui_kit::link(ui, s.as_str()).clicked() {
+                        go = Some(*e);
+                    }
+                }
+                None => {
+                    ui.label(s);
+                }
+            }
         }
     });
+    go
 }
 
 /// The running preview for the status bar and the task card.
@@ -864,7 +911,7 @@ pub(super) fn dset_window(
     ru: bool,
     d: &mut DsetDialog,
 ) -> bool {
-    let (mut keep, mut open, mut apply) = (true, true, false);
+    let (mut keep, mut open, mut apply, mut go) = (true, true, false, None);
     d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
     if let Some(mut e) = d.editor.take() {
         let mut saved = None;
@@ -894,14 +941,18 @@ pub(super) fn dset_window(
         let th = ddc_ui::theme::of(ui.ctx());
         d.controls(ui, ru);
         pens_actions(ui, app, ru, d);
-        found_ui(ui, ru, d);
+        go = found_ui(ui, ru, d).or(go);
         if !d.err.is_empty() {
             ui.label(RichText::new(&d.err).color(th.sem().error));
         }
         kit::dialog_footer(ui, |ui| {
-            let ready = matches!(d.preview, Some(Ok(_)));
-            let tip = (!ready).then_some("");
-            if ready && kit::primary_action(ui, msg(ru, "dset.dlg.apply", &[]), tip) {
+            // the button stands from the first frame: off, with the reason, until the preview is there
+            let why = match &d.preview {
+                Some(Ok(_)) => None,
+                Some(Err(e)) => Some(e.clone()),
+                None => Some(msg(ru, "job.stage.plan", &[])),
+            };
+            if kit::primary_action(ui, msg(ru, "dset.dlg.apply", &[]), why.as_deref()) {
                 apply = true;
             }
             if kit::cancel_button(ui, msg(ru, "sheets.cancel", &[])).clicked() {
@@ -917,6 +968,10 @@ pub(super) fn dset_window(
     if std::mem::take(&mut d.open_tpl) {
         let e = super::TplEditor::open(&app.ed.model, ru);
         with(|s| s.stamp_tpl = Some(e));
+    }
+    if let Some((table, id)) = go {
+        app.show_warning(table, id);
+        keep = false;
     }
     if apply {
         // the layout runs off the UI thread with its card; the dialog closes once it started
@@ -953,7 +1008,8 @@ impl<F: std::future::Future> std::future::Future for Counted<F> {
 }
 
 /// In the browser, gives the frame back once a poll has run [`crate::web_files::FRAME_BUDGET`].
-struct Paced<F>(std::pin::Pin<Box<F>>);
+/// Only planners that pause between their pieces notice.
+pub(crate) struct Paced<F>(pub(crate) std::pin::Pin<Box<F>>);
 
 impl<F: std::future::Future> std::future::Future for Paced<F> {
     type Output = F::Output;

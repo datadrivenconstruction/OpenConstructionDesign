@@ -267,7 +267,7 @@ pub fn rich_tooltip_reason(
         }
         if !reason.is_empty() {
             ui.label(
-                egui::RichText::new(reason)
+                egui::RichText::new(crate::rtl::display(reason).into_owned())
                     .font(th.font(Role::Body))
                     .color(th.c("warning")),
             );
@@ -288,7 +288,8 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
     let start_key = resp.id.with("ddc.tip.start");
     let last_key = egui::Id::new("ddc.tip.last_shown");
     let shut_key = resp.id.with("ddc.tip.shut");
-    let here = resp.hovered() || resp.contains_pointer();
+    // egui keeps the last position for one frame after the pointer has left: it is not here then
+    let here = ctx.input(|i| i.pointer.has_pointer()) && (resp.hovered() || resp.contains_pointer());
     let used = here && ctx.input(|i| {
         i.pointer.any_down() || i.pointer.any_pressed() || i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
     });
@@ -420,10 +421,25 @@ pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     }
 }
 
+/// `resp` of a control that folds something: a held Enter or Space clicks it once, not again with
+/// every repeat of the key. Ask for the click only after this.
+pub fn once_a_press(mut resp: egui::Response) -> egui::Response {
+    let pressed = |i: &egui::InputState, again: bool| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key: Key::Enter | Key::Space, pressed: true, repeat, .. } if *repeat == again)
+        })
+    };
+    if resp.ctx.input(|i| pressed(i, true) && !pressed(i, false)) {
+        resp.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+    }
+    resp
+}
+
 /// Section header of a panel: caps caption, chevron, hairline; click toggles `open`.
 pub fn section_header(ui: &mut Ui, th: &Theme, title: &str, open: &mut bool) -> egui::Response {
     let w = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, control::SECTION_H), Sense::click());
+    let resp = once_a_press(resp);
     if resp.clicked() {
         *open = !*open;
     }

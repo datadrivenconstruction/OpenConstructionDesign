@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Forbereder en regelændring",
  "ai.tool.set_value_source": "Angiver en værdis kilde",
  "ai.tool.set_view_crop": "Angiver visningens beskæring",
+ "ai.tool.list_hidden": "Ser på, hvad visningen skjuler",
+ "ai.tool.set_view_hidden": "Skjuler elementer i en visning",
  "ai.tool.set_view_visibility": "Angiver visningens synlighed",
  "ai.tool.site_context": "Ser på grundkonteksten",
  "ai.tool.size_foundations": "Dimensionerer fundamenterne",

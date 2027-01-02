@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Жылдырылган жок, оюк же чийилген үстү батпайт: {walls}",
  "boundary_link.follow.columns": "Кабат менен кошо жылдырылган мамылар: {n}",
  "boundary_link.follow.columns_kept": "Жылдырылган жок, мамыга бийиктик калбайт: {columns}",
- "boundary_link.follow.blocked": "{slab} кабаты {wall} дубалын ээрчий албайт: анын контуру жараксыз болуп калат"
+ "boundary_link.follow.blocked": "{slab} кабаты {wall} дубалын ээрчий албайт: анын контуру жараксыз болуп калат",
+ "boundary_link.follow.grouped": "Жылдырылган жок, топтун бөлүгү: {items}"
 }

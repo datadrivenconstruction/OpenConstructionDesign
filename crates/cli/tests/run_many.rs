@@ -320,3 +320,22 @@ fn a_full_revolve_builds() {
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
     assert_eq!(solids(&out).len(), 1);
 }
+
+/// A script changes only what the project lets agents change; the person's flag overrides it.
+#[test]
+fn a_script_honours_the_setting_of_the_project() {
+    let d = tmp("kinds");
+    let base = d.join("base.ddc");
+    let m = Model::open(":memory:").unwrap();
+    m.set_ai_policy(ddc_model::access::KEY, &ddc_model::access::Kind::ALL.map(|k| k.code()).join(",")).unwrap();
+    m.save_project_to(&base, &mut |_, _| Ok(())).unwrap();
+    let a = script(&d, "a.lua", &rows(&["A"], 0.0));
+    let out = d.join("out.ddc");
+    let o = ddc(&["run", s(&base), s(&a), "--out", s(&out)]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("may not change"), "{}", text(&o));
+    assert!(!out.exists());
+    let o = ddc(&["run", s(&base), s(&a), "--out", s(&out), "--ignore-ai-access"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert_eq!(names(&out), ["A"]);
+}

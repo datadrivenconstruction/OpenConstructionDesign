@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Pfad zu einer Datei",
- "dlg.imp.unsupported": "Dateien vom Typ .{ext} können nicht importiert werden",
+ "dlg.imp.unsupported": "Dateien vom Typ .{ext} können nicht importiert werden. Unterstützt: {list}. Speichern Sie die Datei in einem dieser Formate.",
  "dlg.imp.module_missing": "Zum Öffnen von {label}-Dateien installieren Sie deren Modul",
  "dlg.imp.module_untrusted": "Das Modul {label} ist installiert, aber seine Signatur ist nicht bestätigt",
  "dlg.imp.ready": "Bereit",

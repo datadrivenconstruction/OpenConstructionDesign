@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Změna nebyla provedena. Zkontrolujte hodnoty a výběr a zkuste to znovu.",
+ "fault.shape": "Změna nebyla provedena: tvar by byl neplatný (nulová délka nebo křížící se čáry). Posuňte body a zkuste to znovu.",
+ "fault.unsupported": "Tento prvek nelze takto změnit. Vyberte jiný prvek nebo použijte jiný nástroj.",
+ "fault.modify": "Výběr se nepodařilo upravit. Zkontrolujte, co je vybráno, a zkuste to znovu.",
+ "fault.used": "Neodstraněno: jiné prvky to stále používají. Nejprve je odstraňte nebo změňte.",
+ "fault.opening": "Změna nebyla provedena: dveře nebo okno by se už nevešly do hostitele. Nejprve otvor posuňte nebo upravte.",
+ "fault.newer": "Tento soubor byl uložen novější verzí programu. Pro otevření program aktualizujte.",
+ "fault.db": "Soubor projektu se nepodařilo přečíst nebo zapsat. Zkontrolujte volné místo a zda soubor nepoužívá jiný program, a zkuste to znovu.",
+ "fault.damaged": "Data jsou poškozená a nepodařilo se je přečíst. Otevřete dřívější kopii souboru.",
+ "fault.io": "Soubor se nepodařilo přečíst nebo zapsat. Zkontrolujte, že existuje, není otevřený v jiném programu a že do složky lze zapisovat.",
+ "fault.undo": "Není co vrátit zpět.",
+ "fault.cancelled": "Zastaveno. Nic nebylo změněno.",
+ "fault.shared": "Tento typ používají i jiné prvky. Změňte samotný typ, nebo pro tento prvek vytvořte nový.",
+ "fault.formula": "Tento rozměr vychází ze vzorce. Změňte parametr, který vzorec používá.",
+ "fault.family": "Rodina nebyla změněna. Opravte zde uvedený vzorec nebo rozměr.",
+ "fault.table": "Tabulka nebyla importována. Opravte zde uvedený řádek a importujte znovu.",
+ "fault.other": "Operaci se nepodařilo dokončit. Uložte práci a zkuste to znovu."
+}

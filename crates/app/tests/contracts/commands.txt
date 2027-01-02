@@ -119,6 +119,7 @@ view.panes | P | - | 0 | once | run |
 view.pane_max | P | - | 0 | once | run |
 view.ui | P R | - | ? | ? | todo |
 view.zoom_fit | P R M | - | 0 | once | run |
+view.back | P R | - | 0 | once | run | nothing to go back to: says so
 view.zoom_in | P | - | 0 | once | run |
 view.zoom_out | P | - | 0 | once | run |
 view.level_up | P R | - | 0 | once | run |
@@ -233,8 +234,10 @@ ai.audit | P P | - | ? | ? | todo |
 ai.what_sent | P P | - | ? | ? | todo |
 ai.mcp_confirm | P P | - | ? | ? | todo |
 ai.mcp_revoke | P P | - | ? | ? | todo |
-ai.mcp_settings | P P | - | ? | ? | todo |
+ai.mcp_settings | P R | - | ? | ? | todo |
 file.save_copy | P P | - | ? | ? | todo |
+file.own_copy | P P | - | ? | ? | todo |
+file.bring_changes | P P | - | ? | ? | todo |
 mod.apply_hide | P C M | * | 0 | once | run |
 mod.select_similar_project | P C M | - | 0 | once | run |
 view.perf_stats | P R | - | ? | ? | todo |
@@ -279,6 +282,7 @@ ui.start | P A | - | ? | ? | todo |
 edit.paste_levels | P R C | - | 0 | once | run |
 mod.unjoin | P R C | * | 0 | once | run |
 mod.switch_join | P R C | * | 0 | once | run |
+mod.unite | P R C | * | 0 | once | run |
 mod.group_select | P R C | * | 0 | once | run |
 mod.group_edit | P R C | * | 0 | once | run |
 mod.group_add | P R C | - | 0 | once | run |
@@ -355,6 +359,7 @@ site.flatten | P R M | - | ? | ? | todo |
 site.edit_points | P R M | - | ? | ? | todo |
 site.contours | P R M | - | ? | ? | todo |
 site.properties | P R M | - | ? | ? | todo |
+site.survey_point | P R M | - | 0 | once | run |
 str.truss | P R | - | ? | ? | todo |
 str.footing_all | P R | - | ? | ? | todo |
 arch.roof_gable | P R C | - | ? | ? | todo |
@@ -461,6 +466,8 @@ data.issue_new | P | - | 0 | once | skip | screenshot capture over several frame
 mod.demolish | P R C | wall,door,window,curtain,floor | 1 | once | run |
 mgr.project_params | P R | - | ? | ? | todo |
 elem.panel_select_wall | P | - | ? | ? | todo |
+edit.select_left | P | - | 0 | once | run |
+elem.show_subject | P | - | ? | ? | todo |
 ui.layout.back | P A R | - | 0 | once | todo |
 view.grid_toggle | P | - | 0 | once | todo |
 view.snap_toggle | P | - | 0 | once | todo |

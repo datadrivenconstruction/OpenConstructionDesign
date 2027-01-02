@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Redak {row}: ne postoji dio crteža {part}",
  "dwg_layers.err.value": "{part}: naziv, boju ili debljinu nije moguće pročitati",
  "cmd.view.dwg_layers": "DWG slojevi…",
- "cmd.view.dwg_layers.desc": "Određuje naziv sloja i debljinu linije za svaki dio DWG crteža."
+ "cmd.view.dwg_layers.desc": "Određuje naziv sloja i debljinu linije za svaki dio DWG crteža.",
+ "dwg_layers.by_category": "Po kategoriji",
+ "dwg_layers.by_category_note": "Prazan naziv zadržava sloj dijela crteža. Siva ispuna ovdje zadržava svoju nijansu.",
+ "dwg_layers.col.category": "Kategorija",
+ "dwg_layers.band.cut": "{category}, u presjeku",
+ "dwg_layers.band.view": "{category}, u pogledu",
+ "dwg_layers.presets": "Gotove tablice:",
+ "dwg_layers.preset.category": "Po kategoriji",
+ "dwg_layers.preset.weight": "Po debljini linije",
+ "dwg_layers.links_left": "Povezani modeli ne zapisuju se u DWG ni kao geometrija ni kao reference: {names}"
 }

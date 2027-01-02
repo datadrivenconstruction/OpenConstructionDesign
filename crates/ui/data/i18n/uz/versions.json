@@ -13,7 +13,7 @@
  "versions.list_failed": "Versiyalarni o'qib bo'lmadi: {e}",
  "versions.newest": "{time} (eng yangisi)",
  "versions.no_elements": "elementlar yo'q",
- "versions.not_found": "Bu versiya endi saqlanmaydi",
+ "versions.not_found": "Bu versiya endi saqlanmaydi. Boshqa versiyani tanlang.",
  "versions.pair": "{newer} ni {older} bilan solishtirish",
  "versions.reading": "Saqlangan versiyalar o'qilmoqda…",
  "versions.restore": "Tiklash",

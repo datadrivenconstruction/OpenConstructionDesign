@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "已复制但未附着到屋顶、楼板或标高的墙（高度保持不变）：{n}",
+ "modify_ops.loose_group": "组 {name} 的副本是零散构件，不是组：同时属于未复制构件的部分（例如跨越其他墙的线脚）没有复制",
  "modify_ops.op.done": "{op}：已完成",
+ "modify_ops.loose_copies": "组 {name}：新的门窗是独立图元。编辑该组即可添加",
  "modify_ops.op.failed": "未应用操作：{why}",
  "modify_ops.op.select_first": "请先选择图元",
  "modify_ops.op.nothing_selected": "未选择任何内容",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "选择幕墙",
  "modify_ops.con.refused": "编辑已取消：{why}。请移除约束（点击其标记）或更改数值",
  "modify_ops.con.breaks": "编辑将破坏约束",
+ "modify_ops.con.needs_straight": "“{rule}”需要直线，但{line}会变成圆弧",
+ "modify_ops.con.would_collapse": "{line}将没有长度",
  "modify_ops.con.added": "{title}：已添加",
  "modify_ops.con.removed": "约束已移除",
  "modify_ops.con.lock_length": "长度锁定",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "切口位于端点：请在线上拾取一点",
  "modify_ops.line.bend": "切口位于弯折处或竖直部分",
  "modify_ops.line.mep_joined": "此端与管线 {what} 相连：请先断开",
- "modify_ops.line.mep_tap": "管线 {what} 从将被删除的部分分出支管"
+ "modify_ops.line.mep_tap": "管线 {what} 从将被删除的部分分出支管",
+ "modify_ops.line.unite_line": "{what} 与第一段不在同一直线或同一圆上",
+ "modify_ops.line.unite_overlap": "{what} 与其他墙段重叠或位于它们之间",
+ "modify_ops.line.unite_circle": "这些墙段合在一起会使圆闭合",
+ "modify_ops.line.unite_type": "{what} 的墙类型不同",
+ "modify_ops.line.unite_height": "{what} 的标高、底部或高度不同",
+ "modify_ops.line.unite_side": "{what} 的定位线或倾斜不同，或构造层方向相反",
+ "modify_ops.line.unite_top": "{what} 的顶部或立面形状或附着方式不同",
+ "modify_ops.line.unite_state": "{what} 属于其他阶段、选项或组",
+ "modify_ops.line.unite_carries": "{what} 的钢筋、荷载、基础或线脚不同",
+ "modify_ops.level_ended": "当前标高已切换，命令已结束"
 }

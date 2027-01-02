@@ -7,7 +7,7 @@
  "browser.place": "Хуудсанд байрлуулах",
  "sheets.tab": "Хуудас · {number} {name}",
  "sheets.err.no_number": "Хуудасны дугаар хоосон байна",
- "sheets.err.not_created": "хуудас үүсээгүй",
+ "sheets.err.not_created": "хуудас үүсээгүй. Дахин оролдоно уу; давтагдвал Тусламжаас мэдэгдэнэ үү.",
  "sheets.default_set": "Гаргалт",
  "sheets.default_name": "Хуудас",
  "sheets.print.none": "хэвлэх хуудас байхгүй",

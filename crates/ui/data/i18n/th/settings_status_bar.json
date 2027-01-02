@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "แสดงห้องใน 3D",
  "plan.hud.axes_tip": "กด {key} ค้างไว้เพื่อแสดงแกนเต็มความยาว",
  "status.axes_full.on": "เปิดแกนเต็มความยาวแล้ว",
- "status.axes_full.off": "ปิดแกนเต็มความยาวแล้ว"
+ "status.axes_full.off": "ปิดแกนเต็มความยาวแล้ว",
+ "status.snaps.on": "เปิดสแน็ปวัตถุแล้ว",
+ "status.snaps.off": "ปิดสแน็ปวัตถุแล้ว"
 }

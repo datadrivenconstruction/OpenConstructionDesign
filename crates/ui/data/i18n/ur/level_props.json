@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "اوپر کے لیول {name} تک ناپی گئی۔",
  "level_props.level.plan_sheet": "پلان شیٹ بنائیں",
  "level_props.level.plan_sheet_tip": "نئے لیول کا پلان اپنی الگ شیٹ پر رکھتا ہے۔ ایک بار واپس کرنے سے دونوں ہٹ جاتے ہیں۔",
+ "level_props.level.copy": "{name} پر موجود سب کچھ کاپی کریں",
  "level_props.sheets.pick": "کم از کم ایک لیول منتخب کریں"
 }

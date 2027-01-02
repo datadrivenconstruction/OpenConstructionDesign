@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Pas une longueur : l'ancienne valeur est conservée. Saisissez un nombre avec une unité facultative, par exemple 2500 ou 8'-2\"",
+ "units.err.tiny": "{v}, c'est très petit. Si c'est voulu, écrivez l'unité après le nombre ({a} ou {b})",
+ "units.err.two_readings": "Deux lectures possibles : point {a} ou longueur {b}. Tapez ; entre les coordonnées",
  "ui.scale.set": "Échelle de l'interface : {pct} %",
  "cmd.ui.scale_up": "Augmenter l'échelle de l'interface",
  "cmd.ui.scale_down": "Réduire l'échelle de l'interface"

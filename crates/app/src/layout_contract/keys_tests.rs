@@ -149,7 +149,7 @@ fn wall_type_editor_en() {
         let p = probe("wall_type_editor", |c| {
             we::window(c, &look, &cat, false, &mut ed, &mut d);
         });
-        let (win, ok) = (p.inner.expect("window"), button(&p, "footer", &cat.t("wall_type.wt.ok")).rect);
+        let (win, ok) = (p.inner.expect("window"), button(&p, "footer", &cat.tf("type_dialog.typedial.ok_n", &[("n", &d.walls.to_string())])).rect);
         assert!(win.contains_rect(ok), "{ok:?} leaves {win:?}");
         let last = p.scrolls.iter().map(|r| r.bottom()).fold(win.top(), f32::max);
         assert!(ok.top() - last < 32.0, "an empty strip over the buttons: {last} to {ok:?}");
@@ -183,6 +183,83 @@ fn tab_walks_the_ai_windows() {
     ]);
 }
 
+/// 1280x720 pixels at 150 % scaling.
+const SMALL: (f32, f32) = (853.0, 480.0);
+
+/// Beside it: 800x520, 1366x768, and that screen at 200 % (the text grows with the interface).
+const SIZES: [(f32, f32); 4] = [SMALL, (800.0, 520.0), (1366.0, 768.0), (683.0, 384.0)];
+
+thread_local! {
+    static AT: Cell<(f32, f32)> = const { Cell::new(SMALL) };
+}
+
+/// The windows that keep typed text stand whole on a small screen and are reached with Tab alone.
+#[test]
+fn tab_walks_the_windows_with_typed_text_on_a_small_screen() {
+    crate::with_test_locale(Lang::En, || {
+        for size in SIZES {
+            AT.set(size);
+            walked(&[level_small, phases_small, scope_small, issues_small, coordination_small, grid_set_small, find_small]);
+        }
+    });
+}
+
+fn stands(tag: &str, p: &Probe) {
+    assert_contract(tag, p, false);
+    let (win, screen) = (p.inner.expect("window"), p.screen.expect("screen"));
+    assert!(screen.expand(EPS).contains_rect(win), "{tag}: window {win:?} leaves {screen:?}");
+}
+
+fn level_small() {
+    let mut a = app_neutral(Lang::En);
+    a.start_level_edit(None);
+    stands("level", &probe_on(dialog_id("level"), AT.get(), |c| a.layout_level(c, false)));
+}
+
+fn phases_small() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::schedule::test_room(&mut ed);
+    crate::phase_ui::open_window();
+    stands("phases", &probe_on(dialog_id("phases"), AT.get(), |c| crate::phase_ui::window(c, &mut ed, false)));
+}
+
+fn scope_small() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::schedule::test_room(&mut ed);
+    crate::scope_ui::open_window();
+    stands("scope", &probe_on(dialog_id("scope"), AT.get(), |c| crate::scope_ui::window(c, &mut ed, false)));
+}
+
+fn issues_small() {
+    for (key, form) in [("issues.issues", false), ("ag4.issue_new", true)] {
+        let mut a = app_in(Lang::En);
+        // the list and the form share the state of one window
+        crate::issues_ui::layout_reset();
+        stands(key, &probe_on(dialog_id(key), AT.get(), |c| crate::issues_ui::layout_frame(&mut a, c, form)));
+    }
+}
+
+fn coordination_small() {
+    let mut a = app_in(Lang::En);
+    let mut win = crate::links_ui::coord::window::Win::default();
+    win.open = true;
+    let p = probe_on(dialog_id("coordination"), AT.get(), |c| crate::links_ui::coord::window::frame(&mut a, &mut win, None, c));
+    stands("coordination", &p);
+}
+
+fn grid_set_small() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::grid_set_ui::open();
+    stands("grid set", &probe_on(dialog_id("grid_set"), AT.get(), |c| crate::grid_set_ui::window(c, &mut ed, false)));
+}
+
+fn find_small() {
+    let mut a = app_neutral(Lang::En);
+    crate::find_replace::open_for_layout(true, "Office", "Lab");
+    stands("find", &probe_on(dialog_id("find_replace.find"), AT.get(), |c| crate::find_replace::frame(&mut a, c)));
+    crate::find_replace::open_for_layout(false, "", "");
+}
+
 #[cfg(feature = "link")]
 #[test]
 fn tab_walks_the_link_question() {
@@ -199,7 +276,7 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
         let mut ed = we::test_editor();
         let id = ed.walls[0].wall_type;
         // what leaves it, the answer, whether the window goes, whether the layer is stored
-        let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cross", "profile_sketch.ask.discard_changes", true, false), ("cross", "dlg.save", true, true), ("cancel", "profile_sketch.ask.keep", false, false), ("cancel", "", true, false)];
+        let cases = [("esc", "", true, false), ("esc", "type_dialog.typedial.cancel", false, false), ("cross", "type_layers.unsaved.discard", true, false), ("cross", "type_dialog.typedial.apply", true, true), ("cancel", "type_dialog.typedial.cancel", false, false), ("cancel", "", true, false)];
         for (by, answer, goes, stored) in cases {
             // counted per case: a saving case before this one left its layer stored
             let was = ed.model.wall_type_layers_full(id).unwrap().len();

@@ -7,7 +7,7 @@
  "browser.place": "Τοποθέτηση στο φύλλο",
  "sheets.tab": "Φύλλο · {number} {name}",
  "sheets.err.no_number": "Ο αριθμός φύλλου είναι κενός",
- "sheets.err.not_created": "το φύλλο δεν δημιουργήθηκε",
+ "sheets.err.not_created": "το φύλλο δεν δημιουργήθηκε. Δοκιμάστε ξανά· αν επαναληφθεί, αναφέρετέ το από τη Βοήθεια.",
  "sheets.default_set": "Έκδοση",
  "sheets.default_name": "Φύλλο",
  "sheets.print.none": "δεν υπάρχουν φύλλα για εκτύπωση",

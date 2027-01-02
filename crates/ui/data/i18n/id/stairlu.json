@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} tanjakan (total {m})",
  "tool.stair.err_split": "Setiap rangkaian memerlukan minimal 2 tanjakan: rangkaian pertama memiliki {n} dari {m}",
  "tool.stair.err_comfort": "Tanjakan dan injakan melanggar aturan kenyamanan (2R + T)",
- "tool.stair.err_input": "Ukuran tangga di luar rentang: periksa lebar, tinggi, dan bordes"
+ "tool.stair.err_input": "Ukuran tangga di luar rentang: periksa lebar, tinggi, dan bordes",
+ "tool.stair.no_well": "Lantai di atas tidak mendapat bukaan; potong secara manual ({why})."
 }

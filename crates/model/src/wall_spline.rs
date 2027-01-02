@@ -375,6 +375,43 @@ pub(crate) fn refuse_piece_change(db: &Connection, id: i64, w: &crate::WallSpec,
     }
 }
 
+/// Spline walls that the wall edits `es` (id, new row, bulge) only take to another level or base, all
+/// pieces alike, and those pieces.
+pub(crate) fn raised_whole<'a>(
+    db: &Connection,
+    es: impl Iterator<Item = (i64, &'a crate::WallSpec, f64)>,
+) -> Result<(Vec<i64>, Vec<i64>), Error> {
+    let (mut splines, mut pieces) = (vec![], vec![]);
+    if !crate::mesh_edit::has_table(db, "wall_spline_piece")?
+        || !db.query_row("SELECT EXISTS(SELECT 1 FROM wall_spline_piece)", [], |r| r.get::<_, bool>(0))?
+    {
+        return Ok((splines, pieces));
+    }
+    // spline wall -> (its pieces only rise, one of them does, piece -> level and base)
+    type Rise = (bool, bool, std::collections::BTreeMap<i64, (i64, f64)>);
+    let mut to: std::collections::BTreeMap<i64, Rise> = Default::default();
+    for (id, w, bulge) in es {
+        let Some(s) = piece_of(db, id)? else { continue };
+        let (level, base_offset): (i64, f64) =
+            db.query_row("SELECT level,base_offset FROM wall WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let held = crate::WallSpec { level, base_offset, ..w.clone() };
+        let rises = refuse_piece_change(db, id, &held, bulge).is_ok();
+        let at = to.entry(s).or_insert_with(|| (true, false, Default::default()));
+        at.0 &= rises;
+        at.1 |= level != w.level || (base_offset - w.base_offset).abs() > 1e-9;
+        at.2.insert(id, (w.level, w.base_offset));
+    }
+    for (s, (rises, moved, at)) in to {
+        let Some(first) = at.values().next().copied() else { continue };
+        let alike = |p: &i64| at.get(p).is_some_and(|q| q.0 == first.0 && (q.1 - first.1).abs() < 1e-9);
+        if rises && moved && piece_ids(db, s)?.iter().all(alike) {
+            splines.push(s);
+            pieces.extend(at.into_keys());
+        }
+    }
+    Ok((splines, pieces))
+}
+
 /// Same for a bulk write of the lean of a piece.
 pub(crate) fn refuse_piece_shape(db: &Connection, id: i64, lean: f64, top_scale: f64) -> Result<(), Error> {
     let Some(s) = piece_of(db, id)? else { return Ok(()) };
@@ -402,12 +439,26 @@ pub(crate) fn whole_groups(db: &Connection, walls: &[i64]) -> Result<Vec<(i64, V
         let ps = piece_ids(db, s)?;
         if let Some(&miss) = ps.iter().find(|p| !walls.contains(p)) {
             return Err(Error::Invalid(format!(
-                "wall {miss} of spline wall {s} is not selected: a spline wall moves, turns or copies as a whole"
+                "wall {miss} of spline wall {s} is not selected: a spline wall changes as a whole, select all its pieces"
             )));
         }
         out.push((s, ps));
     }
     Ok(out)
+}
+
+/// Spline walls whose pieces among `walls` were raised take their level and base.
+pub(crate) fn follow_pieces(db: &Connection, walls: &[i64]) -> Result<(), Error> {
+    for (id, pieces) in whole_groups(db, walls)? {
+        if let Some(w) = pieces.first() {
+            db.execute(
+                "UPDATE wall_spline SET level=(SELECT level FROM wall WHERE id=?2), \
+                 base_offset=(SELECT base_offset FROM wall WHERE id=?2) WHERE id=?1",
+                params![id, w],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// Clipboard: a piece or a spline wall stands for the spline wall and all its pieces.

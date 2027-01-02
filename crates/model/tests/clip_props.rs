@@ -1229,6 +1229,156 @@ fn a_door_pasted_to_another_level_lands_in_the_wall_of_that_level() {
 }
 
 #[test]
+fn a_door_pasted_to_another_level_lands_in_the_curved_wall_of_that_level() {
+    let (mut m, b) = base();
+    let arc = |m: &mut Model, l: i64| {
+        let w = m.add_wall(&wall(&b, l, (0.0, 0.0), (8.0, 0.0))).unwrap();
+        m.set_wall_bulge(w, 0.5).unwrap();
+        w
+    };
+    let (w1, w2) = (arc(&mut m, b.l1), arc(&mut m, b.l2));
+    let o = m.add_opening(w1, &door(2.0)).unwrap();
+    let clip = m.clip_copy(&[("opening", o)]).unwrap();
+    let opts = PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(b.l2) };
+    let rep = m.clip_paste(&clip, &opts).unwrap();
+    assert_eq!(rep.created.len(), 1, "{:?}", rep.skipped);
+    let along: f64 = m.sql().query_row("SELECT along FROM opening WHERE wall=?1", [w2], |r| r.get(0)).unwrap();
+    assert!((along - 2.0).abs() < 1e-6, "{along}");
+    clean(&m);
+    // the place is taken now: a second door is not laid over the first
+    assert!(m.clip_paste(&clip, &opts).is_err());
+    assert_eq!(count(&m, "opening"), 2);
+}
+
+/// Pasted twice, a plane and a section each take the next free name.
+#[test]
+fn pasted_planes_and_sections_take_the_next_free_name() {
+    let (mut m, b) = base();
+    let p = m.add_ref_plane("Reference plane 1", (0.0, 0.0), (0.0, 5.0)).unwrap();
+    let s = ddc_model::SectionSpec {
+        kind: ddc_model::ViewKind::Section,
+        name: "Section 1".into(),
+        a: (0.0, 0.0),
+        b: (4.0, 0.0),
+        depth: 5.0,
+        far_clip: false,
+        steps: vec![],
+    };
+    let s = m.add_view_def(&s).unwrap();
+    let clip = m.clip_copy(&[("ref_plane", p), ("view_def", s)]).unwrap();
+    for x in [2.0, 4.0] {
+        m.clip_paste(&clip, &PasteOpts { dx: x, dy: 0.0, level: PlaceLevel::Base(b.l1) }).unwrap();
+    }
+    let names = |t: &str| -> Vec<String> {
+        let mut st = m.sql().prepare(&format!("SELECT name FROM {t} ORDER BY id")).unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+        v
+    };
+    assert_eq!(names("ref_plane"), ["Reference plane 1", "Reference plane 2", "Reference plane 3"]);
+    assert_eq!(names("view_def"), ["Section 1", "Section 2", "Section 3"]);
+}
+
+/// The place (wall, along, sill) of opening `o` copied from L1 straight onto L2; None: no room.
+fn pasted_up(m: &mut Model, b: &Base, o: i64) -> Option<(i64, f64, f64)> {
+    let clip = m.clip_copy(&[("opening", o)]).unwrap();
+    let n = count(m, "opening");
+    let opts = PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(b.l2) };
+    if m.clip_paste(&clip, &opts).is_err() {
+        assert_eq!(count(m, "opening"), n);
+        return None;
+    }
+    assert_eq!(count(m, "opening"), n + 1);
+    clean(m);
+    let sql = "SELECT wall,along,sill FROM opening ORDER BY id DESC LIMIT 1";
+    let (w, along, sill): (i64, f64, f64) =
+        m.sql().query_row(sql, [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    let mm = |v: f64| (v * 1e3).round() / 1e3;
+    Some((w, mm(along), mm(sill)))
+}
+
+fn window(along: f64, sill: f64, height: f64) -> OpeningSpec {
+    OpeningSpec { along, width: 1.0, sill, height, kind: "window".into() }
+}
+
+/// The door is 2.1 high: a window from 2.3 finds room over it, one from 2.0 does not.
+#[test]
+fn a_window_is_pasted_over_a_door_with_room_above_it() {
+    let (mut m, b) = base();
+    let w1 = m.add_wall(&wall(&b, b.l1, (0.0, 0.0), (8.0, 0.0))).unwrap();
+    let w2 = m.add_wall(&wall(&b, b.l2, (0.0, 0.0), (8.0, 0.0))).unwrap();
+    m.add_opening(w2, &door(1.0)).unwrap();
+    let low = m.add_opening(w1, &window(1.0, 2.0, 0.2)).unwrap();
+    let high = m.add_opening(w1, &window(1.0, 2.3, 0.5)).unwrap();
+    assert_eq!(pasted_up(&mut m, &b, low), None);
+    assert_eq!(pasted_up(&mut m, &b, high), Some((w2, 1.0, 2.3)));
+}
+
+/// A wall 1.2 high, straight or curved, takes no door of 2.1; one 0.3 m beside it does.
+#[test]
+fn a_door_is_not_pasted_into_a_wall_lower_than_itself() {
+    for bulge in [0.0, 0.5] {
+        let (mut m, b) = base();
+        let mut add = |level: i64, y: f64, height: f64| {
+            let w = m.add_wall(&WallSpec { height, ..wall(&b, level, (0.0, y), (8.0, y)) }).unwrap();
+            if bulge != 0.0 {
+                m.set_wall_bulge(w, bulge).unwrap();
+            }
+            w
+        };
+        let (w1, _) = (add(b.l1, 0.0, 3.0), add(b.l2, 0.0, 1.2));
+        let o = m.add_opening(w1, &door(3.0)).unwrap();
+        assert_eq!(pasted_up(&mut m, &b, o), None);
+        if bulge == 0.0 {
+            let beside = m.add_wall(&wall(&b, b.l2, (0.0, 0.3), (8.0, 0.3))).unwrap();
+            assert_eq!(pasted_up(&mut m, &b, o), Some((beside, 3.0, 0.0)));
+        }
+    }
+}
+
+/// The wall above is 1.2 high, so the window goes into the one 0.3 m beside it with its body; with
+/// no such wall neither of them is pasted.
+#[test]
+fn the_body_of_a_pasted_window_goes_where_its_opening_goes() {
+    let (mut m, b) = base();
+    let w1 = m.add_wall(&wall(&b, b.l1, (0.0, 0.0), (8.0, 0.0))).unwrap();
+    m.add_wall(&WallSpec { height: 1.2, ..wall(&b, b.l2, (0.0, 0.0), (8.0, 0.0)) }).unwrap();
+    let (o, _) = m.add_opening_typed(w1, &window(3.0, 0.9, 1.5), Default::default(), None).unwrap();
+    let body = m.opening_component(o).unwrap().unwrap();
+    let clip = m.clip_copy(&[("opening", o), ("comp", body)]).unwrap();
+    let opts = PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(b.l2) };
+    assert!(m.clip_paste(&clip, &opts).is_err());
+    assert_eq!((count(&m, "opening"), count(&m, "comp")), (1, 1));
+    let beside = m.add_wall(&wall(&b, b.l2, (0.0, 0.3), (8.0, 0.3))).unwrap();
+    m.clip_paste(&clip, &opts).unwrap();
+    let (n, body): (i64, i64) = m
+        .sql()
+        .query_row("SELECT o.id,l.comp FROM opening o JOIN opening_comp l ON l.opening=o.id WHERE o.wall=?1", [beside], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert_ne!(n, o);
+    let (w, x): (i64, f64) =
+        m.sql().query_row("SELECT host_wall,x FROM comp WHERE id=?1", [body], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert!(w == beside && (x - 3.5).abs() < 1e-9, "{w} {x}");
+    assert_eq!((count(&m, "opening"), count(&m, "comp")), (2, 2));
+    clean(&m);
+}
+
+/// The gable is 3.0 high at its start and 4.75 or more over 3.5..4.5; the head comes to 3.5.
+#[test]
+fn a_window_is_pasted_under_the_slope_of_a_gable_only() {
+    let (mut m, b) = base();
+    let tall = WallSpec { height: 5.0, ..wall(&b, b.l1, (0.0, 0.0), (8.0, 0.0)) };
+    let w1 = m.add_wall(&tall).unwrap();
+    let w2 = m.add_wall(&wall(&b, b.l2, (0.0, 0.0), (8.0, 0.0))).unwrap();
+    m.set_wall_top_profile(w2, Some(&[(0.0, 3.0), (4.0, 5.0), (8.0, 3.0)])).unwrap();
+    let corner = m.add_opening(w1, &window(0.0, 2.0, 1.5)).unwrap();
+    let middle = m.add_opening(w1, &window(3.5, 2.0, 1.5)).unwrap();
+    assert_eq!(pasted_up(&mut m, &b, corner), None);
+    assert_eq!(pasted_up(&mut m, &b, middle), Some((w2, 3.5, 2.0)));
+}
+
+#[test]
 fn a_door_pasted_into_another_project_finds_a_wall_there() {
     let (mut m, b) = base();
     let w = m.add_wall(&wall(&b, b.l1, (0.0, 0.0), (8.0, 0.0))).unwrap();
@@ -1684,6 +1834,87 @@ fn paste_keeps_existing_target_material_and_reports_diff() {
     assert!(rep.materials_created.is_empty());
     assert_eq!(material_row(&other, "Cherry").unwrap().spec.note, "mine");
     clean(&other);
+}
+
+/// Two walls demolished in a renamed phase, one created in an added one, one in phases both have.
+#[test]
+fn a_paste_names_the_phases_the_other_project_lacks() {
+    let (mut m, b) = base();
+    let ph = m.phases().unwrap();
+    let demolition = ph.iter().find(|p| p.key.as_deref() == Some("demolition")).unwrap().id;
+    m.rename_phase(demolition, "Strip out").unwrap();
+    let stage = m.add_phase("Stage 2", None).unwrap();
+    let ws: Vec<i64> = (0..4)
+        .map(|i| m.add_wall(&wall(&b, b.l1, (0.0, i as f64 * 2.0), (5.0, i as f64 * 2.0))).unwrap())
+        .collect();
+    m.set_element_phases(&[("wall", ws[0]), ("wall", ws[1])], Some(ph[0].id), Some(Some(demolition))).unwrap();
+    m.set_element_phases(&[("wall", ws[2])], Some(stage), None).unwrap();
+    let items: Vec<(&str, i64)> = ws.iter().map(|w| ("wall", *w)).collect();
+    let clip = Clip::from_text(&m.clip_copy(&items).unwrap().to_text()).unwrap();
+    let named = |a: usize, b: usize| vec![("Strip out".to_string(), a), ("Stage 2".to_string(), b)];
+
+    let (mut other, ob) = base();
+    let phases = other.phases().unwrap();
+    let rep = other.clip_paste(&clip, &here(ob.l1)).unwrap();
+    assert_eq!((rep.created.len(), rep.phases_missing), (4, named(2, 1)));
+    // no phase is made, and the copies stand in the current one
+    assert_eq!(other.phases().unwrap(), phases);
+    let now = other.current_phase().unwrap();
+    for (_, id) in &rep.created {
+        let e = other.element_phase("wall", *id).unwrap();
+        assert_eq!((e.created, e.demolished), (now, None));
+    }
+    // onto two levels: every copy counts
+    let rep = other.clip_paste_levels(&clip, &[ob.l2, ob.l3]).unwrap();
+    assert_eq!(rep.phases_missing, named(4, 2));
+
+    // the same names there, or the same project: nothing to tell
+    let (mut twin, tb) = base();
+    let d = twin.phases().unwrap().iter().find(|p| p.key.as_deref() == Some("demolition")).unwrap().id;
+    twin.rename_phase(d, "Strip out").unwrap();
+    twin.add_phase("Stage 2", None).unwrap();
+    assert!(twin.clip_paste(&clip, &here(tb.l1)).unwrap().phases_missing.is_empty());
+    let own = PasteOpts { dx: 20.0, dy: 0.0, level: PlaceLevel::Same };
+    assert!(m.clip_paste(&clip, &own).unwrap().phases_missing.is_empty());
+}
+
+/// A copy of a demolished wall stands in the current phase: the report says so where the phase is
+/// known, and leaves it to the missing phases where it is not.
+#[test]
+fn a_paste_names_the_demolition_it_leaves_behind() {
+    let strip_out = |m: &mut Model| {
+        let ph = m.phases().unwrap();
+        let d = ph.iter().find(|p| p.key.as_deref() == Some("demolition")).unwrap().id;
+        m.rename_phase(d, "Strip out").unwrap();
+        (ph[0].id, d)
+    };
+    let (mut m, b) = base();
+    let (first, demolition) = strip_out(&mut m);
+    let ws: Vec<i64> = (0..3)
+        .map(|i| m.add_wall(&wall(&b, b.l1, (0.0, i as f64 * 2.0), (5.0, i as f64 * 2.0))).unwrap())
+        .collect();
+    m.set_element_phases(&[("wall", ws[0]), ("wall", ws[1])], Some(first), Some(Some(demolition))).unwrap();
+    let items: Vec<(&str, i64)> = ws.iter().map(|w| ("wall", *w)).collect();
+    let clip = Clip::from_text(&m.clip_copy(&items).unwrap().to_text()).unwrap();
+    let named = |n: usize| vec![("Strip out".to_string(), n)];
+
+    let own = PasteOpts { dx: 20.0, dy: 0.0, level: PlaceLevel::Same };
+    let rep = m.clip_paste(&clip, &own).unwrap();
+    assert_eq!((rep.created.len(), rep.phases_missing, rep.demolition_dropped), (3, vec![], named(2)));
+
+    let (mut twin, tb) = base();
+    strip_out(&mut twin);
+    let rep = twin.clip_paste(&clip, &here(tb.l1)).unwrap();
+    assert_eq!((rep.phases_missing, rep.demolition_dropped), (vec![], named(2)));
+    let rep = twin.clip_paste_levels(&clip, &[tb.l2, tb.l3]).unwrap();
+    assert_eq!(rep.demolition_dropped, named(4));
+
+    let (mut other, ob) = base();
+    let rep = other.clip_paste(&clip, &here(ob.l1)).unwrap();
+    assert_eq!((rep.phases_missing, rep.demolition_dropped), (named(2), vec![]));
+
+    let clip = m.clip_copy(&[("wall", ws[2])]).unwrap();
+    assert_eq!(m.clip_paste(&clip, &own).unwrap().demolition_dropped, vec![]);
 }
 
 #[test]

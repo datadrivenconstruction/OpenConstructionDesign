@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Фасадни стени",
  "geom_props.kind.stair": "Стълби",
  "geom_props.kind.railing": "Парапети",
- "geom_props.kind.mep_run": "ОВК/ВиК/ел. трасета",
+ "geom_props.kind.mep_run": "Инсталационни трасета",
  "geom_props.kind.room": "Помещения",
  "geom_props.kind.mesh": "Импортирани елементи",
  "geom_props.kind.mass": "Маси",

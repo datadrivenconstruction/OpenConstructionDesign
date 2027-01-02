@@ -231,3 +231,24 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod next_step_tests {
+    use super::*;
+
+    /// The catalog text is the template the engine's words are matched against: they change together.
+    #[test]
+    fn an_engine_refusal_with_its_next_step_is_still_translated() {
+        for said in [
+            "creating wall types from a workbook is not supported. Create them in the program, then export again.",
+            "creating layers from a workbook is not supported. Create them in the program, then export again.",
+            "creating slab types from a workbook is not supported. Create them in the program, then export again.",
+            "creating slab layers from a workbook is not supported. Create them in the program, then export again.",
+            "creating materials from a workbook is not supported. Create them in the program, then export again.",
+            "the only phase cannot be deleted. Add another phase first.",
+            "phase cannot be merged into itself. Pick another phase.",
+        ] {
+            assert_ne!(tr(said, Lang::Ru), said);
+        }
+    }
+}

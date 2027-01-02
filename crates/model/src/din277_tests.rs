@@ -231,3 +231,19 @@ fn nuf_tf_vf_add_up_to_the_room_areas_and_an_uncategorised_room_is_reported() {
     assert!((all - r.total.nrf() - of("Balcony").area).abs() < 1e-9, "{all} vs {}", r.total.nrf());
     assert!((g.tf() - of("Boiler").area).abs() < 1e-9 && (g.vf() - of("Hall").area).abs() < 1e-9);
 }
+
+/// A storey of separators only has no BGF: its rooms must not eat the KGF of the others.
+#[test]
+fn a_storey_without_outline_leaves_the_building_kgf_alone() {
+    let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+    let up = m.add_level("Roof", 9.0).unwrap();
+    let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    for k in 0..4 {
+        m.add_room_sep(&crate::rooms::SepSpec { level: up, a: c[k], b: c[(k + 1) % 4] }).unwrap();
+    }
+    m.add_room(&crate::RoomSpec { level: up, name: "Office".into(), number: "2".into(), point: (3.0, 2.0), height: 3.0 })
+        .unwrap();
+    let r = m.area_plan_report().unwrap();
+    assert!((r.total.nrf() - (5.6 * 3.6 + 24.0)).abs() < 1e-6, "{}", r.total.nrf());
+    assert!((r.total.kgf().unwrap() - (24.0 - 5.6 * 3.6)).abs() < 1e-6, "{:?}", r.total.kgf());
+}

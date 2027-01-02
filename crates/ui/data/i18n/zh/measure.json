@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "点链",
  "measure.orphan": "引用丢失",
  "measure.not_planar": "面不平行",
- "measure.unsupported": "无法测量此对象",
+ "measure.unsupported": "无法测量此对象。请选择其他构件。",
  "cmd.ann.measure_distance": "测量距离",
  "cmd.ann.measure_gap": "测量面之间的间隙",
  "cmd.ann.measure_angle": "测量角度",

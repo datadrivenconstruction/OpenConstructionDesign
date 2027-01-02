@@ -43,7 +43,7 @@ pub(super) fn visit(kind: usize, depth: usize) -> Result<(), Why> {
 const SWEEP_MIN: usize = 48;
 /// Body and tool triangles from which a solid difference is refused: past it one cut costs
 /// gigabytes and minutes.
-const CUT_TRIS: usize = 1_000_000;
+pub(super) const CUT_TRIS: usize = 1_000_000;
 /// Planar faces of one item are triangulated on spare threads from this many ring vertices on.
 const PAR_VERTS: usize = 1024;
 
@@ -465,7 +465,7 @@ fn bounded_cut(m: &mut Tri, o: V3, n: V3, fr: &Frame, ring: &[(f64, f64)]) -> Re
 }
 
 /// `m` minus a solid operand; refused past `limit` triangles of both together.
-fn cut_solid(m: &mut Tri, tool: &Tri, limit: usize) -> Result<(), Why> {
+pub(super) fn cut_solid(m: &mut Tri, tool: &Tri, limit: usize) -> Result<(), Why> {
     if tool.is_empty() {
         return Err("cut refused: the body to subtract is empty");
     }

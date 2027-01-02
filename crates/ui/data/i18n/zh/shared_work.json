@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "在我自己的副本中工作…",
+ "cmd.file.own_copy.desc": "将打开的项目保存为您自己的副本，以便在他人使用共享文件时继续工作。",
+ "cmd.file.bring_changes": "将我的更改并入共享文件…",
+ "cmd.file.bring_changes.desc": "打开共享文件并将此副本合并进去。会先显示预览。",
+ "project.own_copy.hint": "在自己的副本中，您现在就可以工作，稍后再将更改并入共享文件。",
+ "project.changed.title": "文件已被他人更改",
+ "project.changed.body": "“{name}”在您打开之后已被更改。请将该版本与您的版本合并，以其他名称保存，或保存您的版本并将对方的版本保留在旁边。",
+ "project.changed.merge": "合并对方的版本…",
+ "project.changed.beside": "保存我的版本，保留对方的版本",
+ "project.bring.no_copy": "请先将项目保存到您自己的文件。",
+ "project.bring.pick": "选择共享文件"
+}

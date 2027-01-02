@@ -7,7 +7,7 @@
  "mcp.check.running": "Đang kiểm tra",
  "mcp.check.tip": "Kết nối đến máy chủ này như một ứng dụng AI và cho biết lỗi gì, cần làm gì tiếp.",
  "mcp.check.result": "Kết quả",
- "mcp.check.ok": "Đã kết nối",
+ "mcp.check.ok": "Máy chủ có phản hồi",
  "mcp.check.bad": "Chưa kết nối",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "LỖI",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Chưa lưu mã truy cập nào. Bật máy chủ MCP tại đây để tạo mã, rồi sao chép cấu hình máy khách.",
  "mcp.check.next.token_rejected": "Mã đã lưu không phải mã trình biên tập đang chạy sử dụng (đã đổi mới, trình biên tập khác hoặc phiên bản cũ). Hãy sao chép lại cấu hình máy khách; lệnh ddc mcp stdio tự đọc mã hiện tại.",
  "mcp.check.next.editor_not_taking_calls": "Máy chủ đang chạy nhưng cửa sổ trình biên tập hiện không nhận lệnh: đưa nó lên trước, đóng hộp thoại, chờ thao tác đang chạy xong rồi kiểm tra lại.",
- "mcp.check.next.broken": "Máy chủ có phản hồi nhưng không như mong đợi: đọc các dòng ở trên, cập nhật trình biên tập và thử lại."
+ "mcp.check.next.broken": "Máy chủ có phản hồi nhưng không như mong đợi: đọc các dòng ở trên, cập nhật trình biên tập và thử lại.",
+ "mcp.client.label": "Ứng dụng AI",
+ "mcp.client.other": "Khác (HTTP)",
+ "mcp.client.run": "Chạy lệnh này trong terminal.",
+ "mcp.client.paste": "Thêm nội dung này vào {file}.",
+ "mcp.client.token": "Văn bản đã sao chép có chứa mã truy cập.",
+ "mcp.client.waiting": "Đang chờ lệnh gọi đầu tiên từ ứng dụng. Khởi động lại sau khi thêm cấu hình.",
+ "mcp.client.connected": "Đã kết nối: {name}"
 }

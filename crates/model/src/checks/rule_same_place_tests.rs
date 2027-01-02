@@ -273,3 +273,28 @@ fn a_wall_drifting_out_at_its_end_is_told_but_not_offered_for_removal() {
     assert_eq!(out.len(), 1);
     assert!(matches!(out[0].fix, Fix::None));
 }
+
+#[test]
+fn the_same_place_on_two_walls_is_not_one_place() {
+    use crate::components::CompHost;
+    let mut s = site();
+    let near = s.wall((0.0, 0.0), (5.0, 0.0));
+    let far = s.wall((0.0, 4.0), (5.0, 4.0));
+    let def = "family Peg\ncategory generic\nhost wall\nextrude Body circle(0, 0, 5mm) z(0, 20mm)\ntype \"A\"\n";
+    let fam = s.m.load_family_def(def, false).unwrap().family;
+    let ctype = s.m.comp_type_id(fam, "A").unwrap().unwrap();
+    let mut put = |wall| {
+        let mut spec = crate::CompSpec::at(s.low, ctype, 2.0, 0.1);
+        spec.host = CompHost::Wall(wall);
+        s.m.add_component(&spec).unwrap()
+    };
+    let (first, _) = (put(near), put(far));
+    assert_eq!(s.count(), 0);
+    let mut put = |wall| {
+        let mut spec = crate::CompSpec::at(s.low, ctype, 2.0, 0.1);
+        spec.host = CompHost::Wall(wall);
+        s.m.add_component(&spec).unwrap()
+    };
+    let second = put(near);
+    assert_eq!(s.found(), [("ai.check.duplicate", vec![first, second])]);
+}

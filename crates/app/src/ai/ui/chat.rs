@@ -136,7 +136,7 @@ fn views(
         ui.add_space(space::XS);
     }
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
-        st.checks_alone &= st.tab == 1 && st.checks.ran;
+        st.checks_alone &= st.tab == 1 && st.checks.begun();
         if st.checks_alone {
             // the checks need no model; the first tab leads back to the connect card
             let labels = [cx.cat.t("ai.tab.dialog"), cx.cat.t("ai.tab.checks")];
@@ -673,6 +673,7 @@ fn input_group(
     if idle {
         super::attach_ui::chips(ui, st, cx, acts);
         super::attach_ui::req_card(ui, st, cx, acts);
+        super::attach_ui::ifc_card(ui, st, cx, acts);
         ui.add_space(space::XS);
     }
     let planned = f.plan.as_deref().is_some_and(|p| !p.items.is_empty());
@@ -708,7 +709,7 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
         st.point.esc();
         return;
     }
-    if !ui.memory(|m| m.focused().is_some())
+    if crate::shell::pane_focus::focused(ui.ctx()).is_none()
         && ui.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::Slash))
     {
         st.point.toggle();
@@ -774,7 +775,7 @@ fn key_at(ui: &Ui, st: &PanelUi, cx: &Cx<'_>) -> logic::KeyAt {
         st.canvas_tool || ed.tool_armed() || !ed.wall_idle();
     logic::KeyAt {
         focus_in: kit::focus_inside(ui, ui.max_rect()),
-        typing: ctx.wants_keyboard_input(),
+        typing: crate::shell::pane_focus::keys_taken(ctx),
         composer: st.composer_focused,
         canvas_free: crate::ui_kit::canvas_owns_keys(ctx),
         canvas_esc: tool || ed.drag.is_some() || !ed.selection.is_empty(),
@@ -1556,6 +1557,14 @@ mod replaced_tests {
     }
 }
 
+/// What a stopped or failed turn left in the model: nothing, its draft waits for the Apply.
+pub(super) fn standing_key(plan: Option<&crate::ai::plan::PlanView>) -> &'static str {
+    match plan {
+        Some(p) if !p.items.is_empty() => "ai.status.tip.draft",
+        _ => "ai.state.idle.hint",
+    }
+}
+
 fn log(
     ui: &mut Ui,
     st: &PanelUi,
@@ -1610,6 +1619,9 @@ fn log(
             }
             Entry::Note(key) => {
                 kit::caption(ui, th, &cat.t(key));
+                if *key == "ai.state.cancelled" && i + 1 == items.len() {
+                    kit::caption(ui, th, &cat.t(standing_key(plan)));
+                }
             }
             Entry::Applied(r) => {
                 super::receipt::card(ui, cx, r, undo_top, acts, hot);
@@ -1623,6 +1635,9 @@ fn log(
             }
             Entry::Stopped(why) => {
                 kit::warn_say(ui, th, cat, "ai.status.stopped_error", why);
+                if i + 1 == items.len() {
+                    kit::caption(ui, th, &cat.t(standing_key(plan)));
+                }
             }
             Entry::Export {
                 cat: what,

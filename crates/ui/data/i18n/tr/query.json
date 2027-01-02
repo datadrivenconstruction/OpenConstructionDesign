@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "“{key}” alanı seçili elemanlarda değiştirilemez",
+ "query.err.cannot_change": "“{key}” alanı seçili elemanlarda değiştirilemez. Başka bir alan seçin.",
  "query.err.div0": "sıfıra bölme",
  "query.err.empty_cond": "koşul boş",
  "query.err.expect_assign": "“alan=değer” bekleniyor",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# oda",
   "other": "# oda"
- }
+ },
+ "query.err.no_material": "\"{name}\" adlı malzeme yok: yeniden adlandırılmış veya silinmiş."
 }

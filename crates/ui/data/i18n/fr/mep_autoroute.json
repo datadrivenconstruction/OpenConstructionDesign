@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Surcharge : {current} A sur un disjoncteur de {breaker} A",
  "mep.circuit.drop": "Chute de tension {pct} % au-dessus de {max} % au comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} n'est pas raccordé au tableau",
+ "mep.circuit.crowded": "Le conduit ou le chemin de câbles de ce circuit est trop rempli : {cables} câbles en occupent {pct} %. Choisissez une taille supérieure ou replanifiez le câblage.",
  "mep.circuit.shared": "{circuits} circuits partagent le parcours : le câble supporte {amps} A, moins que le disjoncteur de {breaker} A. {section} mm² suffiraient. Hypothèse : ce circuit au calibre de son disjoncteur, les voisins à leur courant d’emploi.",
  "mep.circuit.shared_count": "{circuits} circuits partagent le parcours : le câble supporte {amps} A, moins que le disjoncteur de {breaker} A. {section} mm² suffiraient.",
  "mep.circuit.shared_none": "{circuits} circuits partagent le parcours : aucun câble de la liste n'est démontré suffisant pour le disjoncteur de {breaker} A. Divisez le parcours. Hypothèse : ce circuit au calibre de son disjoncteur, les voisins à leur courant d’emploi.",

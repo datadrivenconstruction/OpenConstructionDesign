@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "ชื่อ CRS",
  "data_export.info.crs_vertical": "datum แนวดิ่ง",
  "data_export.web.saved": "ดาวน์โหลดแล้ว: {file}",
- "data_export.web.desktop": "ยังไม่รองรับในเบราว์เซอร์: ใช้โปรแกรมเดสก์ท็อป"
+ "data_export.web.desktop": "ยังไม่รองรับในเบราว์เซอร์: ใช้โปรแกรมเดสก์ท็อป",
+ "data_export.links_left": "โมเดลที่ลิงก์ไม่อยู่ในไฟล์: {names}",
+ "data_export.left.items": "ไม่ได้เขียน: {what}",
+ "data_export.left.rebar": "ชุดเหล็กเสริมที่ไม่ได้เขียน: {n}",
+ "data_export.left.cut": "ไม่ได้เขียนรอยตัด: {what}",
+ "data_export.left.open": "รูปทรงไม่ปิด: {what}"
 }

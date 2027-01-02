@@ -5,7 +5,7 @@
  "cmdl.hint": "Kommando eller forkortelse (WA, DO, MV, RO, ?), punkt #x;y, @dx;dy, d<vinkel. Ctrl+J: spør AI-assistenten",
  "cmdl.hint_ai": "Spør AI-assistenten om modellen eller be om en endring. Ctrl+J: tilbake til kommandoer",
  "cmdl.sent": "Sendt til AI-assistenten",
- "cmdl.failed": "Kunne ikke kjøre «{text}» her",
+ "cmdl.failed": "Kunne ikke kjøre «{text}» her. Kommandoen kan ikke brukes i gjeldende visning eller utvalg.",
  "cmdl.no_tool": "Start først en tegnekommando, og skriv deretter inn punktene",
  "cmdl.unknown": "Ingen kommando «{text}». Ctrl+J sender den til AI-assistenten",
  "cmdl.bad": "Kan ikke lese «{text}»: {e}",

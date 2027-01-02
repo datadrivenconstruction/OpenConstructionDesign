@@ -73,7 +73,7 @@
  "draw_quality.cat.ceiling": "Alakatot",
  "draw_quality.cat.stair": "Portaat",
  "draw_quality.cat.railing": "Kaiteet",
- "draw_quality.cat.mep_run": "LVI-/sähkövedot",
+ "draw_quality.cat.mep_run": "LVIS-reitit",
  "draw_quality.cat.comp": "Komponentit",
  "draw_quality.cat.shaft": "Kuilut",
  "draw_quality.unit.m": "m",

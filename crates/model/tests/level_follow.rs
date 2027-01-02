@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::curtain::Section;
 use ddc_model::*;
 
 /// A house: two storeys of 3 m, four walls and a room upstairs, a gable roof the walls end on.
@@ -223,4 +224,41 @@ fn a_wall_left_without_height_refuses_all_the_levels() {
         let h: f64 = m.sql().query_row("SELECT height FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
         assert_eq!(h, 3.0);
     }
+}
+
+#[test]
+fn a_curtain_wall_and_a_ceiling_the_new_storey_does_not_fit_are_named() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let section = Section::Rect { w: 0.05, d: 0.15 };
+    let curtain = m
+        .add_curtain_wall(&CurtainSpec {
+            level: l1,
+            name: "C".into(),
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: GridLines::Spacing(1.5),
+            v: GridLines::Spacing(1.5),
+            interior: section,
+            border: section,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .unwrap();
+    let st = m.add_slab_type("C20", &[LayerSpec { material: "gypsum".into(), thickness: 0.02 }]).unwrap();
+    let outer = vec![(0.0, 1.0), (4.0, 1.0), (4.0, 4.0), (0.0, 4.0)];
+    let ceiling = m.add_ceiling(&CeilingSpec { level: l1, slab_type: st, height: 2.7, outer, holes: vec![] }).unwrap();
+    let named = |m: &Model, before: &Elevations| -> Vec<(&str, i64)> {
+        m.storey_leftovers(before).unwrap().into_iter().map(|x| (x.0, x.1)).collect()
+    };
+    let before = m.level_elevations().unwrap();
+    m.update_level(l2, "L2", 3.6).unwrap();
+    assert_eq!(named(&m, &before), [("curtain_wall", curtain)]);
+    m.undo().unwrap();
+    m.update_level(l2, "L2", 2.5).unwrap();
+    assert_eq!(named(&m, &before), [("ceiling", ceiling), ("curtain_wall", curtain)]);
 }

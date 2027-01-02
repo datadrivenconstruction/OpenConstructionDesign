@@ -574,3 +574,17 @@ fn the_number_of_a_param_deleted_by_the_other_side_is_not_given_again() {
     assert!(mine.params().unwrap().is_empty(), "the deletion arrived");
     assert!(param(&mut mine, "New") > gone);
 }
+
+#[test]
+fn what_the_colleague_hid_in_a_view_is_reported_as_left_out() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let plan_view = crate::phases::ViewKey::Plan(c.level);
+    theirs.hide_in_view(plan_view, &[("wall".to_string(), 1)]).unwrap();
+    mine.hide_in_view(plan_view, &[("wall".to_string(), 2)]).unwrap();
+    drop(theirs);
+    let (plan, rep) = merge(&mut mine, &d);
+    assert_eq!(plan.left_out, [("view_graphics", 1)]);
+    assert_eq!(rep.left_out, plan.left_out);
+    assert_eq!(mine.view_hidden(plan_view).unwrap(), [("wall".to_string(), 2)]);
+}

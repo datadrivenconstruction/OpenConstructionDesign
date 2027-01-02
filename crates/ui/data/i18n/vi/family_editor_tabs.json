@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Đối số này không khóa vào mặt phẳng nào: không có gì để mở khóa.",
+ "fe.ref.unresolved": "Không biết vị trí của mặt phẳng {name}: hãy sửa family trước. Chưa thay đổi gì.",
  "cmd.mgr.family_editor": "Trình chỉnh sửa họ",
  "cmd.mgr.family_new": "Họ mới",
  "cmd.mgr.family_flex": "Họ linh hoạt",

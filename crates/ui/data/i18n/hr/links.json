@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Ponovno učitaj poveznice",
  "links.title": "Povezani modeli",
  "links.readonly": "Samo za čitanje: elementi poveznice ne mogu se uređivati i nikad se ne upisuju u model.",
+ "links.not_here": "Ovaj je element u povezanoj datoteci i ovdje se ne mijenja. Promijenite ga u toj datoteci, spremite je i odaberite „{cmd}”.",
  "links.format_bad": "Nepodržani format: koristite datoteku .rvt ili .ifc",
  "links.empty": "Još nema povezanih modela",
  "links.empty_hint": "Poveznica prikazuje drugu .rvt ili .ifc datoteku u ovom pogledu kao referencu samo za čitanje.",

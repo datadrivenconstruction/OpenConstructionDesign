@@ -6,9 +6,10 @@
  "level.err_edit": "Nie zmieniono poziomu: {e}",
  "level.edited": "Zmieniono poziom „{name}”",
  "level.edited_stale": "Zmieniono poziom „{name}”, widok nie został odświeżony: {e}",
- "level.last": "Ostatniego poziomu nie można usunąć",
+ "level.last": "Ostatniego poziomu nie można usunąć. Najpierw dodaj inny poziom.",
  "level.deleted": "Usunięto poziom",
  "level.not_empty": "Poziom nie jest pusty: najpierw usuń jego elementy",
  "level.err_delete": "Nie usunięto poziomu: {e}",
- "level.left_behind": "Niedopasowane do nowej wysokości kondygnacji: {list}"
+ "level.left_behind": "Niedopasowane do nowej wysokości kondygnacji: {list}",
+ "level.inserted": "Wstawiono poziom „{name}”; poziomy podniesione o {h}: {n}"
 }

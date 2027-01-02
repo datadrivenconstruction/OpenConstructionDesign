@@ -12,5 +12,6 @@
  "area_scheme.empty": "Det finns inga areor på den här nivån än. Rita den första.",
  "hint.scheme_area.first": "Första punkten i areans kontur",
  "hint.scheme_area.pick": "Klicka inom en sluten väggkontur för att skapa arean",
- "tool.scheme_area": "Area i schemat"
+ "tool.scheme_area": "Area i schemat",
+ "area_scheme.not_counted": "Ej medräknat (gård, öppet utrymme)"
 }

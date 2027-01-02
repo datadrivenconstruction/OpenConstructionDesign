@@ -12,7 +12,7 @@
  "erp_status.mode.status": "За статусом робіт",
  "erp_status.mode.cost": "За вартістю",
  "erp_status.mode.day": "Будівництво на певний день (4D)",
- "erp_status.mode.tip": "Як 3D-вигляди фарбують елементи",
+ "erp_status.mode.tip": "Як 3D-види фарбують елементи",
  "erp_status.day.tip": "Пересуньте, щоб побачити будівлю в цей день",
  "erp_status.no_dates": "В ERP немає дат для цих елементів",
  "erp_status.unknown": "Немає в ERP",

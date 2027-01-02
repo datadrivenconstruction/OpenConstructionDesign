@@ -159,7 +159,6 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("view.plan_sheets", "view.drawing_set"),
     ("e3d.roof", "arch.roof"),
     ("e3d.attach_top", "ctx.wall.attach"),
-    ("e3d.attach_base", "ctx.wall.attach"),
     ("e3d.join", "mod.join"),
     ("e3d.unjoin", "mass.unjoin"),
     ("e3d.cut", "mass.cut"),
@@ -187,6 +186,11 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("help.check_update", "help.whats_new"),
     // the Help panel opens the same key list as the Manage tab
     ("help.shortcuts", "mgr.keymap"),
+    // measuring in the plan and in the 3D view
+    ("ann.measure_distance", "e3d.measure.distance"),
+    ("ann.measure_gap", "e3d.measure.gap"),
+    ("ann.measure_angle", "e3d.measure.angle"),
+    ("ann.measure_area", "e3d.measure.area"),
     // the assistant: its panel and "ask" are one tool
     ("ai.panel", "ai.ask"),
     // folding a panel is the glyph of the panel
@@ -227,6 +231,64 @@ fn different_commands_do_not_share_an_icon() {
         let target = c.alias.as_deref().and_then(|a| by_id.get(a));
         if let Some(t) = target.filter(|_| !c.icon.is_empty()) {
             assert_eq!(c.icon, t.icon, "{} must look like its alias {}", c.id, t.id);
+        }
+    }
+}
+
+/// Tools met only in the palette, in menus and in windows have a picture of their own as well.
+#[test]
+fn tools_outside_the_ribbon_have_icons() {
+    let r = crate::Registry::builtin();
+    let tools = [
+        "wall_types.library",
+        "wall_types.swap",
+        "mod.change_host",
+        "mep.circuits",
+        "view.orbit_center",
+        "view.orbit_auto",
+        "e3d.measure.distance",
+        "e3d.measure.gap",
+        "e3d.measure.angle",
+        "e3d.measure.area",
+        "e3d.measure.volume",
+        "e3d.measure.slope",
+        "e3d.measure.chain",
+        "ann.measure_distance",
+        "ann.measure_gap",
+        "ann.measure_angle",
+        "ann.measure_area",
+        "str.modal_run",
+        "mgr.pointcloud",
+        "str.rebar_host",
+        "mep.room_loads",
+        "mgr.scope",
+        "view3d.share",
+        "view.panes",
+        "view.pane_max",
+        "view.services_3d",
+        "data.export_render_scene_instanced",
+        "data.export_documents",
+    ];
+    for id in tools {
+        let c = r.all().iter().find(|c| c.id == id).unwrap_or_else(|| panic!("{id}"));
+        assert!(!c.icon.is_empty(), "{id}: no icon");
+        for dir in [Direction::Lines, Direction::Solid] {
+            assert!(super::svg(dir, 24, &c.icon).is_some(), "{id}: {} has no {dir:?} file", c.icon);
+        }
+    }
+}
+
+/// Top and base stand side by side in the 3D bar: the picture says which end of the wall it is.
+#[test]
+fn attach_top_and_attach_base_look_different() {
+    let r = crate::Registry::builtin();
+    let icon = |id: &str| r.all().iter().find(|c| c.id == id).unwrap().icon.clone();
+    let (top, base) = (icon("e3d.attach_top"), icon("e3d.attach_base"));
+    assert_ne!(top, base);
+    for dir in [Direction::Lines, Direction::LinesActive, Direction::Solid] {
+        for m in [16, 24, 32] {
+            let (a, b) = (super::svg(dir, m, &top), super::svg(dir, m, &base));
+            assert!(a.is_some() && b.is_some() && a != b, "{dir:?}/{m}");
         }
     }
 }

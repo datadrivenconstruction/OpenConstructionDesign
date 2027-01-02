@@ -7,15 +7,15 @@
 
 use ddc_geom::section::{Prism, Zfn};
 use ddc_geom::stair::{
-    Railing, RailingLayout, RailingQty, Shape, Stair, StairDef, StairPlan, StairQty,
+    Railing, RailingLayout, RailingQty, Shape, Stair, StairDef, StairError, StairPlan, StairQty,
 };
-use ddc_geom::{v2, v3};
+use ddc_geom::{v2, v3, V2};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeSet;
 
 use crate::edge_host::{self, EdgeHost};
 use crate::ops::Inv;
-use crate::{Error, Model};
+use crate::{Error, LineClass, Model, ViewPrim};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct StairSpec {
@@ -154,10 +154,102 @@ impl NarrowStringer {
     }
 }
 
+/// Why a stored stair cannot be built; `None` means it can.
+fn problem(db: &Connection, id: i64) -> Option<String> {
+    match layout_of(db, id).err()? {
+        Error::Invalid(s) => Some(s.strip_prefix("stair: ").map_or(s.clone(), str::to_string)),
+        e => Some(e.to_string()),
+    }
+}
+
+/// `s` with the least change that lets it be built: a typed tread goes back to the 2R + T rule, a
+/// flight left too short gets its two risers. `None` when neither helps.
+fn repaired(db: &Connection, s: &StairSpec) -> Option<StairSpec> {
+    let mut f = s.clone();
+    for _ in 0..2 {
+        let d = def(db, &f).ok()?;
+        match d.layout() {
+            Ok(_) => return Some(f),
+            Err(StairError::Comfort { .. }) if f.tread.is_some() => f.tread = None,
+            Err(StairError::Split { first, .. }) => {
+                let n = match f.shape {
+                    Shape::Straight => 2,
+                    Shape::L { first: None, .. } | Shape::U { first: None, .. } => 4,
+                    _ => first + 2,
+                };
+                f.max_riser = d.height / n as f64;
+            }
+            Err(_) => return None,
+        }
+    }
+    layout(db, &f).is_ok().then_some(f)
+}
+
+/// The stair drawn for one that cannot be built: the repaired one, else the usual one of its shape
+/// and width.
+fn stand_in(db: &Connection, s: &StairSpec) -> Result<Option<Stair>, Error> {
+    if let Some(l) = repaired(db, s).and_then(|f| layout(db, &f).ok()) {
+        return Ok(Some(l));
+    }
+    let shape = match s.shape {
+        Shape::L { left, .. } => Shape::L { left, first: None },
+        Shape::U { left, gap, .. } => Shape::U { left, first: None, gap },
+        other => other,
+    };
+    Ok(StairDef { height: 3.0, max_riser: 0.18, tread: None, shape, ..def(db, s)? }.layout().ok())
+}
+
+/// Whether `s` may take the place of stair `id`: it can be built, or the stair cannot be built as it
+/// is and only its place, direction or width changes.
+fn may_become(db: &Connection, id: i64, s: &StairSpec) -> Result<(), Error> {
+    let Err(why) = layout(db, s) else { return Ok(()) };
+    let old = load(db, id)?;
+    let broken = layout(db, &old).is_err();
+    let placed = StairSpec { origin: s.origin, angle: s.angle, width: s.width, ..old };
+    let sound = [s.origin.0, s.origin.1, s.angle, s.width].iter().all(|v| v.is_finite()) && s.width > 0.0;
+    if broken && sound && placed == *s { Ok(()) } else { Err(why) }
+}
+
+/// Outlines that stand for a stair that cannot be built: those of the repaired one, else of the
+/// usual one of its shape and width.
+fn stub_rings(db: &Connection, s: &StairSpec) -> Result<Vec<Vec<V2>>, Error> {
+    let at = v2(s.origin.0, s.origin.1);
+    if let Shape::Spiral { radius, .. } = s.shape {
+        if radius.is_finite() && radius > 0.0 {
+            let turn = |k: i32| f64::from(k) * std::f64::consts::TAU / 24.0;
+            return Ok(vec![(0..24).map(|k| at + v2(turn(k).cos(), turn(k).sin()) * radius).collect()]);
+        }
+    }
+    let rings = stand_in(db, s)?.map(|l| l.plan(0.0).outline).unwrap_or_default();
+    Ok(if rings.is_empty() { ddc_geom::ramp::axis_rings(&[at], s.width) } else { rings })
+}
+
+/// Stairs that cannot be built, with what stands in for them.
+pub(crate) fn unbuilt(db: &Connection) -> Result<Vec<crate::views::StandIn>, Error> {
+    let mut out = vec![];
+    for id in ids(db, "SELECT id FROM stair ORDER BY id")? {
+        let s = load(db, id)?;
+        if layout(db, &s).is_err() {
+            let d = def(db, &s)?;
+            out.push((id, stub_rings(db, &s)?, [d.base_z, d.base_z + d.height]));
+        }
+    }
+    Ok(out)
+}
+
+/// Thickness of the stand-in: it lies on the base of the stair, so the floor does not hide it.
+fn stub_thickness(s: &StairSpec) -> f64 {
+    if s.thickness > 0.0 { s.thickness } else { 0.1 }
+}
+
 pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
     let mut out = vec![];
+    for id in ids(db, "SELECT id FROM stair ORDER BY id")? {
+        let Some(why) = problem(db, id) else { continue };
+        out.push(crate::ElementWarning { table: "stair", id, message: format!("stair cannot be built: {why}") });
+    }
     for id in ids(db, "SELECT id FROM stair WHERE kind='u' AND stringer_w IS NOT NULL ORDER BY id")? {
-        // a stair that cannot be built has its own warning
+        // told above
         let Ok(l) = layout_of(db, id) else { continue };
         let (Some(got), Some((set, _)), Shape::U { gap, .. }) = (l.narrow_stringer(), l.stringer, l.shape) else {
             continue;
@@ -601,8 +693,9 @@ impl Model {
         })
     }
 
+    /// A stair that cannot be built at present may still be moved, turned and widened.
     pub fn update_stair(&mut self, id: i64, s: &StairSpec) -> Result<(), Error> {
-        layout(&self.db, s)?;
+        may_become(&self.db, id, s)?;
         self.op("stair_edit", |db| {
             load(db, id)?;
             let inv = Inv::default().restore(db, "stair", "id", id)?;
@@ -624,6 +717,52 @@ impl Model {
         layout(&self.db, &load(&self.db, id)?)
     }
 
+    /// The layout a stair of the values `s` would have, nothing written.
+    pub fn stair_layout_as(&self, s: &StairSpec) -> Result<Stair, Error> {
+        layout(&self.db, s)
+    }
+
+    /// The layout of `s`, or of what is drawn for it when it cannot be built.
+    pub fn stair_drawn_as(&self, s: &StairSpec) -> Result<Option<Stair>, Error> {
+        layout(&self.db, s).map(Some).or_else(|_| stand_in(&self.db, s))
+    }
+
+    /// Whether [`Model::update_stair`] takes `s` for stair `id`.
+    pub fn stair_may_become(&self, id: i64, s: &StairSpec) -> Result<(), Error> {
+        may_become(&self.db, id, s)
+    }
+
+    /// Why a stair cannot be built at present; `None` means it can.
+    pub fn stair_problem(&self, id: i64) -> Result<Option<String>, Error> {
+        load(&self.db, id)?;
+        Ok(problem(&self.db, id))
+    }
+
+    /// A stair that cannot be built with the least change that repairs it; `None` for one that is
+    /// built or that needs other levels.
+    pub fn stair_repair(&self, id: i64) -> Result<Option<StairSpec>, Error> {
+        let s = load(&self.db, id)?;
+        Ok(repaired(&self.db, &s).filter(|f| *f != s))
+    }
+
+    /// Height between the two ends of a stair, built or not.
+    pub fn stair_rise(&self, id: i64) -> Result<f64, Error> {
+        Ok(def(&self.db, &load(&self.db, id)?)?.height)
+    }
+
+    /// Outlines of the stand-in of a stair that cannot be built.
+    pub fn stair_stub_rings(&self, id: i64) -> Result<Vec<Vec<V2>>, Error> {
+        stub_rings(&self.db, &load(&self.db, id)?)
+    }
+
+    /// 3D stand-in for the same case: flat slabs at the base. No quantity or export takes them.
+    pub fn stair_stub_meshes(&self, id: i64) -> Result<Vec<ddc_geom::mesh::Mesh>, Error> {
+        let s = load(&self.db, id)?;
+        let t = stub_thickness(&s);
+        let top = def(&self.db, &s)?.base_z + t;
+        Ok(ddc_geom::ramp::flat_meshes(stub_rings(&self.db, &s)?, top, t))
+    }
+
     pub fn stair_quantities(&self, id: i64) -> Result<StairQty, Error> {
         Ok(self.stair_layout(id)?.quantities())
     }
@@ -636,6 +775,44 @@ impl Model {
     pub fn stair_plan(&self, id: i64, level: i64, cut_height: f64) -> Result<StairPlan, Error> {
         let z = elev(&self.db, level)? + cut_height;
         Ok(self.stair_layout(id)?.plan(z))
+    }
+
+    /// Railings of the level in the drawing: both sides of the handrail and the posts; a railing
+    /// that stands wholly above the cut is dashed.
+    pub fn railings_plan(&self, level: i64, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
+        let cut = elev(&self.db, level)? + cut_height;
+        let mut out = vec![];
+        for id in self.railings(level)? {
+            let Ok(r) = railing_def(&self.db, id) else { continue };
+            if r.check().is_err() {
+                continue;
+            }
+            let l = r.layout();
+            let above = r.path.iter().all(|p| p.z > cut + 1e-9);
+            let class = if above { LineClass::Overhead } else { LineClass::Projection };
+            let mut e = |a: (f64, f64), b: (f64, f64)| {
+                out.push(ViewPrim::Edge { table: "railing", element: id, class, a, b })
+            };
+            for w in l.rail.windows(2) {
+                let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
+                let len = dx.hypot(dy);
+                if len < 1e-9 {
+                    continue;
+                }
+                let (nx, ny) = (-dy / len * r.rail.0 / 2.0, dx / len * r.rail.0 / 2.0);
+                for s in [1.0, -1.0] {
+                    e((w[0].x + nx * s, w[0].y + ny * s), (w[1].x + nx * s, w[1].y + ny * s));
+                }
+            }
+            let h = r.post / 2.0;
+            for p in &l.posts {
+                let c = [(p.x - h, p.y - h), (p.x + h, p.y - h), (p.x + h, p.y + h), (p.x - h, p.y + h)];
+                for k in 0..4 {
+                    e(c[k], c[(k + 1) % 4]);
+                }
+            }
+        }
+        Ok(out)
     }
 
     pub fn add_railing(&mut self, s: &RailingSpec) -> Result<i64, Error> {
@@ -869,13 +1046,24 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SectionSpec, ViewKind, ViewPrim};
+    use crate::{SectionSpec, ViewKind};
 
     fn model() -> (Model, i64, i64) {
         let mut m = Model::open(":memory:").unwrap();
         let a = m.add_level("L1", 0.0).unwrap();
         let b = m.add_level("L2", 3.0).unwrap();
         (m, a, b)
+    }
+
+    #[test]
+    fn a_railing_is_drawn_in_the_plan_of_its_level() {
+        let (mut m, l0, l1) = model();
+        let id = m.add_railing(&RailingSpec::new(l0, RailingHost::Path(vec![(0.0, 0.0, 0.0), (2.0, 0.0, 0.0)]))).unwrap();
+        let prims = m.railings_plan(l0, 1.2).unwrap();
+        // two handrail edges and three posts of four edges
+        assert_eq!(prims.len(), 2 + 3 * 4);
+        assert!(prims.iter().all(|p| matches!(p, ViewPrim::Edge { table: "railing", element, class: LineClass::Projection, .. } if *element == id)));
+        assert!(m.railings_plan(l1, 1.2).unwrap().is_empty());
     }
 
     #[test]
@@ -896,6 +1084,108 @@ mod tests {
             let four = m.stair_layout(id).unwrap().stringers_per_flight() == 2;
             assert_eq!(four, got != Some(0.0), "gap {gap}");
         }
+    }
+
+    /// Tread 0.30 m, 17 risers: 2R + T is 0.641 m in a storey of 2.9 m and 0.66 m in one of 3.06 m.
+    #[test]
+    fn a_stair_its_new_storey_height_leaves_unbuilt_is_told() {
+        let mut m = Model::open(":memory:").unwrap();
+        let a = m.add_level("L1", 0.0).unwrap();
+        let b = m.add_level("L2", 2.9).unwrap();
+        let s = StairSpec { tread: Some(0.3), ..StairSpec::straight(a, b, (0.0, 0.0), 0.0) };
+        let id = m.add_stair(&s).unwrap();
+        let told = |m: &Model| -> Vec<(i64, String)> {
+            let all = m.cut_warnings().unwrap();
+            all.into_iter().filter(|w| w.table == "stair").map(|w| (w.id, w.message)).collect()
+        };
+        assert_eq!(told(&m), vec![]);
+        m.update_level(b, "L2", 3.06).unwrap();
+        let t = told(&m);
+        assert_eq!((t.len(), t[0].0), (1, id));
+        assert!(t[0].1.starts_with("stair cannot be built: 2 x riser + tread = 0.660 m"), "{t:?}");
+        m.undo().unwrap();
+        assert_eq!(told(&m), vec![]);
+    }
+
+    /// 3.06 m in 17 risers of 0.18: the rule gives a tread of 0.27, a run of 16 x 0.27 = 4.32 m and a
+    /// stand-in of 4.32 x 1.2 x 0.15 = 0.7776 m3.
+    #[test]
+    fn a_stair_that_cannot_be_built_keeps_a_stand_in_without_quantities() {
+        let mut m = Model::open(":memory:").unwrap();
+        let a = m.add_level("L1", 0.0).unwrap();
+        let b = m.add_level("L2", 2.9).unwrap();
+        let s = StairSpec { tread: Some(0.3), ..StairSpec::straight(a, b, (0.0, 0.0), 0.0) };
+        let id = m.add_stair(&s).unwrap();
+        assert_eq!((m.stair_problem(id).unwrap(), m.stair_repair(id).unwrap()), (None, None));
+        m.update_level(b, "L2", 3.06).unwrap();
+        assert!(m.stair_problem(id).unwrap().is_some() && m.stair_meshes(id).is_err());
+        let ms = m.stair_stub_meshes(id).unwrap();
+        assert_eq!(ms.len(), 1);
+        assert!((ms[0].volume().abs() - 0.7776).abs() < 1e-6, "{}", ms[0].volume());
+        assert!(ms[0].positions.iter().all(|p| p.z > -1e-9 && p.z < 0.15 + 1e-9), "on the floor, not in it");
+        let unbuilt = |v: &[ViewPrim]| v.iter().filter(|p| matches!(p, ViewPrim::Edge { table: "stair", element, class: LineClass::Unbuilt, .. } if *element == id)).count();
+        for v in [m.stairs_plan(a, 1.2).unwrap(), m.stairs_arriving(b, 1.2).unwrap()] {
+            assert_eq!((v.len(), unbuilt(&v)), (6, 6), "four sides and a cross");
+        }
+        assert_eq!(prisms(&m.db).unwrap().len(), 0, "no body");
+        // across the flight: a crossed frame 1.2 m wide over the storey, no cut body; none in an elevation
+        let view = |kind| {
+            let s = crate::SectionSpec { kind, name: "S".into(), a: (2.0, -3.0), b: (2.0, 3.0), depth: 9.0, far_clip: true, steps: vec![] };
+            let of = |p: &ViewPrim| matches!(p, ViewPrim::Edge { table: "stair", .. } | ViewPrim::SectionCut { table: "stair", .. });
+            m.section_view(&s, &[]).unwrap().prims.into_iter().filter(of).collect::<Vec<_>>()
+        };
+        let cut = view(crate::ViewKind::Section);
+        assert_eq!((cut.len(), unbuilt(&cut)), (6, 6));
+        let mut b4 = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for p in &cut {
+            let ViewPrim::Edge { a, b, .. } = p else { panic!("{p:?}") };
+            for q in [a, b] {
+                b4 = [b4[0].min(q.0), b4[1].min(q.1), b4[2].max(q.0), b4[3].max(q.1)];
+            }
+        }
+        assert!((b4[2] - b4[0] - 1.2).abs() < 1e-6 && b4[1].abs() < 1e-9 && (b4[3] - 3.06).abs() < 1e-9, "{b4:?}");
+        assert_eq!(view(crate::ViewKind::Elevation).len(), 0);
+        let rows: i64 = m.db.query_row("SELECT count(*) FROM stair_qty WHERE stair=?1", [id], |r| r.get(0)).unwrap();
+        assert_eq!(rows, 0);
+        let fixed = m.stair_repair(id).unwrap().unwrap();
+        assert_eq!(fixed, StairSpec { tread: None, ..s });
+        m.update_stair(id, &fixed).unwrap();
+        let l = m.stair_layout(id).unwrap();
+        assert!(l.risers == 17 && (l.tread - 0.27).abs() < 1e-9, "{l:?}");
+        // the upper level under the lower one: no repair, still in sight
+        m.update_level(b, "L2", -1.0).unwrap();
+        assert_eq!(m.stair_repair(id).unwrap(), None);
+        assert_eq!(m.stair_stub_meshes(id).unwrap().len(), 1);
+    }
+
+    /// 14 risers in the first flight need 16 in all: 2.7 / 16 = 0.16875 m.
+    #[test]
+    fn a_flight_left_too_short_is_repaired_by_a_lower_riser() {
+        let (mut m, a, b) = model();
+        let shape = Shape::L { left: true, first: Some(14) };
+        let id = m.add_stair(&StairSpec { shape, ..StairSpec::straight(a, b, (0.0, 0.0), 0.0) }).unwrap();
+        m.update_level(b, "L2", 2.7).unwrap();
+        assert_eq!(m.stair_stub_rings(id).unwrap().len(), 3, "two flights and the landing");
+        let fixed = m.stair_repair(id).unwrap().unwrap();
+        assert!((fixed.max_riser - 0.16875).abs() < 1e-12);
+        m.update_stair(id, &fixed).unwrap();
+        assert_eq!(m.stair_layout(id).unwrap().risers, 16);
+    }
+
+    /// Levels at 0, 3 and 6 m: a stair from the first to the last is seen on the one between.
+    #[test]
+    fn a_stair_that_passes_a_level_is_in_its_plan() {
+        let (mut m, a, b) = model();
+        let c = m.add_level("L3", 6.0).unwrap();
+        let through = m.add_stair(&StairSpec::straight(a, c, (0.0, 0.0), 0.0)).unwrap();
+        m.add_stair(&StairSpec::straight(a, b, (0.0, 10.0), 0.0)).unwrap();
+        m.add_stair(&StairSpec::straight(b, c, (0.0, 20.0), 0.0)).unwrap();
+        assert_eq!(m.stairs_passing(b).unwrap(), vec![through]);
+        assert!(m.stairs_passing(a).unwrap().is_empty() && m.stairs_passing(c).unwrap().is_empty());
+        // once: 4 sides, 34 risers, 2 lines of the cut, 1 of the arrow and 2 of its head
+        let drawn = m.stairs_plan(b, 1.2).unwrap();
+        let n = drawn.iter().filter(|p| matches!(p, ViewPrim::Edge { element, .. } if *element == through)).count();
+        assert_eq!(n, 43);
     }
 
     #[test]
@@ -944,6 +1234,9 @@ mod tests {
             .iter()
             .any(|p| matches!(p, ViewPrim::SectionCut { table: "stair", .. })));
         let pl = m.stair_plan(id, a, 1.2).unwrap();
+        let over = m.stairs_plan(a, 1.2).unwrap();
+        let over = over.iter().filter(|p| matches!(p, crate::ViewPrim::Edge { class: crate::LineClass::Overhead, .. })).count();
+        assert_eq!(over, pl.above.len(), "the steps above the cut are dashed");
         assert_eq!((pl.below.len(), pl.above.len()), (6, 11));
         m.assert_integrity();
     }

@@ -9,7 +9,8 @@
  "level_props.level.zero": "Nula projektu",
  "level_props.level.from_zero": "{v} od nuly projektu",
  "level_props.level.storey_under": "Měřeno po {name}, podlaží nad ním.",
- "level_props.level.plan_sheet": "Vytvořit výkres půdorysu",
- "level_props.level.plan_sheet_tip": "Umístí půdorys nového podlaží na vlastní výkres. Jedno vrácení zpět odstraní obojí.",
+ "level_props.level.plan_sheet": "Vytvořit list s půdorysem",
+ "level_props.level.plan_sheet_tip": "Umístí půdorys nového podlaží na vlastní list. Jedno vrácení zpět odstraní obojí.",
+ "level_props.level.copy": "Zkopírovat, co stojí na {name}",
  "level_props.sheets.pick": "Vyberte alespoň jedno podlaží"
 }

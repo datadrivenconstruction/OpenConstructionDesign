@@ -7,7 +7,7 @@
  "merge.working": "正在读取 {file} 并查找共同基准…",
  "merge.no_base": "这些文件没有共同基准，无法合并。两者都必须来自使用此版本或更高版本制作的同一项目副本。",
  "merge.newer": "此文件由较新版本保存。请更新应用程序后再合并。",
- "merge.damaged": "此文件已损坏，无法读取。",
+ "merge.damaged": "此文件已损坏，无法读取。请打开较早保存的副本。",
  "merge.failed": "合并失败：{e}",
  "merge.nothing": "无需合并：此文件中的全部内容已在您的模型中。",
  "merge.total": "合计",

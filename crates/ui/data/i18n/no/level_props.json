@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Målt opp til {name}, etasjen over.",
  "level_props.level.plan_sheet": "Opprett planark",
  "level_props.level.plan_sheet_tip": "Plasserer planen for den nye etasjen på et eget ark. Én angring fjerner begge.",
+ "level_props.level.copy": "Kopier det som står på {name}",
  "level_props.sheets.pick": "Velg minst én etasje"
 }

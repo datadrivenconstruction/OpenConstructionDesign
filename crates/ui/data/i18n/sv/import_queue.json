@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Köad bakom det körande jobbet: {n}",
- "import_queue.queue_full": "Kön är full, {n} filer lades inte till",
+ "import_queue.queue_full": "Kön är full, {n} filer lades inte till. Lägg till resten när dessa har importerats.",
  "import_queue.changed": "{name} uppdaterades efter att projektet skapades. Öppnade det tidigare projektet.",
  "import_queue.import_again": "Importera igen",
  "import_queue.kept": "Den färdiga importen behålls",

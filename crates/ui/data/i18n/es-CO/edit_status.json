@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Muro {id}: capa {l}, pieza {k}: {e}",
  "edit_status.diag.filler": "Relleno de junta: {e}",
  "edit_status.corner.pinned": "El muro #{id} está fijado: no se ha movido y la esquina queda abierta",
+ "edit_status.corner.pinned_beam": "La viga #{id} está fijada: no se ha movido y ya no se apoya en lo desplazado",
  "edit_status.corner.join_off": "El muro #{id} no puede unirse aquí: no se ha movido y la esquina queda abierta",
  "edit_status.corner.no_room": "El muro #{id} cortaría un elemento alojado o desaparecería: no se ha movido y la esquina queda abierta",
- "edit_status.corner.pinned_hosted": "El muro #{id} tiene un elemento fijado: no se ha movido y la esquina queda abierta"
+ "edit_status.corner.pinned_hosted": "El muro #{id} tiene un elemento fijado: no se ha movido y la esquina queda abierta",
+ "edit_status.corner.curved": "El muro #{id} no acompaña en un muro curvo: no se ha movido y la esquina queda abierta",
+ "edit_status.corner.off_end": "Muro #{id}: el muro en el que terminaba ya no llega hasta él y la unión queda abierta",
+ "cmd.edit.select_left": "Seleccionar muros con la unión abierta",
+ "edit_status.opening.above_top": "El hueco #{id} sobresale por encima de su muro",
+ "edit_status.corner.grouped": "El muro #{id} pertenece a un grupo: no se ha movido y la esquina queda abierta",
+ "edit_status.corner.grouped_beam": "La viga #{id} pertenece a un grupo: no se ha movido y ya no se apoya en lo desplazado"
 }

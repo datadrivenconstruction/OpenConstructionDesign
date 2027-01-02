@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "{row}-р мөр: зургийн {part} хэсэг алга",
  "dwg_layers.err.value": "{part}: нэр, өнгө эсвэл зузааныг унших боломжгүй",
  "cmd.view.dwg_layers": "DWG давхаргууд…",
- "cmd.view.dwg_layers.desc": "DWG зургийн хэсэг бүрийн давхаргын нэр, шугамын зузааныг тогтооно."
+ "cmd.view.dwg_layers.desc": "DWG зургийн хэсэг бүрийн давхаргын нэр, шугамын зузааныг тогтооно.",
+ "dwg_layers.by_category": "Ангиллаар",
+ "dwg_layers.by_category_note": "Нэр хоосон бол зургийн хэсгийн давхарга хэвээр үлдэнэ. Саарал дүүргэлт энд өөрийн өнгө аясаа хадгална.",
+ "dwg_layers.col.category": "Ангилал",
+ "dwg_layers.band.cut": "{category}, огтлолд",
+ "dwg_layers.band.view": "{category}, харагдацад",
+ "dwg_layers.presets": "Бэлэн хүснэгтүүд:",
+ "dwg_layers.preset.category": "Ангиллаар",
+ "dwg_layers.preset.weight": "Шугамын зузаанаар",
+ "dwg_layers.links_left": "Холбосон загварууд DWG-д геометр хэлбэрээр ч, лавлагаа хэлбэрээр ч бичигдэхгүй: {names}"
 }

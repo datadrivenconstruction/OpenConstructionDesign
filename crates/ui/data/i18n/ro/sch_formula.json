@@ -185,5 +185,7 @@
  "sch.group_fold": "Restrânge grupul",
  "sch.group_unfold": "Extinde grupul",
  "sch.partial_tip": "Total parțial: doar {n} din {m} rânduri au o valoare. Fără valoare: {rows}",
- "sch.partial_total": "{total} ({n} din {m})"
+ "sch.partial_total": "{total} ({n} din {m})",
+ "sch.f.empty_zero": "Calculat ca zero, fără valoare în: {cols}",
+ "sch.f.empty_note": "Celule care calculează o valoare goală ca zero: {n}"
 }

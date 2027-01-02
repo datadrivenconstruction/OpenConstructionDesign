@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Les appliquer, ou les abandonner ?",
  "draw_quality.halftone": "demi-teinte {category}",
  "draw_quality.styles.name": "Styles de ligne",
- "draw_quality.styles.other_level": "Modifications de style non enregistrées du niveau {level} : appliquez-les ou annulez-les pour modifier ce niveau."
+ "draw_quality.styles.other_level": "Modifications de style non enregistrées du niveau {level} : appliquez-les ou annulez-les pour modifier ce niveau.",
+ "draw_quality.range.other_level": "Plage de la vue non enregistrée du niveau {level} : appliquez-la ou annulez-la pour modifier ce niveau."
 }

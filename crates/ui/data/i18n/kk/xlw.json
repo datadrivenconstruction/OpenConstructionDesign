@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX-ге экспорттау…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Экспорттан кейін жұмыс кітабын ашу",
- "xlw.scope_not_extended": "Қолданылды, бірақ жаңа жолдар таңдау шегіне қосылмады.",
+ "xlw.scope_not_extended": "Қолданылды, бірақ жаңа жолдар таңдау шегіне қосылмады. Оларды таңдауға қосып, қайта экспорттаңыз.",
  "xlw.new_rows_not_in_book": "{n} жаңа жол жұмыс кітабына қосылмады, қайта экспорттаңыз.",
  "xl.msg.row_already_created_as_x_export_again": "жол {} ретінде жасалған, жұмыс кітабын қайта экспорттаңыз",
  "xlw.applied_not_refreshed": "Қолданылды, бірақ көрініс жаңартылмады:",

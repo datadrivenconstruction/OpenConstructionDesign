@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Hva AI-assistenten og agenter kan endre",
+ "ai.access.hint": "De kan alltid lese alt. En type uten hake blir ikke lagt til, endret eller slettet av dem; du kan fortsatt redigere den selv. Lagres i prosjektet.",
+ "ai.access.refused": "{what} forblir som det er: AI-assistenten og agenter kan ikke endre denne typen ({kind}). Tillat den i innstillingene for AI-assistenten, siden Prosjekt: {setting}"
+}

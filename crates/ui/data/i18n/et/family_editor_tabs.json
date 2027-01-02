@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "See argument pole tasandile lukustatud: pole midagi avada.",
+ "fe.ref.unresolved": "Tasandi {name} asukoht pole teada: parandage esmalt perekond. Midagi ei muudetud.",
  "cmd.mgr.family_editor": "Perekonnaredaktor",
  "cmd.mgr.family_new": "Uus perekond",
  "cmd.mgr.family_flex": "Paindlik perekond",

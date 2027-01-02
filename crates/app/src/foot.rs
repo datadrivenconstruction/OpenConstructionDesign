@@ -197,6 +197,59 @@ mod tests {
         }
     }
 
+    /// Sizes in points with the window's scale: 150 % leaves fewer points for the same cards.
+    #[test]
+    fn a_message_covers_no_part_of_the_first_steps_card_or_the_key_hints() {
+        for (size, ppp, chat) in [
+            (vec2(1024.0, 768.0), 1.0, false),
+            (vec2(1366.0, 768.0), 1.0, false),
+            (vec2(1920.0, 1080.0), 1.0, false),
+            (vec2(1920.0, 1080.0), 1.0, true),
+            (vec2(1024.0, 768.0), 1.5, false),
+            (vec2(1280.0, 720.0), 1.5, false),
+        ] {
+            let mut a = app();
+            let ctx = egui::Context::default();
+            ctx.set_pixels_per_point(ppp);
+            let t = run(&mut a, &ctx, size, 0.0);
+            if chat {
+                assert!(a.run("ai.ask"));
+            }
+            assert!(a.run("help.tutorial"));
+            assert!(a.run("arch.wall"));
+            let t = run(&mut a, &ctx, size, t);
+            a.sh.toasts.push(Level::Info, "Sample opened: a two-storey house", None);
+            a.sh.toasts.push(Level::Info, "Already in the plan view", None);
+            run(&mut a, &ctx, size, t);
+            let card = crate::help::tutorial::shown(&ctx).expect("the card is drawn");
+            let hints = ddc_ui::z::on_view_rect(&ctx, egui::Id::new("ix_hint_card")).expect("the hints are drawn");
+            let toasts = area_of(&ctx, "ddc.toasts");
+            assert!(!toasts.intersects(card), "{size:?} {ppp}: {toasts:?} over the lesson {card:?}");
+            assert!(!toasts.intersects(hints), "{size:?} {ppp}: {toasts:?} over the key hints {hints:?}");
+        }
+    }
+
+    #[test]
+    fn the_recent_row_and_the_key_hints_stand_clear_of_the_exercise_card() {
+        for size in [vec2(1280.0, 800.0), vec2(1920.0, 1080.0)] {
+            let mut a = app();
+            let ctx = egui::Context::default();
+            let t = run(&mut a, &ctx, size, 0.0);
+            crate::help::first_card::offer(&a);
+            a.ed.set_mode(crate::wall_tool::Mode::Select);
+            ddc_ui::frecency::note("view.zoom_fit");
+            let t = run(&mut a, &ctx, size, t);
+            let card = crate::help::first_card::shown(&ctx).expect("the exercise card is drawn");
+            let recent = area_of(&ctx, "ddc.quick.bar");
+            assert!(!recent.intersects(card), "{size:?}: {recent:?} over {card:?}");
+            assert!(a.run("arch.wall"));
+            run(&mut a, &ctx, size, t);
+            let card = crate::help::first_card::shown(&ctx).expect("the exercise card is drawn");
+            let hints = ddc_ui::z::on_view_rect(&ctx, egui::Id::new("ix_hint_card")).expect("the hints are drawn");
+            assert!(!hints.intersects(card), "{size:?}: {hints:?} over {card:?}");
+        }
+    }
+
     #[test]
     fn recent_commands_leave_the_chips_free() {
         let mut a = app();

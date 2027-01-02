@@ -21,8 +21,10 @@ const TOP: u8 = 8;
 
 #[derive(Default)]
 pub struct CropUi {
-    /// The edges held and the region as dragged so far.
-    drag: Option<(u8, [f64; 4])>,
+    /// The view and open dependent view of the drag, the edges held and the region so far.
+    drag: Option<((ViewKey, Option<i64>), u8, [f64; 4])>,
+    /// The drag was given up with the button still down: the rest of it moves nothing.
+    given_up: bool,
     /// `Editor::cache_key`, open dependent view and view the stored region was read under.
     cache: Option<((u64, u64), Option<i64>, ViewKey, Option<[f64; 4]>)>,
     /// The annotation crop, mm on paper, read under the same key.
@@ -75,15 +77,15 @@ pub fn moved(c: [f64; 4], edges: u8, w: V2) -> [f64; 4] {
 impl CropUi {
     /// An edge is held: the canvas does not pan with this drag.
     pub fn dragging(&self) -> bool {
-        self.drag.is_some()
+        self.drag.is_some() || self.given_up
     }
 
     /// The region shown now: the one being dragged, else the stored one of view `v`.
     pub fn crop(&mut self, ed: &Editor, v: ViewKey) -> Option<[f64; 4]> {
-        if let Some((_, c)) = self.drag {
+        let (key, dep) = (ed.cache_key(), crate::dependent_ui::active_id(ed));
+        if let Some((_, _, c)) = self.drag.filter(|d| d.0 == (v, dep)) {
             return Some(c);
         }
-        let (key, dep) = (ed.cache_key(), crate::dependent_ui::active_id(ed));
         match self.cache {
             Some((k, d, w, c)) if k == key && d == dep && w == v => c,
             _ => {
@@ -115,7 +117,8 @@ impl CropUi {
         r.expand((mm * denom / 1000.0 * px_per_m) as f32)
     }
 
-    /// Press, drag and release on the frame's edges; true while it holds the pointer.
+    /// Press, drag and release on the frame's edges; true while it holds the pointer. Esc, or another
+    /// view under the held button, gives the drag up.
     pub fn input(
         &mut self,
         ui: &egui::Ui,
@@ -126,6 +129,18 @@ impl CropUi {
         to_w: &impl Fn(Pos2) -> V2,
     ) -> bool {
         let free = !ed.tool_armed() && !ed.opening_mode;
+        let on = (v, crate::dependent_ui::active_id(ed));
+        if let Some(d) = self.drag {
+            let esc = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+            if esc || d.0 != on {
+                self.drag = None;
+                self.given_up = true;
+            }
+        }
+        if self.given_up {
+            self.given_up = ui.input(|i| i.pointer.primary_down());
+            return true;
+        }
         let Some(c) = self.crop(ed, v) else {
             self.drag = None;
             return false;
@@ -139,18 +154,18 @@ impl CropUi {
             }
             let at = crate::plan_view::drag_origin(resp).filter(|_| free).map_or(0, |p| edges_at(r, p));
             if at != 0 && resp.drag_started_by(primary) {
-                self.drag = Some((at, c));
+                self.drag = Some((on, at, c));
             }
         }
-        let Some((edges, held)) = self.drag else {
+        let Some((_, edges, held)) = self.drag else {
             return false;
         };
         ui.ctx().set_cursor_icon(cursor(edges));
         if let Some(p) = resp.interact_pointer_pos() {
-            self.drag = Some((edges, moved(held, edges, to_w(p))));
+            self.drag = Some((on, edges, moved(held, edges, to_w(p))));
         }
         if resp.drag_stopped_by(primary) || !ui.input(|i| i.pointer.primary_down()) {
-            let (_, done) = self.drag.take().unwrap_or((edges, held));
+            let done = self.drag.take().map_or(held, |d| d.2);
             if Some(done) != crate::dependent_ui::crop(ed, v) {
                 crate::dependent_ui::set_crop(ed, v, Some(done));
             }
@@ -204,6 +219,66 @@ mod tests {
         ed.model.set_anno_scale(ddc_model::AnnoView::Plan(ed.level), 50.0).unwrap();
         // 10 mm at 1:50 are 0.5 m, 20 px at 40 px a metre
         assert_eq!(CropUi::default().annotation_rect(&ed, v, r, 40.0), r.expand(20.0));
+    }
+
+    /// One frame of a canvas of 10 px a metre, y up from 200 px.
+    fn frame(c: &mut CropUi, ed: &mut Editor, ctx: &egui::Context, events: Vec<egui::Event>) -> bool {
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0));
+        let raw = egui::RawInput { screen_rect: Some(rect), events, ..Default::default() };
+        let mut took = false;
+        let _ = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+                let (_, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
+                let v = ViewKey::Plan(ed.level);
+                let to_s = |p: V2| Pos2::new(p.x as f32 * 10.0, 200.0 - p.y as f32 * 10.0);
+                let to_w = |p: Pos2| v2(p.x as f64 / 10.0, (200.0 - p.y as f64) / 10.0);
+                took = c.input(ui, &resp, ed, v, &to_s, &to_w);
+            });
+        });
+        took
+    }
+
+    #[test]
+    fn esc_or_another_view_gives_up_the_drag_of_an_edge() {
+        // in Select: an armed tool keeps the press to itself
+        let mut ed = Editor::new_as_app().unwrap();
+        let (l1, l2) = (ed.level, ed.model.add_level("Upper", 3.0).unwrap());
+        let (r1, r2) = ([2.0, 2.0, 10.0, 8.0], [1.0, 1.0, 20.0, 9.0]);
+        ed.model.set_view_crop(ViewKey::Plan(l1), Some(r1)).unwrap();
+        ed.model.set_view_crop(ViewKey::Plan(l2), Some(r2)).unwrap();
+        let ctx = egui::Context::default();
+        let mut c = CropUi::default();
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        let esc = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        // the right edge at x = 10 m, half way up
+        let (p, mid, q) = (Pos2::new(100.0, 150.0), Pos2::new(130.0, 150.0), Pos2::new(150.0, 150.0));
+        for change_view in [false, true] {
+            ed.level = l1;
+            for e in [vec![], vec![egui::Event::PointerMoved(p)], vec![btn(p, true)], vec![egui::Event::PointerMoved(mid)]] {
+                frame(&mut c, &mut ed, &ctx, e);
+            }
+            assert!(c.drag.is_some(), "the edge is held");
+            let steps = ed.undo_len();
+            if change_view {
+                ed.level = l2;
+                assert!(frame(&mut c, &mut ed, &ctx, vec![]));
+            } else {
+                assert!(frame(&mut c, &mut ed, &ctx, vec![esc.clone()]));
+            }
+            assert!(c.drag.is_none() && c.dragging(), "the rest of the drag stays with the region");
+            assert!(frame(&mut c, &mut ed, &ctx, vec![egui::Event::PointerMoved(q)]));
+            frame(&mut c, &mut ed, &ctx, vec![btn(q, false)]);
+            assert!(!c.dragging());
+            assert_eq!(ed.model.view_crop(ViewKey::Plan(l1)).unwrap(), Some(r1));
+            assert_eq!(ed.model.view_crop(ViewKey::Plan(l2)).unwrap(), Some(r2));
+            assert_eq!(ed.undo_len(), steps);
+        }
+        // the next drag works again
+        ed.level = l1;
+        for e in [vec![], vec![egui::Event::PointerMoved(p)], vec![btn(p, true)], vec![egui::Event::PointerMoved(q)], vec![btn(q, false)]] {
+            frame(&mut c, &mut ed, &ctx, e);
+        }
+        assert_eq!(ed.model.view_crop(ViewKey::Plan(l1)).unwrap().map(|r| r[2]), Some(15.0));
     }
 
     #[test]

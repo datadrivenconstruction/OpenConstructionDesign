@@ -67,6 +67,24 @@ fn a_wall_wears_its_material_colour() {
 }
 
 #[test]
+fn a_wall_of_a_see_through_material_is_drawn_see_through() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let wall_type = ed.model.add_wall_type("W", &layer("brick")).unwrap();
+    let level = ed.level;
+    ed.model.add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+    paint(&mut ed, "brick");
+    let clear = |ed: &mut Editor| {
+        ed.reload().unwrap();
+        compose_with(ed, &mut Cache::default()).0.meshes.iter().filter(|m| ddc_render::is_translucent(m.tag)).count()
+    };
+    assert_eq!(clear(&mut ed), 0, "an opaque material stays opaque");
+    let mut surface = ed.model.material_surface("brick").unwrap();
+    surface.opacity = Some(0.4);
+    ed.model.set_material_surface("brick", &surface).unwrap();
+    assert!(clear(&mut ed) > 0, "the wall takes the transparency of its material");
+}
+
+#[test]
 fn a_slab_wears_its_material_colour() {
     wears_its_colour("Probe", |ed, name| {
         let slab_type = ed.model.add_slab_type("S", &layer(name)).unwrap();

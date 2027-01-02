@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "壁 {id}: レイヤー {l}、ピース {k}: {e}",
  "edit_status.diag.filler": "接合フィラー: {e}",
  "edit_status.corner.pinned": "壁 #{id} はピン留めされています: 元の位置のままで、角が開いています",
+ "edit_status.corner.pinned_beam": "梁 #{id} はピン留めされています: 元の位置のままで、移動した要素に載っていません",
  "edit_status.corner.join_off": "壁 #{id} はここで結合できません: 元の位置のままで、角が開いています",
  "edit_status.corner.no_room": "壁 #{id} は取り付けた要素を分断するか消えてしまいます: 元の位置のままで、角が開いています",
- "edit_status.corner.pinned_hosted": "壁 #{id} にはピン留めされた要素があります: 元の位置のままで、角が開いています"
+ "edit_status.corner.pinned_hosted": "壁 #{id} にはピン留めされた要素があります: 元の位置のままで、角が開いています",
+ "edit_status.corner.curved": "壁 #{id} は曲線壁との接続部では追従しません: 元の位置のままで、角が開いています",
+ "edit_status.corner.off_end": "壁 #{id}: 端部が接していた壁が届かなくなり、接合部が開いています",
+ "cmd.edit.select_left": "接合部が開いた壁を選択",
+ "edit_status.opening.above_top": "開口 #{id} が壁の上端より上に出ています",
+ "edit_status.corner.grouped": "壁 #{id} はグループに属しています: 元の位置のままで、角が開いています",
+ "edit_status.corner.grouped_beam": "梁 #{id} はグループに属しています: 元の位置のままで、移動した要素に載っていません"
 }

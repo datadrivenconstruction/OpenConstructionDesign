@@ -490,6 +490,12 @@ def zoom_fit(g):
                                        [(4, 13), (8, 9), (8, 17)], [(22, 13), (18, 17), (18, 9)])), g.tone("act"))
 
 
+@glyph("view-back")
+def view_back(g):
+    _lens(g, 13, 13, 12)
+    g.poly(arrow((7 if g.small else 5, 13), (-1, 0), 6, 6, 2, 14 if g.small else 16), "act")
+
+
 @glyph("zoom-sel")
 def zoom_sel(g):
     d = [[(2, 2), (10, 2), (10, 4), (4, 4), (4, 10), (2, 10)],

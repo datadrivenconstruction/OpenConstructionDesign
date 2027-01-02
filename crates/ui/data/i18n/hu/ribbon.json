@@ -6,5 +6,7 @@
  "ribbon.types.none": "Ebben a projektben még nincsenek típusok",
  "ribbon.types.wall": "Faltípusok",
  "ribbon.types.window": "Ablaktípusok",
- "ribbon.unpin": "Eltávolítás a gyorselérési eszköztárról"
+ "ribbon.unpin": "Eltávolítás a gyorselérési eszköztárról",
+ "ribbon.types.no_size": "A(z) {name} típusnak még nincs mérete: az új elemek mérete {size}",
+ "ribbon.types.gone": "A(z) {name} típus már nincs a projektben: az eszköz most ezt használja: {other}"
 }

@@ -193,6 +193,21 @@ fn in_solid(p: V3, m: &Mesh) -> bool {
     (w / (4.0 * std::f64::consts::PI)).abs() > 0.5
 }
 
+/// The category a plain word of a name stands for; only words with one reading.
+fn named_kind(w: &str) -> Option<(&str, &'static str)> {
+    let cat = match w {
+        "door" => "door",
+        "window" => "window",
+        "chair" | "sofa" | "bed" | "desk" | "table" => "furniture",
+        "sink" | "toilet" | "washbasin" | "bathtub" => "plumbing",
+        "lamp" | "luminaire" => "lighting",
+        "tree" | "shrub" => "planting",
+        "car" | "truck" => "vehicle",
+        _ => return None,
+    };
+    Some((w, cat))
+}
+
 /// Where the body stands against its host, and what is wrong with that.
 fn side(f: &Family, r: &Resolved, bx: &Bx) -> (String, Option<String>) {
     let (y0, y1, z0, z1) = (bx[0][1], bx[1][1], bx[0][2], bx[1][2]);
@@ -653,7 +668,7 @@ fn ranges(f: &Family, base: &[(String, Value)], work: &mut usize, out: &mut Vec<
             }
             let x = from + (to - from) * k as f64 / steps as f64;
             let o = super::flex::try_check(f, base, &[(p.name.clone(), Value::Num(x))]);
-            *work = work.saturating_sub(o.built.as_ref().map_or(1, |b| b.mesh.triangles.len()));
+            *work = work.saturating_sub(o.built.as_ref().map_or(1, |b| b.mesh.triangles.len()) + super::smooth::take_spent());
             tried.push((x, o.failure.map(|e| e.to_string())));
         }
         let Some((x, Some(e))) = tried.iter().find(|t| t.1.is_some()) else { continue };
@@ -670,8 +685,37 @@ fn ranges(f: &Family, base: &[(String, Value)], work: &mut usize, out: &mut Vec<
     left
 }
 
+/// Each range may hold alone and the family still break with every size at its least or greatest.
+fn corners(f: &Family, base: &[(String, Value)], work: &mut usize, out: &mut Vec<String>) {
+    let both: Vec<(&Param, f64, f64)> = f
+        .limits
+        .iter()
+        .filter_map(|l| Some((f.param(&l.param).filter(|p| p.formula.is_none())?, l.min?, l.max?)))
+        .collect();
+    if both.len() < 2 {
+        return;
+    }
+    for (word, least) in [("least", true), ("greatest", false)] {
+        let at: Vec<(&Param, f64)> = both.iter().map(|&(p, a, b)| (p, if least { a } else { b })).collect();
+        let vals: Vec<(String, Value)> = at.iter().map(|&(p, x)| (p.name.clone(), Value::Num(x))).collect();
+        if *work == 0 || cancel::requested() {
+            return;
+        }
+        let o = super::flex::try_check(f, base, &vals);
+        *work = work.saturating_sub(o.built.as_ref().map_or(1, |b| b.mesh.triangles.len()) + super::smooth::take_spent());
+        let Some(e) = o.failure else { continue };
+        let sizes: Vec<String> = at.iter().take(LISTED).map(|&(p, x)| format!("{} {}", p.name, said(p.kind, x))).collect();
+        out.push(format!(
+            "with every limited parameter at its {word} value ({}) the family breaks: {e}. Narrow min and max, or make the parts follow them",
+            sizes.join(", ")
+        ));
+    }
+}
+
 /// The facts of `f`: every type measured at fine detail, every state checked part by part.
 pub fn facts(f: &Family) -> Facts {
+    // trials built outside a check are not this family's work
+    super::smooth::take_spent();
     let mut out = Facts::default();
     let mut types: Vec<(String, Vec<(String, Value)>)> = f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect();
     if types.is_empty() {
@@ -751,6 +795,14 @@ pub fn facts(f: &Family) -> Facts {
         never.clear();
     }
     check.extend(placed);
+    // only a category says what a thing is: it decides cutting, hosting and schedules
+    if f.category == Category::Generic {
+        // the last word says what it is: a door handle is no door
+        let last = f.name.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).next_back().map(str::to_lowercase);
+        if let Some((w, cat)) = last.as_deref().and_then(named_kind) {
+            check.push(format!("the name says {w} but the category is generic: use category {cat}"));
+        }
+    }
     if let Some((k, r, b)) = kept.first() {
         look.state(f, &title(*k), r, b);
     }
@@ -800,7 +852,12 @@ pub fn facts(f: &Family) -> Facts {
         }
         let mut untried = vec![];
         let mut broken = vec![];
-        step("ranges that break", &mut broken, &mut skipped, |c| untried = ranges(f, &types[k].1, &mut work, c));
+        step("ranges that break", &mut broken, &mut skipped, |c| {
+            untried = ranges(f, &types[k].1, &mut work, c);
+        });
+        if broken.is_empty() {
+            step("all sizes at their ends", &mut broken, &mut skipped, |c| corners(f, &types[k].1, &mut work, c));
+        }
         if !untried.is_empty() && !cancel::requested() {
             skipped.push(format!("the whole range of {}", names(&untried, LISTED)));
         }

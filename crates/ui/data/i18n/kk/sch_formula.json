@@ -185,5 +185,7 @@
  "sch.group_fold": "Топты жию",
  "sch.group_unfold": "Топты жаю",
  "sch.partial_tip": "Ішінара қорытынды: {m} жолдың тек {n} данасында мән бар. Мәні жоқ: {rows}",
- "sch.partial_total": "{total} ({n} / {m})"
+ "sch.partial_total": "{total} ({n} / {m})",
+ "sch.f.empty_zero": "Нөл деп есептелді, мәні жоқ: {cols}",
+ "sch.f.empty_note": "Бос мәнді нөл деп есептейтін ұяшықтар: {n}"
 }

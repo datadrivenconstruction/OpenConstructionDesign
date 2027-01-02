@@ -55,7 +55,7 @@
  "dwg_add.scale": "Escala",
  "dwg_add.scale_tip": "Escala do desenho: um novo texto tem 2,5 mm de altura no papel a esta escala, exceto se a camada já tiver textos",
  "dwg_add.add_text": "Adicionar texto no ponto",
- "dwg_add.radius": "Raio, m",
+ "dwg_add.radius": "Raio",
  "dwg_add.radius_hint": "clique",
  "dwg_add.radius_tip": "Raio introduzido: um clique no centro cria o círculo. Vazio: clique no centro e depois num ponto da circunferência",
  "dwg_add.add_circle": "Adicionar círculo no ponto",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Texto adicionado na camada {layer}",
  "dwg_add.st.circle_added": "Círculo adicionado na camada {layer}",
  "dwg_add.st.arc_added": "Arco adicionado na camada {layer}",
- "dwg_add.length": "Comprimento, m",
+ "dwg_add.length": "Comprimento",
  "dwg_add.length_hint": "clique",
  "dwg_add.length_tip": "Comprimento escrito: cada clique define a direção e o ponto seguinte fica exatamente a esta distância do último. Vazio: o ponto é onde clicar"
 }

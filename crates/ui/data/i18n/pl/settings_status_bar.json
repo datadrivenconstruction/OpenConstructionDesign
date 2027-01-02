@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Pokaż pomieszczenia w 3D",
  "plan.hud.axes_tip": "Przytrzymaj {key}, aby pokazać pełne osie",
  "status.axes_full.on": "Pełne osie włączone",
- "status.axes_full.off": "Pełne osie wyłączone"
+ "status.axes_full.off": "Pełne osie wyłączone",
+ "status.snaps.on": "Przyciąganie obiektów włączone",
+ "status.snaps.off": "Przyciąganie obiektów wyłączone"
 }

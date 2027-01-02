@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} kerrokset kulkevat läpi{node}",
  "edit_panels.we.node": " · {n} seinän solmu",
  "edit_panels.we.enter_number": "anna luku",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioriteetti {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioriteetti {pr}{core}",
  "edit_panels.we.core": " · ydin",
- "edit_panels.we.totals": "Palautus aukoilla: {wrap}\nUlokkeet: {add} m³\nUrat kerrosta kohden: {cut}{layers}",
+ "edit_panels.we.totals": "Palautus aukoilla: {wrap}\nUlokkeet: {add}\nUrat kerrosta kohden: {cut}{layers}",
  "edit_panels.sv.section": "Leikkaus",
  "edit_panels.sv.elevation": "Julkisivu",
  "edit_panels.sv.mark.north": "P",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "anna ensin alkupiste",
  "edit_panels.dim.min_refs": "anna vähintään kaksi viitettä",
  "edit_panels.dim.no_wall": "tämä moduuliviiva ei leikkaa suoraa seinää, ja mitta tarvitsee sellaisen kiinnittyäkseen",
+ "edit_panels.dim.angle_lines": "kulma vaatii kaksi suoraa seinää, jotka eivät ole yhdensuuntaiset",
  "edit_panels.dim.fail": "mittaa ei luotu: {e}",
  "edit_panels.sec.added_grips": "”{name}” lisätty: vedä nuolta kääntääksesi puolen ja katkoviivareunaa asettaaksesi syvyyden"
 }

@@ -208,6 +208,18 @@ impl Model {
             .ok_or_else(|| Error::Invalid(format!("no component family {family}")))
     }
 
+    /// The definition as it goes to a file or the library: with the types of the project.
+    pub fn family_def_with_types(&self, family: i64) -> Result<String, Error> {
+        let def = self.family_def(family)?;
+        let types = self.family_types(family)?;
+        let f = Family::parse(&def).map_err(|e| Error::Invalid(e.to_string()))?;
+        let mut doc = ddc_geom::component::doc::FamDoc::new(def);
+        doc.set_types(&f, &types)
+            .and_then(|()| doc.drop_types_but(&types))
+            .map_err(|e| Error::Invalid(e.to_string()))?;
+        Ok(doc.text().to_string())
+    }
+
     /// Types of a project family as in the definition (name, values).
     pub fn family_types(&self, family: i64) -> Result<Vec<FamilyType>, Error> {
         self.comp_types(family)?
@@ -409,6 +421,22 @@ mod tests {
     }
 
     #[test]
+    fn the_file_text_of_a_project_family_holds_the_projects_types() {
+        let (mut m, _) = model();
+        let fam = m.load_family_def(BOX, false).unwrap().family;
+        m.add_comp_type(fam, "Wide", &[("W".into(), ParamValue::Num(2.0))]).unwrap();
+        let std = m.comp_type_id(fam, "Std").unwrap().unwrap();
+        m.delete_comp_type(std).unwrap();
+        let text = m.family_def_with_types(fam).unwrap();
+        let mut other = Model::open(":memory:").unwrap();
+        let f = other.load_family(&text).unwrap();
+        let types = other.family_types(f).unwrap();
+        assert_eq!(types.len(), 1, "{text}");
+        assert_eq!(types[0].name, "Wide");
+        assert_eq!(types[0].values, [("W".to_string(), ParamValue::Num(2.0))]);
+    }
+
+    #[test]
     fn reload_updates_instances_and_undoes_in_one_step() {
         let (mut m, level) = model();
         assert_eq!(m.schema_version().unwrap(), crate::schema::VERSION);
@@ -440,6 +468,30 @@ mod tests {
         let bad = BOX.replace("dim W L R", "dim W L R\ndim 300mm L C");
         assert!(m.load_family_def(&bad, false).is_err());
         assert_eq!(m.family_def(ld.family).unwrap(), BOX);
+    }
+
+    #[test]
+    fn a_reload_takes_a_new_parameters_type_values_and_drops_a_removed_one() {
+        let (mut m, level) = model();
+        let tall = BOX
+            .replace("param W length type 1m\n", "param W length type 1m\nparam H length type 1m\nparam N length instance 1m\n")
+            .replace("type \"Std\" W=1m", "type \"Std\" W=1m, H=2m");
+        let fam = m.load_family_def(BOX, false).unwrap().family;
+        m.load_family_def(&tall, false).unwrap();
+        let value = |m: &Model, k: &str| {
+            m.family_types(fam).unwrap()[0].values.iter().find(|x| x.0 == k).map(|x| x.1.clone())
+        };
+        assert_eq!(value(&m, "H"), Some(ParamValue::Num(2.0)), "a new parameter's type value");
+        let t = m.comp_types(fam).unwrap()[0].0;
+        let mut spec = CompSpec::at(level, t, 0.0, 0.0);
+        spec.values = vec![("N".into(), ParamValue::Num(3.0))];
+        let c = m.add_component(&spec).unwrap();
+        m.load_family_def(BOX, false).unwrap();
+        assert_eq!(value(&m, "H"), None);
+        assert!(m.component(c).unwrap().values.is_empty());
+        m.undo().unwrap();
+        assert_eq!(value(&m, "H"), Some(ParamValue::Num(2.0)));
+        assert_eq!(m.component(c).unwrap().values, spec.values);
     }
 
     #[test]

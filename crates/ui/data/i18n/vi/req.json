@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Xuất báo cáo…",
  "req.exported": "Đã lưu báo cáo",
- "req.failed": "Không thể chạy kiểm tra.",
+ "req.failed": "Không thể chạy kiểm tra. Thử lại; nếu lặp lại, hãy báo cáo từ mục Trợ giúp.",
  "req.fix": "Tạo bản nháp sửa ({n})",
  "req.fix_prompt": "{n} giá trị không đạt yêu cầu thông tin và có sửa tự động. Hãy chạy check_requirements, soạn apply_fix cho các phát hiện sửa được và liệt kê phần còn lại để xử lý thủ công. Phần tử: {els}",
  "req.fix_tip": "Trợ lý AI soạn các bản sửa tự động; không có gì thay đổi cho đến khi bạn áp dụng thẻ",

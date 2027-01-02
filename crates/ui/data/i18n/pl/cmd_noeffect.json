@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: ta kategoria jest ukryta w widoku, więc nowych elementów nie będzie widać. Włącz ją w ustawieniach widoczności widoku.",
  "cmd_noeffect.isolated": "{name}: widok pokazuje tylko izolowane elementy, więc nowych nie będzie widać. Najpierw cofnij tymczasowe ukrycie.",
  "cmd_noeffect.filtered": "Nie zaznaczono: filtr zaznaczania pomija tę kategorię. Zmień filtr na pasku stanu.",
- "cmd_noeffect.skip_pinned": "Nie zaznaczono: element jest przypięty. Zezwól na pasku stanu na zaznaczanie przypiętych."
+ "cmd_noeffect.skip_pinned": "Nie zaznaczono: element jest przypięty. Zezwól na pasku stanu na zaznaczanie przypiętych.",
+ "cmd_noeffect.wall_of_level": "Ta ściana należy do poziomu {level}: kliknij ją ponownie, aby otworzyć ten poziom"
 }

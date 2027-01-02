@@ -6,9 +6,10 @@
  "level.err_edit": "Tase ei muutunud: {e}",
  "level.edited": "Tase “{name}” muudetud",
  "level.edited_stale": "Tase “{name}” muudetud, vaadet ei värskendatud: {e}",
- "level.last": "Viimast korrust ei saa kustutada",
+ "level.last": "Viimast korrust ei saa kustutada. Lisage enne veel üks korrus.",
  "level.deleted": "Tase kustutatud",
  "level.not_empty": "Tase pole tühi: kustuta kõigepealt selle elemendid",
  "level.err_delete": "Taset ei kustutatud: {e}",
- "level.left_behind": "Uue korruse kõrgusega ei kohandatud: {list}"
+ "level.left_behind": "Uue korruse kõrgusega ei kohandatud: {list}",
+ "level.inserted": "Korrus „{name}“ lisatud; {h} võrra tõstetud korruseid: {n}"
 }

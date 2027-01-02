@@ -8,7 +8,7 @@ pub const ATTACH: &str = "attach";
 /// Composer: attach a picture or PDF to compare the draft with.
 pub const REFERENCE: &str = "picture";
 /// Composer: answer settings, when the labelled button does not fit.
-pub const ANSWER_SETTINGS: &str = "tune";
+pub const ANSWER_SETTINGS: &str = "chevron-up";
 /// Header: move the panel to the other side of the window.
 pub const DOCK_SWAP: &str = "dock-side";
 /// Step row: the step finished.

@@ -113,7 +113,7 @@
  "xlw.offer_export": "ส่งออกไปยังสเปรดชีต…",
  "settings.spreadsheet": "สเปรดชีต",
  "settings.spreadsheet_open_after": "เปิดสมุดงานหลังส่งออก",
- "xlw.scope_not_extended": "นำไปใช้แล้ว แต่แถวใหม่ไม่ได้ถูกเพิ่มในขอบเขตการเลือก",
+ "xlw.scope_not_extended": "นำไปใช้แล้ว แต่แถวใหม่ไม่ได้ถูกเพิ่มในขอบเขตการเลือก เพิ่มเข้าในการเลือกแล้วส่งออกอีกครั้ง",
  "xlw.new_rows_not_in_book": "แถวใหม่ {n} แถวไม่ได้ถูกเพิ่มในสมุดงาน ส่งออกใหม่",
  "xl.msg.row_already_created_as_x_export_again": "แถวถูกสร้างเป็น {} แล้ว ส่งออกสมุดงานใหม่",
  "xlw.applied_not_refreshed": "นำไปใช้แล้ว แต่ยังไม่ได้รีเฟรชมุมมอง:",

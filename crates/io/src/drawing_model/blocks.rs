@@ -15,7 +15,7 @@ use super::source::{plan_flip, Pen, UArc, UFill, UPoly, Underlay};
 #[cfg(any(test, feature = "dxf-write"))]
 use super::write::{Placement, WriteReport};
 use crate::dxf::{
-    expand_inserts, lower::in_paper, Block, DxfDocument, Entity, ExpandOptions, HeaderVar, Insert,
+    expand_inserts, lower::{in_paper, layer_of}, Block, DxfDocument, Entity, ExpandOptions, HeaderVar, Insert,
     Layer, LineType, Pair, TextStyle,
 };
 
@@ -350,20 +350,6 @@ fn flatten(r: &URef, pl: &Placement, src: &BlockSrc, opt: &ExpandOptions) -> Vec
     let mut mini = mini_doc(src, &ins.block);
     mini.entities = vec![Entity::Insert(ins)];
     expand_inserts(&mini, opt).entities
-}
-
-fn layer_of(e: &Entity) -> Option<&str> {
-    Some(match e {
-        Entity::Line(x) => &x.common.layer,
-        Entity::LwPolyline(x) => &x.common.layer,
-        Entity::Circle(x) => &x.common.layer,
-        Entity::Arc(x) => &x.common.layer,
-        Entity::Text(x) => &x.common.layer,
-        Entity::MText(x) => &x.common.layer,
-        Entity::Insert(x) => &x.common.layer,
-        Entity::AttDef(x) => &x.common.layer,
-        Entity::Unknown(r) => return r.iter().find(|p| p.code == 8).map(|p| p.value.as_str()),
-    })
 }
 
 /// Layers named by the definitions of the kept INSERTs (nested ones too) and the flat entities.

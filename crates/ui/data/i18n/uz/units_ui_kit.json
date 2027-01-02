@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Uzunlik emas: eski qiymat saqlandi. Ixtiyoriy birlik bilan son kiriting, masalan 2500 yoki 8'-2\"",
+ "units.err.tiny": "{v} juda kichik. Aynan shuni xohlasangiz, sondan keyin birlikni yozing ({a} yoki {b})",
+ "units.err.two_readings": "Ikki xil o‘qish mumkin: nuqta {a} yoki uzunlik {b}. Koordinatalar orasiga ; yozing",
  "ui.scale.set": "Interfeys masshtabi: {pct}%",
  "cmd.ui.scale_up": "Interfeys masshtabini oshirish",
  "cmd.ui.scale_down": "Interfeys masshtabini kamaytirish"

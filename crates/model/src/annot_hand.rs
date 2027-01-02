@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ddc_geom::v2;
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::super::{read_spec, refs_text, Ctx, DimKind, DimRef, DimSpec, COLS, P};
+use super::super::{read_spec, refs_text, Ctx, DimGeom, DimKind, DimRef, DimSpec, COLS, P};
 use super::tag_types::Types;
 use super::{host_info, plan_tags_without, tag_rows, tag_size, tag_views, TagHost, TagSpec};
 use crate::ops::Inv;
@@ -81,7 +81,7 @@ pub(super) fn extras(db: &Connection, level: i64) -> Result<BTreeMap<i64, (bool,
 }
 
 impl DimSpec {
-    /// Both are linear dimensions drawn on one line: `merge_dims` joins only such.
+    /// Both are linear dimensions of one line by what is written in them.
     pub fn on_line_of(&self, o: &DimSpec) -> bool {
         self.kind == DimKind::Linear
             && o.kind == DimKind::Linear
@@ -250,7 +250,8 @@ impl Model {
         let all: BTreeMap<i64, TagSpec> = tag_rows(&self.db, None)?.into_iter().collect();
         let by_hand = hand_ids(&self.db)?;
         let mut rows: Vec<(i64, P, bool)> = vec![];
-        let types = Types::load(&self.db)?;
+        let mut types = Types::load(&self.db)?;
+        types.expect(moves.iter().filter_map(|m| Some((m.0, all.get(&m.0)?.host))), &[]);
         {
             let mut cx = Ctx {
                 db: &self.db,
@@ -355,8 +356,8 @@ impl Model {
             let skip: BTreeSet<i64> = list.iter().map(|x| x.0).collect();
             let hosts: Vec<TagHost> = list.iter().map(|x| x.1).collect();
             let specs = match view {
-                Some(v) => tag_views::plan(&self.db, *v, &self.section_untagged(*v)?, &hosts, false, &skip)?,
-                None => plan_tags_without(&self.db, *lv, &hosts, false, &skip)?,
+                Some(v) => tag_views::plan(self, *v, &self.section_untagged(*v)?, &hosts, false, &skip)?,
+                None => plan_tags_without(self, *lv, &hosts, false, &skip)?,
             };
             rows.extend(list.iter().map(|x| x.0).zip(specs));
         }
@@ -387,7 +388,8 @@ impl Model {
         let all: BTreeMap<i64, TagSpec> = tag_rows(&self.db, None)?.into_iter().collect();
         // (id, host point, head, box size)
         let mut items: Vec<(i64, ddc_geom::V2, ddc_geom::V2, (f64, f64))> = vec![];
-        let types = Types::load(&self.db)?;
+        let mut types = Types::load(&self.db)?;
+        types.expect(ids.iter().filter_map(|id| Some((*id, all.get(id)?.host))), &[]);
         // host points of section tags, by section
         let mut drawn: BTreeMap<i64, BTreeMap<i64, P>> = BTreeMap::new();
         {
@@ -569,7 +571,12 @@ impl Model {
         if first == second || s1.kind != DimKind::Linear || s2.kind != DimKind::Linear {
             return bad("two different linear dimensions are needed");
         }
-        if !s1.on_line_of(&s2) {
+        let (g1, g2) = {
+            let mut cx = Ctx::new(&self.db);
+            (cx.resolve(&s1)?, cx.resolve(&s2)?)
+        };
+        let drawn = g1.as_ref().zip(g2.as_ref()).is_some_and(|(a, b)| super::super::one_line((&s1, a), (&s2, b)));
+        if !drawn && !s1.on_line_of(&s2) {
             return bad("the dimensions are not on one line");
         }
         let ((a1, b1), (a2, b2)) = (
@@ -593,6 +600,15 @@ impl Model {
         let mut m = s1.clone();
         m.refs = vec![ends.0, ends.1];
         m.refs.extend(s1.refs.get(2).copied());
+        // the point that carried the line may be the one that goes: the line stays all the same
+        if let Some(DimGeom::Linear(l)) = &g1 {
+            let after = Ctx::new(&self.db).resolve(&m)?;
+            if after.is_some_and(|g| !super::super::one_line((&s1, &DimGeom::Linear(*l)), (&m, &g))) {
+                m.dir = (l.dir.x, l.dir.y);
+                m.refs.truncate(2);
+                m.refs.push(if (l.a - l.b).dot(l.n) >= 0.0 { a1 } else { b1 });
+            }
+        }
         self.op("dim_merge", |db| {
             let mut inv = Inv::default().restore(db, "dim", "id", first)?;
             inv = inv.restore(db, "dim", "id", second)?;

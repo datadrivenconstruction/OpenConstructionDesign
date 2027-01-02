@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Näytetäänkö työtovereille, kenellä tiedosto on auki?",
+ "lock_name.note": "Kaikki, joilla on pääsy kansioon, voivat lukea nimen.",
+ "lock_name.show": "Näytä",
+ "lock_name.hide": "Älä näytä",
+ "lock_name.field": "Nimesi",
+ "settings.lock_name": "Nimi jaetuissa kansioissa",
+ "settings.lock_name_desc": "Työtoverit näkevät, kenellä projekti on auki. Nimi on projektitiedoston vieressä niin kauan kuin se on auki; kaikki, joilla on pääsy kansioon, voivat lukea sen. Ilman sitä he näkevät vain tietokoneen nimen.",
+ "settings.lock_name_on": "Näytä nimeni"
+}

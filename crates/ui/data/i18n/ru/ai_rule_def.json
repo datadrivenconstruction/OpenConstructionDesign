@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Проём {0} мм, а его тип {1} мм",
  "ai.check.more": "Ещё находок этого правила не показано: {0}",
  "ai.check.integrity": "Нарушены данные в {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Движение не проверено: {a}; формула не ограничивает путь",
  "ai.check.motion_blocked": "Движение заблокировано: {a} × {b}",
  "ai.check.room_above_storey": "Высота помещения {0} м при высоте этажа {1} м",
+ "ai.check.stair_headroom_blocked": "{0} перекрывает лестницу без проёма: высоты над головой не хватает",
  "ai.check.stair_no_arrival": "Лестница приходит туда, где нет пола: ближайший пол в {0} м",
  "ai.check.wall_in_opening": "Стена заканчивается внутри {0}",
  "ai.check.grid_clear": "Ось {0} не проходит ни через одну стену или колонну",

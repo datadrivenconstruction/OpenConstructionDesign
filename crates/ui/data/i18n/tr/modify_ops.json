@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Çatıya, döşemeye veya seviyeye bağlanmadan kopyalanan, yüksekliği korunan duvarlar: {n}",
+ "modify_ops.loose_group": "{name} grubunun kopyası grup değil, ayrı öğelerdir: kopyalanmayan öğelere de ait olan bir parça, örneğin başka duvarlardan da geçen bir profil, kopyalanmadı",
  "modify_ops.op.done": "{op}: tamamlandı",
+ "modify_ops.loose_copies": "{name} grubu: yeni kapı ve pencereler ayrı öğelerdir. Eklemek için grubu düzenleyin",
  "modify_ops.op.failed": "İşlem uygulanmadı: {why}",
  "modify_ops.op.select_first": "Önce elemanları seçin",
  "modify_ops.op.nothing_selected": "Hiçbir şey seçili değil",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Bir giydirme cephe seçin",
  "modify_ops.con.refused": "Düzenleme iptal edildi: {why}. Kilidi kaldırın (rozetine tıklayın) veya değeri değiştirin",
  "modify_ops.con.breaks": "düzenleme kısıtı bozar",
+ "modify_ops.con.needs_straight": "“{rule}” düz bir çizgi gerektirir, ancak {line} yaya dönüşürdü",
+ "modify_ops.con.would_collapse": "{line} uzunluksuz kalırdı",
  "modify_ops.con.added": "{title}: eklendi",
  "modify_ops.con.removed": "Kısıt kaldırıldı",
  "modify_ops.con.lock_length": "Uzunluk kilidi",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Kesim bir ucunda: çizgi üzerinde bir nokta seçin",
  "modify_ops.line.bend": "Kesim bir büküm noktasında veya dikey bir parçada",
  "modify_ops.line.mep_joined": "Bu uç {what} hattına bağlı: önce ayırın",
- "modify_ops.line.mep_tap": "{what} hattı, kaldırılacak parçadan dallanıyor"
+ "modify_ops.line.mep_tap": "{what} hattı, kaldırılacak parçadan dallanıyor",
+ "modify_ops.line.unite_line": "{what} ilk parçayla aynı doğru ya da aynı daire üzerinde değil",
+ "modify_ops.line.unite_overlap": "{what} diğerleriyle çakışıyor ya da aralarında duruyor",
+ "modify_ops.line.unite_circle": "Parçalar birlikte daireyi kapatırdı",
+ "modify_ops.line.unite_type": "{what} başka bir duvar türünde",
+ "modify_ops.line.unite_height": "{what} başka bir kat, taban ya da yüksekliğe sahip",
+ "modify_ops.line.unite_side": "{what} başka bir konum çizgisine ya da eğime sahip ya da katmanları ters",
+ "modify_ops.line.unite_top": "{what}: üst kenar ya da görünüş farklı biçimli ya da farklı bağlı",
+ "modify_ops.line.unite_state": "{what} başka bir aşamaya, seçeneğe ya da gruba ait",
+ "modify_ops.line.unite_carries": "{what}: donatı, yükler, temeller ya da silmeler farklı",
+ "modify_ops.level_ended": "Artık başka bir kat etkin olduğu için komut sona erdi"
 }

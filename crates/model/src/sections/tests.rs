@@ -917,3 +917,79 @@ fn an_axis_stands_in_a_section_only_where_it_reaches_it() {
         .collect();
     assert_eq!(on, [("through", 3.0), ("behind", 5.0)]);
 }
+
+#[test]
+fn a_merged_curtain_door_is_one_body() {
+    use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let sec = crate::MullionSection::Rect { w: 0.05, d: 0.15 };
+    let cw = m
+        .add_curtain_wall(&crate::CurtainSpec {
+            level,
+            name: "Front".into(),
+            a: (0.0, 0.0),
+            b: (4.0, 0.0),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: crate::GridLines::Spacing(2.0),
+            v: crate::GridLines::Spacing(1.5),
+            interior: sec,
+            border: sec,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .unwrap();
+    let mut e = CurtainEdit::new(vec![0.0, 2.0, 4.0], vec![0.0, 1.0, 3.0], sec, sec);
+    e.remove_segment((false, 1, 0)).unwrap();
+    e.set_panel((0, 0), PanelType::Door).unwrap();
+    m.save_curtain_edit(cw, &e).unwrap();
+    let sc = m.scene().unwrap();
+    assert_eq!(sc.meta.iter().filter(|x| x.1 == "Door").count(), 1);
+    // a panel hidden by hand after the door is the one hidden; any cell of the door hides it
+    let left = |cell: usize| {
+        let keep = m.without_panels(&sc.meta, &[(cw, cell)].into()).unwrap();
+        let count = |mat: &str| keep.iter().filter(|&&k| sc.meta[k].1 == mat).count();
+        (count("Door"), count("Glass"))
+    };
+    assert_eq!(left(2), (1, 1));
+    assert_eq!(left(1), (0, 2));
+}
+
+#[test]
+fn an_l_shaped_curtain_door_is_one_body() {
+    use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let sec = crate::MullionSection::Rect { w: 0.05, d: 0.15 };
+    let cw = m
+        .add_curtain_wall(&crate::CurtainSpec {
+            level,
+            name: "Front".into(),
+            a: (0.0, 0.0),
+            b: (4.0, 0.0),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: crate::GridLines::Spacing(2.0),
+            v: crate::GridLines::Spacing(1.5),
+            interior: sec,
+            border: sec,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .unwrap();
+    let mut e = CurtainEdit::new(vec![0.0, 2.0, 4.0], vec![0.0, 1.0, 3.0], sec, sec);
+    e.remove_segment((false, 1, 0)).unwrap();
+    e.remove_segment((true, 1, 0)).unwrap();
+    e.set_panel((0, 0), PanelType::Door).unwrap();
+    m.save_curtain_edit(cw, &e).unwrap();
+    let sc = m.scene().unwrap();
+    let count = |mat: &str| sc.meta.iter().filter(|x| x.1 == mat).count();
+    assert_eq!((count("Door"), count("Glass")), (1, 1));
+    // hidden by the cell at the foot of the L: the whole door goes, the glass stays
+    let keep = m.without_panels(&sc.meta, &[(cw, 2)].into()).unwrap();
+    assert!(keep.iter().all(|&k| sc.meta[k].1 != "Door"));
+    assert_eq!(keep.iter().filter(|&&k| sc.meta[k].1 == "Glass").count(), 1);
+}

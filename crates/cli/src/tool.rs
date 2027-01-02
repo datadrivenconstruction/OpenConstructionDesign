@@ -25,7 +25,8 @@ ddc tool --batch <calls.json> [--project <in.ddc>] [--out <out.ddc>] [--force] [
 
 Runs one tool of the assistant's catalog (the ones an MCP agent sees) on a copy of the project:
 no window, no model, no key. A read prints its answer. A write is queued; with --out it is
-applied as one undo step and saved to --out (never over --project).
+applied as one undo step and saved to --out (never over --project). The deletion of many
+elements, in one run or over several, is not saved: a person confirms it in the editor.
 --attach <file> (repeatable) attaches a drawing or picture as the chat does: ids 1, 2, ... in order.
 
   list         every tool: name, read or write, one-line description
@@ -370,6 +371,7 @@ const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
 
 /// A tool that answers with a card, or starts something only the editor window goes on with.
 const NEEDS_THE_PERSON: &str = "needs the person in the editor window (a card or a window of its own), so it runs in the chat only";
+const NO_VERSIONS: &str = "works on the versions the editor keeps of its open project, so it runs in the chat only; here every write goes to a new --out file: keep the file before it as the earlier version";
 const NO_REDO: &str = "a run on a file has no redo (the editor's chat only); call the tool that made the step again";
 const ASKS_A_MODEL: &str = "asks a language model itself, so it runs in the editor's chat only";
 
@@ -389,6 +391,8 @@ fn why_not_here(name: &str) -> String {
         ASKS_A_MODEL
     } else if name == "redo_step" {
         NO_REDO
+    } else if ["list_versions", "compare_versions", "save_version"].contains(&name) {
+        NO_VERSIONS
     } else if ddc_ai::mcp::tools::NEEDS_WINDOW.contains(&name) {
         NEEDS_THE_PERSON
     } else if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
@@ -504,7 +508,7 @@ pub(crate) fn check(name: &str, args: &Value) -> Result<(), String> {
     let Some(s) = tools().into_iter().find(|s| s.name == name) else {
         return Err(unknown_tool(name));
     };
-    catalog::validate(s, args).map_err(|e| {
+    catalog::validate_said(s, args).map_err(|e| {
         let mut f = String::new();
         fields(&input_schema(s), 0, &mut f);
         let names: Vec<String> = f
@@ -516,6 +520,11 @@ pub(crate) fn check(name: &str, args: &Value) -> Result<(), String> {
         let valid = if names.is_empty() { "no fields".to_string() } else { names.join(", ") };
         format!("{name}: {e}; fields: {valid} (ddc tool show {name})")
     })
+}
+
+/// The line that counts what a saved write deleted.
+fn deleted(n: usize) -> String {
+    if n == 0 { String::new() } else { format!("deleted {n} element(s) in the saved file\n") }
 }
 
 /// The next steps of a saved write, for the JSON answers: empty when nothing was saved.
@@ -563,7 +572,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
             .collect();
         let mut v = json!({
             "schema": LOG_SCHEMA, "command": "tool batch", "exit": code, "error": failed, "calls": list,
-            "queued": r.items, "saved": r.saved, "failure": r.error,
+            "queued": r.items, "saved": r.saved, "deleted": r.deleted, "failure": r.error,
             "out": a.out.as_ref().filter(|_| r.saved).map(|o| o.to_string_lossy().into_owned()),
             "next": next_of(a.out.as_deref().filter(|_| r.saved)),
         });
@@ -581,7 +590,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
         s += &crate::error_line("tool", e);
     } else if r.saved {
         let saved = a.out.as_ref().map(|o| o.display().to_string()).unwrap_or_default();
-        s += &format!("applied {} item(s) as one step, saved {saved}\n", r.items);
+        s += &format!("applied {} item(s) as one step, saved {saved}\n{}", r.items, deleted(r.deleted));
         for l in ddc_ai::guidance::next_steps(&saved) {
             s += &format!("{l}\n");
         }
@@ -617,7 +626,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
             serde_json::from_str::<Value>(&r.text).unwrap_or(Value::String(r.text.clone()));
         let mut v = json!({
             "schema": LOG_SCHEMA, "command": "tool", "exit": code, "tool": a.name,
-            "error": r.is_error, "result": result, "queued": r.items, "saved": r.saved,
+            "error": r.is_error, "result": result, "queued": r.items, "saved": r.saved, "deleted": r.deleted,
             "out": a.out.as_ref().filter(|_| r.saved).map(|o| o.to_string_lossy().into_owned()),
             "next": next_of(a.out.as_deref().filter(|_| r.saved)),
         });
@@ -634,7 +643,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
     if r.items > 0 && !r.is_error {
         match (&a.out, r.saved) {
             (Some(o), true) => {
-                s += &format!("applied {} item(s), saved {}\n", r.items, o.display());
+                s += &format!("applied {} item(s), saved {}\n{}", r.items, o.display(), deleted(r.deleted));
                 for l in ddc_ai::guidance::next_steps(&o.display().to_string()) {
                     s += &format!("{l}\n");
                 }

@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Да се приложат ли, или да се отхвърлят?",
  "draw_quality.halftone": "Полутон за {category}",
  "draw_quality.styles.name": "Стилове на линии",
- "draw_quality.styles.other_level": "Незапазени промени на стилове на ниво {level}: приложете ги или ги отменете, за да редактирате това ниво."
+ "draw_quality.styles.other_level": "Незапазени промени на стилове на ниво {level}: приложете ги или ги отменете, за да редактирате това ниво.",
+ "draw_quality.range.other_level": "Незаписан обхват на изгледа за ниво {level}: приложете го или го върнете, за да редактирате това ниво."
 }

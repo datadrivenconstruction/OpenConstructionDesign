@@ -20,6 +20,14 @@ pub enum Place {
     Cancelled,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: a save goes to a file the person picked, not to a download.
+    pub(crate) static PICKS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Tests: what the next file chooser of the page answers with; `None` is a cancel.
+    pub(crate) static CHOICE: std::cell::RefCell<Option<Vec<PathBuf>>> = const { std::cell::RefCell::new(None) };
+}
+
 /// Largest file read into the page, bytes: the page has 4 GB at most, and a reader needs several
 /// times the file's size.
 pub const MAX_READ: u64 = 1 << 30;
@@ -114,6 +122,10 @@ mod imp {
         _ask: bool,
         then: impl FnOnce(&mut EditorApp, Place) + Send + 'static,
     ) {
+        #[cfg(test)]
+        if PICKS.with(std::cell::Cell::get) {
+            return then(a, Place::File(name));
+        }
         then(a, Place::Download(name));
     }
 
@@ -137,7 +149,11 @@ mod imp {
         _lazy: bool,
         then: impl FnOnce(&mut EditorApp, Option<Vec<PathBuf>>) + Send + 'static,
     ) {
-        then(a, None);
+        #[cfg(test)]
+        let r = CHOICE.with(|c| c.borrow_mut().take());
+        #[cfg(not(test))]
+        let r = None;
+        then(a, r);
     }
 
     pub fn let_go(_held: bool) {}

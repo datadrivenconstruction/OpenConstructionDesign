@@ -7,7 +7,7 @@
  "merge.working": "Reading {file} and looking for the common base…",
  "merge.no_base": "These files have no common base, so they can't be merged. Both must come from copies of the same project made with this version or later.",
  "merge.newer": "This file was saved by a newer version. Update the application to merge it.",
- "merge.damaged": "This file is damaged and can't be read.",
+ "merge.damaged": "This file is damaged and can't be read. Open an earlier saved copy.",
  "merge.failed": "Merge failed: {e}",
  "merge.nothing": "Nothing to merge: everything from this file is already in your model.",
  "merge.total": "Total",

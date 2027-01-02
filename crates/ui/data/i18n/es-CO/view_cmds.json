@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Aún no hay scripts",
  "view_cmds.scripts.empty_hint": "Un script es un archivo de edición (sobre JSON). Añada uno con Añadir script; se copia en esta carpeta.",
  "view_cmds.scripts.pick": "Elija un script de la lista",
- "view_cmds.scripts.blocked": "No se puede leer este script",
+ "view_cmds.scripts.blocked": "No se puede leer este script. Elija otro script.",
  "view_cmds.scripts.unreadable": "No se leyó el script: {e}",
  "view_cmds.scripts.group": "{title}: {n} operaciones",
  "view_cmds.scripts.counts": "crea {new}, modifica {changed}, elimina {deleted}",

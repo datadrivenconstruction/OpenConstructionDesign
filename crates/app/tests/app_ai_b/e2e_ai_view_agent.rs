@@ -62,7 +62,7 @@ impl Rig {
         };
         let job = std::thread::spawn(move || {
             let mut out = Vec::new();
-            stdio::run(&cfg, &mut input.as_bytes(), &mut out).unwrap();
+            stdio::run(&cfg, std::io::Cursor::new(input), &mut out).unwrap();
             String::from_utf8(out).unwrap()
         });
         let until = Instant::now() + WAIT;

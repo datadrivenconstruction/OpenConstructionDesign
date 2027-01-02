@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "スラブ",
  "rebar_hosts.kind.footing": "基礎",
  "rebar_hosts.kind.raft": "基礎スラブ",
+ "rebar_hosts.kind.strip_footing": "布基礎",
  "rebar_hosts.n.column": {
   "one": "# 柱",
   "other": "# 柱"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# 基礎スラブ",
   "other": "# 基礎スラブ"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# 布基礎",
+  "other": "# 布基礎"
  },
  "rebar_hosts.mixed_note": "柱と梁には主筋とスターラップ、壁、スラブ、基礎にはメッシュを配置します。鉄筋を追加するには 1 つのグループを選択してください。",
  "rebar_hosts.why.mixed": "選択に柱または梁と、壁、スラブ、基礎が混在しています。1 つのグループを選択してください。",

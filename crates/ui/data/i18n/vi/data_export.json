@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Tên CRS",
  "data_export.info.crs_vertical": "Cao độ chuẩn",
  "data_export.web.saved": "Đã tải xuống: {file}",
- "data_export.web.desktop": "Chưa dùng được trong trình duyệt: hãy dùng chương trình trên máy tính"
+ "data_export.web.desktop": "Chưa dùng được trong trình duyệt: hãy dùng chương trình trên máy tính",
+ "data_export.links_left": "Các mô hình liên kết không có trong tệp: {names}",
+ "data_export.left.items": "Không được ghi: {what}",
+ "data_export.left.rebar": "Số bộ cốt thép không được ghi: {n}",
+ "data_export.left.cut": "Vết cắt không được ghi: {what}",
+ "data_export.left.open": "Khối không kín: {what}"
 }

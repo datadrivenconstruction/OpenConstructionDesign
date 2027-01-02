@@ -6,6 +6,6 @@
  "open_guard.locate": "Keresés",
  "open_guard.mem_low": "Kevés memória: a háló-keretet felezik, a részletességi szintű építés szünetel",
  "open_guard.mem_low_short": "Kevés memória: a részletességi szintű építés szünetel, amíg fel nem szabadul a memória",
- "open_guard.no_window": "Az adott projekt ablaka nem található",
+ "open_guard.no_window": "Az adott projekt ablaka nem található. Váltson rá a tálcáról.",
  "open_guard.switch_window": "Váltás arra az ablakra"
 }

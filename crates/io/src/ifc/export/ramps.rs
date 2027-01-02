@@ -43,6 +43,8 @@ pub(super) fn items(
         let parts = l.meshes();
         let m = ddc_geom::mep::merge(&parts);
         if m.triangles.is_empty() {
+            c.g.warnings
+                .push(format!("ramp {id} cannot be built: not exported"));
             continue;
         }
         let o = c.point3(0.0, 0.0, 0.0);
@@ -92,12 +94,11 @@ pub(super) fn items(
                     &label,
                     &[s(NONE), r(ppl), r(pds), s(NONE), s(pre)],
                 );
-                if class == "IFCRAMPFLIGHT" {
-                    let vol = part.volume().abs();
-                    let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
-                    let key = format!("{kind}-qto{k}");
-                    super::qto(c, g, &key, id, "Qto_RampFlightBaseQuantities", kid, &q);
-                }
+                // every part carries its volume, so their sum is the ramp's in the schedule
+                let set = if class == "IFCRAMPFLIGHT" { "Qto_RampFlightBaseQuantities" } else { "Qto_SlabBaseQuantities" };
+                let vol = part.volume().abs();
+                let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
+                super::qto(c, g, &format!("{kind}-qto{k}"), id, set, kid, &q);
                 kids.push(kid);
             }
             c.rel("IFCRELAGGREGATES", "ramp-parts", id, &[r(ent), list(&kids)]);
@@ -140,6 +141,7 @@ pub(super) fn items(
         f.push(("Spec", txt(&spec)));
         f.push(("Path", txt(&path.join(";"))));
         f.push(("TopLevel", txt(&top)));
+        f.push(("TopStorey", txt(&super::stairs::storey_guid(c, sp.top_level))));
         f.push(("Material", txt(&sp.material)));
         pset(c, "ramp-pset", id, "DDC_Ramp", ent, f);
         material(c, "ramp", id, &sp.material, &all);

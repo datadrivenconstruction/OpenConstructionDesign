@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Отворът е {0} mm, а типът му {1} mm",
  "ai.check.more": "Още {0} констатации по това правило не са показани",
  "ai.check.integrity": "Повредени данни в {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Движението не е проверено: {a}; формулата не ограничава хода",
  "ai.check.motion_blocked": "Движението е блокирано: {a} × {b}",
  "ai.check.room_above_storey": "Помещението е високо {0} m в етаж с височина {1} m",
+ "ai.check.stair_headroom_blocked": "{0} покрива стълбата без отвор: височината над стъпалата не достига",
  "ai.check.stair_no_arrival": "Стълбата излиза над място без под: най-близкият под е на {0} m",
  "ai.check.wall_in_opening": "Стена завършва вътре в {0}",
  "ai.check.grid_clear": "Оста {0} не минава през нито една стена или колона",

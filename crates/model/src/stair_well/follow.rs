@@ -11,13 +11,13 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use ddc_geom::ramp::Ramp;
+use ddc_geom::ramp::{Ramp, RampFlight};
 use ddc_geom::stair::Stair;
 use ddc_geom::{poly, v2, V2};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::{ramp_stretches, stretches, CLEAR};
+use super::{ccw, hull, ramp_stretches, stretches, CLEAR};
 use crate::ops::Inv;
 use crate::{Error, Model, ShaftSpec};
 
@@ -687,7 +687,158 @@ pub(crate) fn slab_split(db: &Connection, old: i64, new: i64) -> Result<(), Erro
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Floors and ceilings cut to find low places.
+    pub(crate) static CUTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Least and greatest corner of the points in plan.
+fn plan_box<'a>(ps: impl Iterator<Item = &'a V2>) -> (V2, V2) {
+    ps.fold((v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN)), |(a, b), p| {
+        (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y)))
+    })
+}
+
+/// Steps of a stair or a part of a ramp a floor or a ceiling is too close over.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LowHead {
+    /// "slab" or "ceiling", and its id.
+    pub by: (&'static str, i64),
+    /// Outline in plan of what lies under it.
+    pub ring: Vec<V2>,
+    /// Elevations of the highest place there and of the underside over it.
+    pub z: (f64, f64),
+}
+
+impl LowHead {
+    /// Clear height left, m.
+    pub fn clear(&self) -> f64 {
+        (self.z.1 - self.z.0).max(0.0)
+    }
+
+    /// Mean of the corners of the outline.
+    pub fn middle(&self) -> V2 {
+        self.ring.iter().fold(v2(0.0, 0.0), |s, p| s + *p) * (1.0 / self.ring.len().max(1) as f64)
+    }
+}
+
 impl Model {
+    /// Least clear height over a stair: the country's, else 2 m.
+    pub fn stair_headroom_min(&self) -> Result<f64, Error> {
+        Ok(self.stair_norm("")?.headroom_min.unwrap_or(CLEAR))
+    }
+
+    /// Where the floors and ceilings of the model leave less than `clear` over the steps of `st`, a
+    /// stair that need not be in the model; one place for each flight, landing and body over it.
+    pub fn stair_low_heads(&self, st: &Stair, clear: f64) -> Result<Vec<LowHead>, Error> {
+        let mut runs: Vec<Vec<(Vec<V2>, f64)>> = vec![];
+        for f in &st.flights {
+            let (r, d) = (f.right() * f.width, f.dir * st.tread);
+            let step = |i: usize| {
+                let a = f.start + d * i as f64;
+                (vec![a, a + r, a + r + d, a + d], f.z0 + (i + 1) as f64 * st.riser)
+            };
+            runs.push((0..f.treads()).map(step).collect());
+        }
+        runs.extend(st.landings.iter().map(|l| vec![(l.ring.clone(), l.top)]));
+        runs.push(st.winders.iter().map(|l| (l.ring.clone(), l.top)).collect());
+        let z = runs.iter().flatten().fold((f64::MAX, f64::MIN), |a, s| (a.0.min(s.1), a.1.max(s.1)));
+        let plan = plan_box(runs.iter().flatten().flat_map(|s| s.0.iter()));
+        self.low_over(z, plan, clear, |(under, top), under_it| {
+            let low = |z: f64| z < top - 1e-6 && under - z < clear - 1e-9;
+            let place = |run: &Vec<(Vec<V2>, f64)>| {
+                let there: Vec<&(Vec<V2>, f64)> = run.iter().filter(|s| low(s.1) && under_it(&s.0)).collect();
+                let z = there.iter().map(|s| s.1).reduce(f64::max)?;
+                Some((hull(there.iter().flat_map(|s| s.0.iter().copied()).collect()), z))
+            };
+            runs.iter().filter_map(place).collect()
+        })
+    }
+
+    /// [`Model::stair_low_heads`] for a ramp: the part of each flight and the landings.
+    pub fn ramp_low_heads(&self, r: &Ramp, clear: f64) -> Result<Vec<LowHead>, Error> {
+        let ends = r.flights.iter().flat_map(|f| [f.z0, f.z1]).chain(r.landings.iter().map(|l| l.top));
+        let z = ends.fold((f64::MAX, f64::MIN), |a, z| (a.0.min(z), a.1.max(z)));
+        let mut rings: Vec<Vec<V2>> = r.flights.iter().map(|f| f.ring(r.def.width)).collect();
+        rings.extend(r.landings.iter().map(|l| l.ring.clone()));
+        self.low_over(z, plan_box(rings.iter().flatten()), clear, |(under, top), under_it| {
+            let mut out = vec![];
+            for f in &r.flights {
+                let rise = f.z1 - f.z0;
+                if rise <= 1e-9 || f.len <= 1e-9 {
+                    continue;
+                }
+                let at = |z: f64| (z - f.z0) / rise * f.len;
+                let (a, b) = (at(under - clear).max(0.0), at(top).min(f.len));
+                let part = |a: f64, b: f64| {
+                    ccw(RampFlight { start: f.start + f.dir * a, dir: f.dir, len: b - a, z0: f.z0, z1: f.z1 }.ring(r.def.width))
+                };
+                if b - a < 1e-6 || !under_it(&part(a, b)) {
+                    continue;
+                }
+                // where what is over the flight begins and ends, by halves
+                let edge = |mut hit: f64, mut miss: f64, is: &dyn Fn(f64) -> bool| {
+                    for _ in 0..24 {
+                        let m = (hit + miss) / 2.0;
+                        if is(m) {
+                            hit = m;
+                        } else {
+                            miss = m;
+                        }
+                    }
+                    hit
+                };
+                let hi = edge(a, b, &|x| under_it(&part(x, b)));
+                let lo = edge(b, a, &|x| under_it(&part(a, x)));
+                if hi - lo > 1e-6 {
+                    out.push((part(lo, hi), f.z0 + rise * hi / f.len));
+                }
+            }
+            let low = |z: f64| z < top - 1e-6 && under - z < clear - 1e-9;
+            out.extend(r.landings.iter().filter(|l| low(l.top) && under_it(&l.ring)).map(|l| (l.ring.clone(), l.top)));
+            out
+        })
+    }
+
+    /// What `find` makes of every floor and ceiling closer than `clear` over a surface of elevations
+    /// `z` within `plan`: it gets their underside and top and whether a ring lies under what is left of them.
+    #[allow(clippy::type_complexity)]
+    fn low_over(
+        &self,
+        z: (f64, f64),
+        plan: (V2, V2),
+        clear: f64,
+        find: impl Fn((f64, f64), &dyn Fn(&[V2]) -> bool) -> Vec<(Vec<V2>, f64)>,
+    ) -> Result<Vec<LowHead>, Error> {
+        let mut out = vec![];
+        for b in bodies(&self.db)? {
+            let (under, top) = (b.z + b.span.0, b.z + b.span.1);
+            if z.0 >= top - 1e-6 || under - z.1 >= clear - 1e-9 {
+                continue;
+            }
+            let host = b.rings(&self.db)?;
+            let Some(outer) = host.first() else { continue };
+            // drawn anew with every move of the pointer: only what lies over it is worth a cut
+            let (lo, hi) = plan_box(outer.iter());
+            if hi.x <= plan.0.x || hi.y <= plan.0.y || lo.x >= plan.1.x || lo.y >= plan.1.y {
+                continue;
+            }
+            #[cfg(test)]
+            CUTS.with(|c| c.set(c.get() + 1));
+            let kind = if b.ceiling { "ceiling" } else { "slab" };
+            let parts: Vec<Vec<Vec<V2>>> = crate::cuts::cut_region_but(&self.db, kind, b.id, &host, (under, top), &[])?
+                .pieces
+                .into_iter()
+                .map(|(o, holes)| std::iter::once(o).chain(holes).collect())
+                .collect();
+            let under_it = |ring: &[V2]| parts.iter().map(|p| crate::cuts::overlap(p, ring)).sum::<f64>() > 1e-6;
+            let found = find((under, top), &under_it).into_iter();
+            out.extend(found.map(|(ring, z)| LowHead { by: (kind, b.id), ring, z: (z, under) }));
+        }
+        Ok(out)
+    }
+
     /// The headroom wells are cut for, when an operation `kind` has to know it: country rules are
     /// too slow to read for every edit, so each well stores the number it was cut with.
     pub(crate) fn well_headroom(&self, kind: &str) -> Result<Option<f64>, Error> {
@@ -712,6 +863,59 @@ impl Model {
     pub(crate) fn moves_wells(&self, kind: &str) -> Result<bool, Error> {
         let can = ["ramp_", "array_", "distribute_", "group_", "elem_type_", "option_", "ai_revert"];
         Ok(can.iter().any(|p| kind.starts_with(p)) && any(&self.db)?)
+    }
+
+    /// The stair drawn last.
+    pub fn last_stair(&self) -> Result<Option<i64>, Error> {
+        Ok(self.db.query_row("SELECT MAX(id) FROM stair", [], |r| r.get(0))?)
+    }
+
+    /// Of `stairs`, those a slab or a ceiling still meets with less than the clear height over a
+    /// tread, a landing or a winder, each with what covers it as ("slab"|"ceiling", id).
+    #[allow(clippy::type_complexity)]
+    pub fn stairs_blocked(&self, stairs: &[i64]) -> Result<Vec<(i64, Vec<(&'static str, i64)>)>, Error> {
+        let bodies = bodies(&self.db)?;
+        let mut out = vec![];
+        if bodies.is_empty() || stairs.is_empty() {
+            return Ok(out);
+        }
+        let clear = self.stair_norm("")?.headroom_min.unwrap_or(CLEAR);
+        for &id in stairs {
+            // a stair that cannot be laid out has no steps to stand on
+            let Ok(climb) = climb(&self.db, Host::stair(id)) else { continue };
+            let mut by = vec![];
+            for b in &bodies {
+                let (under, top) = (b.z + b.span.0, b.z + b.span.1);
+                let bare = climb.stretches(under, top, clear, 0.0);
+                if bare.is_empty() {
+                    continue;
+                }
+                let host = b.rings(&self.db)?;
+                if host.is_empty() {
+                    continue;
+                }
+                let kind = if b.ceiling { "ceiling" } else { "slab" };
+                let pieces = crate::cuts::cut_region_but(&self.db, kind, b.id, &host, (under, top), &[])?.pieces;
+                let covered = bare.iter().any(|ring| {
+                    let area = poly::area(ring).abs();
+                    let left: f64 = pieces
+                        .iter()
+                        .map(|(o, hs)| {
+                            let part: Vec<Vec<V2>> = std::iter::once(o.clone()).chain(hs.iter().cloned()).collect();
+                            crate::cuts::overlap(&part, ring)
+                        })
+                        .sum();
+                    area >= 1e-6 && left > 1e-6 * area.max(1.0)
+                });
+                if covered {
+                    by.push((kind, b.id));
+                }
+            }
+            if !by.is_empty() {
+                out.push((id, by));
+            }
+        }
+        Ok(out)
     }
 
     /// Whether a shaft of the stair's well is no longer what it was cut as, or was deleted.

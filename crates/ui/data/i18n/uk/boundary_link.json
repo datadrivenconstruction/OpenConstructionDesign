@@ -1,7 +1,7 @@
 {
  "cmd.sketch.link_loop": "Вибрати весь контур стін",
  "cmd.sketch.link_unlink": "Від'єднати край від стіни",
- "cmd.sketch.link_repick": "Вибрати стіну для краю знову",
+ "cmd.sketch.link_repick": "Змінити стіну краю",
  "cmd.ctx.floor.link_unlink": "Від'єднати краї від стін",
  "cmd.ctx.floor.link_accept": "Прийняти краї видалених стін",
  "boundary_link.hint.loop": "Клацніть стіну: замкнений ряд стін стане пов'язаними краями",
@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Не переміщено, проріз або накреслений верх не вмістився б: {walls}",
  "boundary_link.follow.columns": "Колон переміщено разом із перекриттям: {n}",
  "boundary_link.follow.columns_kept": "Не переміщено, колоні не лишилося б висоти: {columns}",
- "boundary_link.follow.blocked": "Перекриття {slab} не може йти за стіною {wall}: його контур став би недійсним"
+ "boundary_link.follow.blocked": "Перекриття {slab} не може йти за стіною {wall}: його контур став би недійсним",
+ "boundary_link.follow.grouped": "Не переміщено, входять до групи: {items}"
 }

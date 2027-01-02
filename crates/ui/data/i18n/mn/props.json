@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "Өөрийн хэмжээ {0} мм; төрөл нь {1} мм",
  "props.multi.title": {
   "one": "# элемент",
   "other": "# элемент"

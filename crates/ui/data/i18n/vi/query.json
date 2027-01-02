@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "không thể thay đổi trường \"{key}\" trên các cấu kiện đã chọn",
+ "query.err.cannot_change": "không thể thay đổi trường \"{key}\" trên các cấu kiện đã chọn. Hãy chọn trường khác.",
  "query.err.div0": "chia cho không",
  "query.err.empty_cond": "điều kiện trống",
  "query.err.expect_assign": "cần \"trường=giá trị\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# phòng",
   "other": "# phòng"
- }
+ },
+ "query.err.no_material": "Không có vật liệu \"{name}\": đã đổi tên hoặc bị xóa."
 }

@@ -7,7 +7,7 @@
  "mcp.check.running": "확인 중",
  "mcp.check.tip": "AI 클라이언트처럼 이 서버에 연결하여 문제와 다음 조치를 알려 줍니다.",
  "mcp.check.result": "결과",
- "mcp.check.ok": "연결됨",
+ "mcp.check.ok": "서버가 응답합니다",
  "mcp.check.bad": "연결 안 됨",
  "mcp.check.mark.ok": "정상",
  "mcp.check.mark.failed": "실패",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "저장된 액세스 토큰이 아직 없습니다. 여기에서 MCP 서버를 켜면 생성되며, 그런 다음 클라이언트 구성을 복사하세요.",
  "mcp.check.next.token_rejected": "저장된 토큰이 실행 중인 편집기의 토큰과 다릅니다(갱신됨, 다른 편집기 또는 이전 버전). 클라이언트 구성을 다시 복사하세요. ddc mcp stdio 명령은 현재 토큰을 직접 읽습니다.",
  "mcp.check.next.editor_not_taking_calls": "서버는 실행 중이지만 편집기 창이 지금 호출을 받지 않습니다. 창을 앞으로 가져오고 대화 상자를 닫은 뒤 실행 중인 작업이 끝나면 다시 확인하세요.",
- "mcp.check.next.broken": "서버가 응답하지만 예상과 다릅니다. 위 내용을 읽고 편집기를 업데이트한 후 다시 시도하세요."
+ "mcp.check.next.broken": "서버가 응답하지만 예상과 다릅니다. 위 내용을 읽고 편집기를 업데이트한 후 다시 시도하세요.",
+ "mcp.client.label": "AI 클라이언트",
+ "mcp.client.other": "기타 (HTTP)",
+ "mcp.client.run": "터미널에서 실행하세요.",
+ "mcp.client.paste": "이 내용을 {file}에 추가하세요.",
+ "mcp.client.token": "복사한 텍스트에 액세스 토큰이 들어 있습니다.",
+ "mcp.client.waiting": "클라이언트의 첫 호출을 기다리는 중입니다. 설정을 추가한 뒤 다시 시작하세요.",
+ "mcp.client.connected": "연결됨: {name}"
 }

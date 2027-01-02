@@ -5,7 +5,7 @@
  "cmdl.hint": "Naredba ili prečac (WA, DO, MV, RO, ?), točka #x;y, @dx;dy, d<kut. Ctrl+J: pitaj AI pomoćnika",
  "cmdl.hint_ai": "Pitaj AI pomoćnika o modelu ili zatraži izmjenu. Ctrl+J: natrag na naredbe",
  "cmdl.sent": "Poslano AI pomoćniku",
- "cmdl.failed": "Nije moguće izvršiti „{text}“ ovdje",
+ "cmdl.failed": "Nije moguće izvršiti „{text}“ ovdje. Naredba se ne može koristiti u trenutačnom pogledu ili odabiru.",
  "cmdl.no_tool": "Najprije pokrenite naredbu crtanja, zatim unosite njezine točke",
  "cmdl.unknown": "Nema naredbe „{text}“. Ctrl+J šalje je AI pomoćniku",
  "cmdl.bad": "Ne mogu pročitati „{text}“: {e}",

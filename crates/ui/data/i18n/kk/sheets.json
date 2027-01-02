@@ -7,7 +7,7 @@
  "browser.place": "Параққа орналастыру",
  "sheets.tab": "Парақ · {number} {name}",
  "sheets.err.no_number": "Парақ нөмірі бос",
- "sheets.err.not_created": "парақ жасалмады",
+ "sheets.err.not_created": "парақ жасалмады. Қайталап көріңіз; қайталанса, «Анықтама» арқылы хабарлаңыз.",
  "sheets.default_set": "Шығарылым",
  "sheets.default_name": "Парақ",
  "sheets.print.none": "басып шығаруға парақ жоқ",

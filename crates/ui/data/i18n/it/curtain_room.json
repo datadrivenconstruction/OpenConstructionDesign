@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Pannelli di facciata continua senza spazio",
- "warn.panel_no_room": "Il pannello impostato nella colonna {col}, riga {row} non ha spazio accanto al montante di bordo, quindi non viene costruito né contato. Resta salvato; allargare il campo per riaverlo."
+ "warn.panel_no_room": "Il pannello impostato nella colonna {col}, riga {row} non ha spazio accanto al montante di bordo, quindi non viene costruito né contato. Resta salvato; allargare il campo per riaverlo.",
+ "warn.roof_open": "Il corpo di questo tetto non è chiuso vicino a {x}, {y}: il volume e l'esportazione possono essere errati. Modificare leggermente una pendenza o una misura."
 }

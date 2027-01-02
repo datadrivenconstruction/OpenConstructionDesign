@@ -100,7 +100,7 @@ impl<K: Clone + PartialEq + Send + 'static, T: Send + Sync + 'static> Latest<K, 
                 self.started += 1;
                 self.flight = Some(Flight { key, stop, rx });
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => self.error = Some(crate::fault::other(&e)),
         }
     }
 

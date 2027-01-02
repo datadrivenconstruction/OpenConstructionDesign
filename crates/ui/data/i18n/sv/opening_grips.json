@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Vänd: {n}",
  "opening_grips.flip.none": "Välj en dörr eller ett fönster att vända",
  "opening_grips.flip.fail": "Inte vänd: {why}",
- "opening_grips.overlap": "Det skulle överlappa en annan öppning"
+ "opening_grips.overlap": "Det skulle överlappa en annan öppning",
+ "opening_grips.space": "Fördela jämnt",
+ "opening_grips.space.no": "Markera tre eller fler dörrar eller fönster i samma vägg som får plats mellan de två yttersta",
+ "opening_grips.flip.hint": "Blanksteg: slagsida · F: gångjärnssida",
+ "opening_grips.butts": "Vägg {wall} ansluter mot väggen där öppningen skulle vara"
 }

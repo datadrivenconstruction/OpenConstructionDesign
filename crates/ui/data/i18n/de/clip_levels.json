@@ -9,6 +9,7 @@
  "clip.why.opening": "In diesem Geschoss gibt es keine Wand, Decke oder Unterdecke dafür: das Basisbauteil mitkopieren",
  "clip.why.view": "Eine Beschriftung eines Schnitts oder Plans bleibt in ihrer Ansicht",
  "clip.why.refs": "Eine Bemaßung braucht die gemessenen Elemente: zusammen mit ihr kopieren",
+ "clip.why.taken": "Dieselben Elemente stehen dort schon; nichts wurde hinzugefügt",
  "clip.why.same_level": "Die Elemente sind schon in diesem Geschoss: ein anderes wählen",
  "clip.why.area": "Flächen, die eine andere Fläche desselben Schemas überdecken würden, wurden ausgelassen"
 }

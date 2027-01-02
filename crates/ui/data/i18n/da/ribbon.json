@@ -6,5 +6,7 @@
  "ribbon.types.none": "Ingen typer i dette projekt endnu",
  "ribbon.types.wall": "Vægtyper",
  "ribbon.types.window": "Vinduestyper",
- "ribbon.unpin": "Fjern fra værktøjslinjen Hurtig adgang"
+ "ribbon.unpin": "Fjern fra værktøjslinjen Hurtig adgang",
+ "ribbon.types.no_size": "Typen {name} har endnu ingen mål: nye elementer får {size}",
+ "ribbon.types.gone": "Typen {name} er ikke længere i projektet: værktøjet bruger nu {other}"
 }

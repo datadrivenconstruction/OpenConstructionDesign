@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Diese Änderungen sind älter als die Datei: Sie wurde danach gespeichert. Beim Wiederherstellen öffnen sie sich als eigene Kopie, die Datei bleibt, wie sie ist.",
  "recover.untitled_note": "Dieses Projekt wurde nie gespeichert",
- "recover.file_missing": "Die Projektdatei wurde nicht gefunden",
+ "recover.file_missing": "Die Projektdatei wurde nicht gefunden. Wählen Sie eine andere Kopie oder öffnen Sie die Datei vom Datenträger.",
  "recover.banner": "Nicht gespeicherte Arbeit aus einer früheren Sitzung für {name} gefunden",
  "recover.banner_review": "Prüfen",
  "recover.later_archived": "{n}-mal verschoben: Sicherungen ins Archiv verschoben"

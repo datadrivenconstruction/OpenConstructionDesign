@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Stěna {id}: vrstva {l}, díl {k}: {e}",
  "edit_status.diag.filler": "Výplň spoje: {e}",
  "edit_status.corner.pinned": "Stěna #{id} je připnutá: zůstala na místě a roh je otevřený",
+ "edit_status.corner.pinned_beam": "Nosník #{id} je připnutý: zůstal na místě a už neleží na tom, co se posunulo",
  "edit_status.corner.join_off": "Stěna #{id} se zde nesmí napojit: zůstala na místě a roh je otevřený",
  "edit_status.corner.no_room": "Stěna #{id} by prořízla vložený prvek nebo by zmizela: zůstala na místě a roh je otevřený",
- "edit_status.corner.pinned_hosted": "Stěna #{id} nese připnutý prvek: zůstala na místě a roh je otevřený"
+ "edit_status.corner.pinned_hosted": "Stěna #{id} nese připnutý prvek: zůstala na místě a roh je otevřený",
+ "edit_status.corner.curved": "Stěna #{id} se u zakřivené stěny neposouvá s ní: zůstala na místě a roh je otevřený",
+ "edit_status.corner.off_end": "Stěna #{id}: stěna, na které končila, k ní už nedosahuje, spoj je otevřený",
+ "cmd.edit.select_left": "Vybrat stěny s otevřeným spojem",
+ "edit_status.opening.above_top": "Otvor #{id} přesahuje nad horní hranu své stěny",
+ "edit_status.corner.grouped": "Stěna #{id} patří do skupiny: zůstala na místě a roh je otevřený",
+ "edit_status.corner.grouped_beam": "Nosník #{id} patří do skupiny: zůstal na místě a už neleží na tom, co se posunulo"
 }

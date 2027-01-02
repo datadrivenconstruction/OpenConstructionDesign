@@ -53,7 +53,7 @@
  "issues.issue.created": "課題を作成しました: {title}",
  "issues.issue.open": "開く",
  "issues.issue.exists": "これは課題 #{id} として登録済みです。",
- "issues.issue.elems_gone": "関連要素はどれもこのモデルに存在しません。",
+ "issues.issue.elems_gone": "関連要素はどれもこのモデルに存在しません。正しいプロジェクトかどうか確認してください。",
  "issues.bcf.import_title": "BCF を読み込む",
  "issues.bcf.export_title": "BCF を書き出す",
  "issues.bcf.imported": "{n} 件の課題を取り込みました（新規 {created}、更新 {updated}）。一致した要素: {matched}、見つからない: {unmatched}。",

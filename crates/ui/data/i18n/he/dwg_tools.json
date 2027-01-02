@@ -55,7 +55,7 @@
  "dwg_add.scale": "קנה מידה",
  "dwg_add.scale_tip": "קנה מידה של השרטוט: טקסט חדש גובהו 2.5 מ״מ על הנייר בקנה מידה זה, אלא אם בשכבה כבר יש טקסטים",
  "dwg_add.add_text": "הוסף טקסט בנקודה",
- "dwg_add.radius": "רדיוס, מ׳",
+ "dwg_add.radius": "רדיוס",
  "dwg_add.radius_hint": "לחיצה",
  "dwg_add.radius_tip": "רדיוס מוקלד: לחיצה אחת על המרכז יוצרת את העיגול. ריק: לחץ על המרכז, ואז על נקודה במעגל",
  "dwg_add.add_circle": "הוסף עיגול בנקודה",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "טקסט נוסף בשכבה {layer}",
  "dwg_add.st.circle_added": "עיגול נוסף בשכבה {layer}",
  "dwg_add.st.arc_added": "קשת נוספה בשכבה {layer}",
- "dwg_add.length": "אורך, מ׳",
+ "dwg_add.length": "אורך",
  "dwg_add.length_hint": "לחיצה",
  "dwg_add.length_tip": "אורך מוקלד: כל לחיצה קובעת את הכיוון, והנקודה הבאה נמצאת במרחק זה בדיוק מהקודמת. ריק: הנקודה היא המקום שבו לוחצים"
 }

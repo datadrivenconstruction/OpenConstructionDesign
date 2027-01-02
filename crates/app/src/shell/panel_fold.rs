@@ -314,7 +314,31 @@ fn chevron_state(
         Place::Bottom => vec2(0.0, 1.0),
     };
     let pointing = if now_collapsed { -pointing } else { pointing };
-    fold::fold_button_at(ui, th, pointing, &t.name, keys).clicked()
+    let r = fold::fold_button_at(ui, th, pointing, &t.name, keys);
+    if d.place != Place::Window {
+        carry_focus(id, &r);
+    }
+    r.clicked()
+}
+
+/// Folded or opened by a key, a panel replaces the control that had the focus: its other control
+/// takes it, unless the person has gone on meanwhile.
+pub(super) fn carry_focus(panel: &str, r: &egui::Response) {
+    let key = egui::Id::new(("ddc.panel_fold.focus", panel));
+    if r.clicked() {
+        let held = r.has_focus();
+        r.ctx.data_mut(|d| match held {
+            true => d.insert_temp(key, r.id),
+            false => d.remove::<egui::Id>(key),
+        });
+        return;
+    }
+    let Some(from) = r.ctx.data(|d| d.get_temp::<egui::Id>(key)).filter(|from| *from != r.id) else { return };
+    r.ctx.data_mut(|d| d.remove::<egui::Id>(key));
+    if r.ctx.memory(|m| m.focused()).is_none_or(|f| f == from) {
+        r.request_focus();
+        widgets::note_keyboard_focus(&r.ctx);
+    }
 }
 
 /// The room a bar keeps at its trailing end for the chevron, and the bar without it.
@@ -371,7 +395,7 @@ pub fn strip(ctx: &egui::Context, app: &mut EditorApp, id: &str) -> bool {
                 .exact_width(fold::RAIL_W)
                 .frame(egui::Frame::new().fill(fill))
                 .show(ctx, |ui| {
-                    let rt = RailText { icon: d.icon, title: &t.name, tip: &t.tip, keys: &keys };
+                    let rt = RailText { panel: d.id, icon: d.icon, title: &t.name, tip: &t.tip, keys: &keys };
                     let mut hold = fold::Hold::default();
                     let out = fold::rail(ui, ui.max_rect(), strip_id.with("b"), th, icons, &rt, edge, &mut hold);
                     clicked = out.clicked;
@@ -423,6 +447,7 @@ fn bar_strip(
 ) -> bool {
     let rect = ui.max_rect();
     let resp = ui.interact(rect, egui::Id::new(("ddc.panel_fold.bar", d.id)), Sense::click());
+    let resp = widgets::once_a_press(resp);
     let label = t.name.clone();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
     let hot = resp.hovered() || resp.has_focus();
@@ -444,6 +469,7 @@ fn bar_strip(
         vec![c + vec2(-4.0, -down), c + vec2(0.0, down), c + vec2(4.0, -down)],
         egui::Stroke::new(1.5, ink),
     ));
+    carry_focus(d.id, &resp);
     widgets::rich_tooltip(resp, th, &t.tip, "", keys).clicked()
 }
 

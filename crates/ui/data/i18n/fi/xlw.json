@@ -113,7 +113,7 @@
  "xlw.offer_export": "Vie XLSX-taulukkoon…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Avaa työkirja viennin jälkeen",
- "xlw.scope_not_extended": "Käytetty, mutta uusia rivejä ei lisätty valinnan laajuuteen.",
+ "xlw.scope_not_extended": "Käytetty, mutta uusia rivejä ei lisätty valinnan laajuuteen. Lisää ne valintaan ja vie uudelleen.",
  "xlw.new_rows_not_in_book": "{n} uutta riviä ei lisätty työkirjaan, vie uudelleen.",
  "xl.msg.row_already_created_as_x_export_again": "rivi on jo luotu kohteena {}, vie työkirja uudelleen",
  "xlw.applied_not_refreshed": "Käytetty, mutta näkymää ei päivitetty:",

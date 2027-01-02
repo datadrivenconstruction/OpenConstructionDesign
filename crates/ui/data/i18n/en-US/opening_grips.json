@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Flipped: {n}",
  "opening_grips.flip.none": "Select a door or window to flip",
  "opening_grips.flip.fail": "Not flipped: {why}",
- "opening_grips.overlap": "This would overlap another opening"
+ "opening_grips.overlap": "This would overlap another opening",
+ "opening_grips.space": "Space evenly",
+ "opening_grips.space.no": "Select three or more doors or windows of one wall that fit between the outer two",
+ "opening_grips.flip.hint": "Space: swing side · F: hinge side",
+ "opening_grips.butts": "Wall {wall} stands against the wall where the opening would be"
 }

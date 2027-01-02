@@ -19,6 +19,6 @@
  "imported_props.done": "{n} एलिमेंट पर {key} सेट किया गया",
  "imported_props.err.name": "प्रॉपर्टी का नाम खाली है: कुछ नहीं लिखा गया",
  "imported_props.err.number": "“{text}” सही संख्या नहीं है: कुछ नहीं लिखा गया",
- "imported_props.err.locked": "यह मान यहाँ संपादित नहीं हो सकता",
+ "imported_props.err.locked": "यह मान यहाँ संपादित नहीं हो सकता। इसे स्रोत फ़ाइल में बदलें।",
  "imported_props.err.failed": "प्रॉपर्टी नहीं लिखी गई: {error}"
 }

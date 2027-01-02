@@ -19,7 +19,7 @@ use super::{
     added_props, current_fields, diff, fields_text, fnv, hashes_blob, load_base, props_of,
     same_value, vhash, Base, Bv, ConflictCase, ParamDef, Shapes, SourceView, DELETABLE, TABLES,
 };
-use super::rebase::PENDING;
+use super::rebase::{HOLES, PENDING};
 use crate::ops::Inv;
 use crate::{Error, Snapshots};
 
@@ -152,6 +152,8 @@ struct Next {
 pub struct Merge {
     source: String,
     pub policy: Policy,
+    /// Conflicts recorded because no earlier import noted what the file said ([`super::Conflict::unsure`]).
+    pub unsure: usize,
     next: HashMap<String, Next>,
     old: HashMap<String, Option<Arc<Base>>>,
     shapes: Shapes,
@@ -166,6 +168,8 @@ pub struct Merge {
     batch: Option<i64>,
     prev: HashSet<i64>,
     pub stats: MergeStats,
+    /// The file read is the one our last save wrote: what that save noted still holds in it.
+    pub own_file: bool,
 }
 
 fn now_unix() -> i64 {
@@ -179,6 +183,7 @@ impl Merge {
         Self {
             source: source.to_string(),
             policy,
+            unsure: 0,
             next: HashMap::new(),
             old: HashMap::new(),
             shapes: Shapes::new(),
@@ -192,6 +197,7 @@ impl Merge {
             batch: None,
             prev: HashSet::new(),
             stats: MergeStats::default(),
+            own_file: false,
         }
     }
 
@@ -265,7 +271,12 @@ impl Merge {
         Ok(())
     }
 
-    fn old(&mut self, db: &Connection, guid: &str) -> Result<Option<Arc<Base>>, Error> {
+    /// Compares this import with `base` instead of the stored one.
+    pub(super) fn keep_old(&mut self, guid: &str, base: Option<Arc<Base>>) {
+        self.old.insert(guid.to_string(), base);
+    }
+
+    pub(super) fn old(&mut self, db: &Connection, guid: &str) -> Result<Option<Arc<Base>>, Error> {
         if let Some(o) = self.old.get(guid) {
             return Ok(o.clone());
         }
@@ -378,7 +389,8 @@ impl Merge {
     }
 
     /// The full "theirs" value of a conflict recorded by this import (a mesh body), so that
-    /// "take from file" can apply it: the base stores only the body hash.
+    /// "take from file" can apply it: the base stores only the body hash. Also a property whose
+    /// unit in the file is another one than here ([`super::with_unit`]).
     pub fn conflict_theirs(
         &mut self,
         db: &Connection,
@@ -503,6 +515,54 @@ impl Merge {
             self.stats.merged = self.merged.len();
         }
         Ok(out)
+    }
+
+    /// A note (`~` field) of an existing element against the new file. `shown` is base, mine and
+    /// theirs as a conflict keeps them. The caller applies `Take` and writes the new note. With no
+    /// base (read by a version that noted nothing) a difference is a conflict: either side may
+    /// have changed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn noted(
+        &mut self,
+        db: &Connection,
+        snaps: &mut Snapshots,
+        (guid, kind, id): (&str, &str, i64),
+        field: &str,
+        base: Option<&J>,
+        mine: &J,
+        theirs: &J,
+        shown: [&J; 3],
+    ) -> Result<Decision, Error> {
+        self.begin(db, snaps)?;
+        if self.added.contains(guid) {
+            return Ok(Decision::Take);
+        }
+        let d = match decide(base, mine, theirs) {
+            Decision::Take if base.is_none() => Decision::Conflict,
+            d => d,
+        };
+        if d != Decision::Same && crate::groups::is_pinned_in(db, kind, id)? {
+            self.note_pinned(kind, id);
+            return Ok(Decision::Keep);
+        }
+        match d {
+            Decision::Take => {
+                self.stats.taken += 1;
+                self.merged.insert(guid.to_string());
+                self.stats.merged = self.merged.len();
+            }
+            Decision::Keep => self.stats.kept_local += 1,
+            Decision::Conflict => {
+                let deleted = theirs.is_null() && base.is_some();
+                let case = if deleted { ConflictCase::EditDelete } else { ConflictCase::EditEdit };
+                let unknown = serde_json::json!({ super::OLDER: true });
+                let was = if base.is_none() { &unknown } else { shown[0] };
+                self.unsure += usize::from(base.is_none());
+                self.conflict(db, snaps, guid, kind, id, field, case, was, shown[1], shown[2])?;
+            }
+            Decision::Same => {}
+        }
+        Ok(d)
     }
 
     /// The previous name in the source (`~name`) if the element was imported before.
@@ -1121,23 +1181,17 @@ impl Merge {
                 }
                 let keys: Vec<String> = dd.iter().map(|x| x.0.to_string()).collect();
                 let hashes: Vec<u64> = dd.iter().map(|x| x.1).collect();
-                // a link the file could not hold stays pending across a re-import
-                let keep = old
-                    .as_ref()
-                    .and_then(|o| o.vals.get(PENDING))
-                    .filter(|_| !n.vals.contains_key(PENDING));
-                let (text, same) = match keep {
-                    Some(p) => {
-                        let mut v = n.vals.clone();
-                        v.insert(PENDING.to_string(), p.clone());
-                        let same = old.as_ref().is_some_and(|o| o.vals == v);
-                        (fields_text(&v), same)
+                // what only a save knows stays across a re-import: a link the file could not
+                // hold and, when the file is that save's, a slab's openings as written
+                let held: &[&str] = if self.own_file && n.kind == "slab" { &[PENDING, HOLES] } else { &[PENDING] };
+                let mut v = n.vals.clone();
+                for k in held {
+                    if let Some(x) = old.as_ref().and_then(|o| o.vals.get(*k)) {
+                        v.entry(k.to_string()).or_insert_with(|| x.clone());
                     }
-                    None => (
-                        fields_text(&n.vals),
-                        old.as_ref().is_some_and(|o| o.vals == n.vals),
-                    ),
-                };
+                }
+                let same = old.as_ref().is_some_and(|o| o.vals == v);
+                let text = fields_text(&v);
                 (n.kind.clone(), keys, hashes, text, same)
             };
             let shape = self.shape_id(db, &keys)?;
@@ -1215,6 +1269,10 @@ impl Merge {
                 (ConflictCase::DeleteEdit, "*") => {
                     current_fields(db, &c.kind, c.element, &Vec::<String>::new())?.is_some()
                 }
+                (_, f) if super::is_note(f) => match super::note_now(db, &self.source, c.element, f)? {
+                    Some(now) => self.next.get(&c.guid).is_some_and(|n| super::note_in(&n.vals, f) == now),
+                    None => true,
+                },
                 (_, f) => {
                     let key = vec![f.to_string()];
                     let mine = current_fields(db, &c.kind, c.element, &key)?

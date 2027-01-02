@@ -4,7 +4,7 @@
  "level_ask.level.created": "สร้างระดับ \"{name}\" แล้ว",
  "level_ask.level.edited": "ระดับ \"{name}\" เปลี่ยนแล้ว",
  "level_ask.level.edited_stale": "ระดับ \"{name}\" เปลี่ยนแล้ว มุมมองไม่ได้รีเฟรช: {err}",
- "level_ask.level.last": "ไม่สามารถลบระดับสุดท้ายได้",
+ "level_ask.level.last": "ไม่สามารถลบระดับสุดท้ายได้ เพิ่มระดับอื่นก่อน",
  "level_ask.level.deleted": "ลบระดับแล้ว",
  "level_ask.level.has": "มี {n} องค์ประกอบอยู่ในระดับนี้ ({kinds}) ยังไม่ได้ลบอะไร",
  "level_ask.level.title": "ลบระดับ \"{name}\"",

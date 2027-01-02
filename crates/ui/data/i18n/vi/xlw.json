@@ -113,7 +113,7 @@
  "xlw.offer_export": "Xuất sang bảng tính…",
  "settings.spreadsheet": "Bảng tính",
  "settings.spreadsheet_open_after": "Mở sổ làm việc sau khi xuất",
- "xlw.scope_not_extended": "Đã áp dụng, nhưng các hàng mới chưa được thêm vào phạm vi lựa chọn.",
+ "xlw.scope_not_extended": "Đã áp dụng, nhưng các hàng mới chưa được thêm vào phạm vi lựa chọn. Hãy thêm chúng vào vùng chọn rồi xuất lại.",
  "xlw.new_rows_not_in_book": "{n} hàng mới chưa được thêm vào sổ làm việc, hãy xuất lại.",
  "xl.msg.row_already_created_as_x_export_again": "hàng đã được tạo thành {}, hãy xuất lại sổ làm việc",
  "xlw.applied_not_refreshed": "Đã áp dụng, nhưng góc nhìn chưa được làm mới:",

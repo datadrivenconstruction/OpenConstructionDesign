@@ -13,7 +13,7 @@ use rusqlite::types::Value;
 use rusqlite::Connection;
 
 use crate::keys::{load_keys, KEY_PROP, MINTED_PROP};
-use crate::merge::tables::{q, Owner, RefCol, Schema, Table};
+use crate::merge::tables::{alias_table, q, Owner, RefCol, Schema, Table};
 use crate::Error;
 
 const REL_TOL: f64 = 1e-9;
@@ -263,7 +263,7 @@ impl Paired {
         match r {
             (_, Some(p), _) => Some(p.clone()),
             (_, None, Some(k)) => match row.get(*k) {
-                Some(Value::Text(t)) => Some(t.clone()),
+                Some(Value::Text(t)) => Some(alias_table(t).to_string()),
                 _ => None,
             },
             _ => None,
@@ -738,6 +738,12 @@ mod tests {
         assert!(same(&Value::Null, &Value::Null));
         assert!(!same(&Value::Null, &Value::Integer(0)));
         assert!(!same(&Value::Text("1".into()), &Value::Integer(1)));
+    }
+
+    #[test]
+    fn a_kind_word_names_its_table() {
+        let row = [Value::Integer(1), Value::Text("column".into())];
+        assert_eq!(Paired::parent_of(&(0, None, Some(1)), &row).as_deref(), Some("col"));
     }
 
     #[test]

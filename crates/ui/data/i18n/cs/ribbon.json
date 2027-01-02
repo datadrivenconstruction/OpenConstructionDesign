@@ -6,5 +6,7 @@
  "ribbon.types.none": "V tomto projektu zatím nejsou žádné typy",
  "ribbon.types.wall": "Typy stěn",
  "ribbon.types.window": "Typy oken",
- "ribbon.unpin": "Odebrat z panelu rychlého přístupu"
+ "ribbon.unpin": "Odebrat z panelu rychlého přístupu",
+ "ribbon.types.no_size": "Typ {name} zatím nemá rozměr: nové prvky dostanou {size}",
+ "ribbon.types.gone": "Typ {name} už v projektu není: nástroj teď používá {other}"
 }

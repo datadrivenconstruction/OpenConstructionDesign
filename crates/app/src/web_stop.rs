@@ -17,11 +17,16 @@ thread_local! {
     static SHOWN: Cell<bool> = const { Cell::new(false) };
     static HOST_KEEPS: Cell<bool> = const { Cell::new(false) };
     static COPY: Cell<bool> = const { Cell::new(false) };
+    static TOLD: Cell<Option<(Lang, bool)>> = const { Cell::new(None) };
 }
 
 /// The editor has shown a frame: its language is the chosen one, before that it is the browser's.
 pub fn drawn() {
     DRAWN.with(|d| d.set(true));
+    let said = (ddc_ui::i18n::current(), HOST_KEEPS.with(Cell::get) || COPY.with(Cell::get));
+    if TOLD.with(|t| t.replace(Some(said))) != Some(said) {
+        let _ = tell(said.0, said.1);
+    }
 }
 
 /// The host page listens to changes and stores the draft itself.
@@ -32,6 +37,24 @@ pub fn host_keeps_work() {
 /// This browser holds a copy a reload would offer, or none any more.
 pub fn copy_kept(yes: bool) {
     COPY.with(|k| k.set(yes));
+}
+
+/// A page out of memory stops without a panic and nothing here runs any more: the script of the
+/// page (`watchStops` in tools/web/device.js) is given its words while it still can be.
+fn tell(lang: Lang, kept: bool) -> Result<(), JsValue> {
+    let o = js_sys::Object::new();
+    let say = text(lang, if kept { "kept" } else { "lost" });
+    for (key, value) in [
+        ("lang", lang.code().to_string()),
+        ("dir", if lang.is_rtl() { "rtl" } else { "ltr" }.to_string()),
+        ("title", text(lang, "title")),
+        ("body", format!("{say} {}", text(lang, "memory"))),
+        ("reload", text(lang, "reload")),
+    ] {
+        js_sys::Reflect::set(&o, &key.into(), &value.into())?;
+    }
+    let win = web_sys::window().ok_or(JsValue::NULL)?;
+    js_sys::Reflect::set(&win, &"ddcStopped".into(), &o).map(drop)
 }
 
 /// After a panic nothing is drawn any more: says so over the frozen picture, once per page.
@@ -113,6 +136,15 @@ pub fn when_hidden(f: impl Fn() + 'static) -> Result<(), JsValue> {
     doc.add_event_listener_with_callback("visibilitychange", f.as_ref().unchecked_ref())?;
     f.forget();
     Ok(())
+}
+
+/// A project went to a file: a page that wants its copies kept asks the browser now, not on load.
+pub fn file_saved() {
+    let Some(win) = web_sys::window() else { return };
+    let Ok(f) = js_sys::Reflect::get(&win, &"ddcSaved".into()) else { return };
+    if let Some(f) = f.dyn_ref::<js_sys::Function>() {
+        let _ = f.call0(&win);
+    }
 }
 
 pub fn hosted() -> bool {

@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Ipakita sa mga katrabaho kung sino ang nagbukas ng file na ito?",
+ "lock_name.note": "Mababasa ang pangalan ng lahat ng may access sa folder.",
+ "lock_name.show": "Ipakita",
+ "lock_name.hide": "Huwag ipakita",
+ "lock_name.field": "Pangalan mo",
+ "settings.lock_name": "Pangalan sa mga shared folder",
+ "settings.lock_name_desc": "Nakikita ng mga katrabaho kung sino ang nagbukas ng proyekto. Nakasulat ang pangalan sa tabi ng file ng proyekto habang bukas ito; mababasa ito ng lahat ng may access sa folder. Kung wala ito, pangalan lang ng computer ang nakikita nila.",
+ "settings.lock_name_on": "Ipakita ang pangalan ko"
+}

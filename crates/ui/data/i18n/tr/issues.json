@@ -53,7 +53,7 @@
  "issues.issue.created": "Sorun oluşturuldu: {title}",
  "issues.issue.open": "Açık",
  "issues.issue.exists": "Bu zaten #{id} numaralı sorun olarak kayıtlı.",
- "issues.issue.elems_gone": "Bağlı elemanların hiçbiri bu modelde yok.",
+ "issues.issue.elems_gone": "Bağlı elemanların hiçbiri bu modelde yok. Doğru proje olduğunu kontrol edin.",
  "issues.bcf.import_title": "BCF içe aktar",
  "issues.bcf.export_title": "BCF dışa aktar",
  "issues.bcf.imported": "{n} sorun içe aktarıldı ({created} yeni, {updated} güncellendi). Eşleşen elemanlar: {matched}, bulunamayan: {unmatched}.",

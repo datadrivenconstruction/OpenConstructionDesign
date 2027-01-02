@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Last inn koblinger på nytt",
  "links.title": "Koblede modeller",
  "links.readonly": "Skrivebeskyttet: koblingselementer kan ikke redigeres, og skrives aldri inn i modellen.",
+ "links.not_here": "Dette elementet ligger i en koblet fil og endres ikke her. Endre det i den filen, lagre, og velg så «{cmd}».",
  "links.format_bad": "Ikke støttet format: bruk en .rvt- eller .ifc-fil",
  "links.empty": "Ingen koblede modeller ennå",
  "links.empty_hint": "En kobling viser en annen .rvt- eller .ifc-fil i denne visningen som skrivebeskyttet referanse.",

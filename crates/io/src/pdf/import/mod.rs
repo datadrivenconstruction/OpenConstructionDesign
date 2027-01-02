@@ -153,6 +153,8 @@ struct PageRef {
     res: Rc<Obj>,
     bbox: [f64; 4],
     rotate: i64,
+    /// /UserUnit: points per unit of the page's coordinates (large sheets).
+    unit: f64,
 }
 
 pub struct PdfFile {
@@ -252,6 +254,11 @@ impl PdfFile {
                     res: res.unwrap_or_else(|| Rc::new(Obj::Dict(Dict::default()))),
                     bbox,
                     rotate: rot.rem_euclid(360) / 90 * 90,
+                    unit: doc
+                        .get_in(d, b"UserUnit")
+                        .num()
+                        .filter(|u| (1e-3..=75_000.0).contains(u))
+                        .unwrap_or(1.0),
                 });
             }
         }
@@ -277,7 +284,7 @@ impl PdfFile {
     pub fn page_size_mm(&self, i: usize) -> Result<(f64, f64), ImportError> {
         let p = self.page_ref(i)?;
         let (w, h) = (p.bbox[2] - p.bbox[0], p.bbox[3] - p.bbox[1]);
-        let k = 25.4 / 72.0;
+        let k = 25.4 / 72.0 * p.unit;
         Ok(if p.rotate % 180 == 0 {
             (w * k, h * k)
         } else {
@@ -351,6 +358,7 @@ impl PdfFile {
             )));
         };
         let mut data = vec![];
+        let mut damaged = 0;
         let c = doc.get_in(d, b"Contents");
         let parts: Vec<Rc<Obj>> = match &*c {
             Obj::Array(a) => a.iter().map(|x| doc.resolve(x)).collect(),
@@ -361,6 +369,7 @@ impl PdfFile {
             if let Obj::Stream(sd, raw) = &*s {
                 // A broken content part does not ruin the others.
                 if let Ok(v) = doc.decode_stream(sd, raw) {
+                    damaged += usize::from(doc.broke_off(raw));
                     // A copy into the shared buffer also spends budget (repeated references).
                     doc.charge(v.len() + 1)?;
                     data.extend_from_slice(&v);
@@ -369,6 +378,8 @@ impl PdfFile {
                     return Err(ImportError::Filter(
                         "total decoded size budget exceeded".into(),
                     ));
+                } else {
+                    damaged += 1;
                 }
             }
         }
@@ -381,7 +392,7 @@ impl PdfFile {
             270 => [0.0, 1.0, -1.0, 0.0, h, 0.0],
             _ => content::ID,
         };
-        let k = 25.4 / 72.0;
+        let k = 25.4 / 72.0 * p.unit;
         let base = mul(&mul(&t, &r), &[k, 0.0, 0.0, k, 0.0, 0.0]);
         let (wm, hm) = self.page_size_mm(i)?;
         let out = PageDrawing {
@@ -396,6 +407,9 @@ impl PdfFile {
         }
         it.run_page(&data, p.res.clone(), base);
         self.annotations(d, &mut it.out.skipped);
+        if damaged > 0 {
+            it.out.skipped.insert("PAGE CONTENT (damaged)".into(), damaged);
+        }
         if doc.budget_exhausted() {
             return Err(ImportError::Filter(
                 "total decoded size budget exceeded".into(),

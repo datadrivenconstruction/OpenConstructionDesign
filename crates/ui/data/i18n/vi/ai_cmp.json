@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Cân bằng tốt nhất",
  "ai.cmp.show": "Hiện",
  "ai.cmp.apply": "Áp dụng",
- "ai.cmp.apply_unavailable": "Phương án này chưa thể áp dụng",
+ "ai.cmp.apply_unavailable": "Phương án này chưa thể áp dụng. Hãy yêu cầu phương án mới.",
  "ai.tab.options": "Phương án",
  "ai.cmp.discard": "Bỏ",
  "ai.cmp.rejected": "Đã bỏ",

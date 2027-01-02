@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "veld \"{key}\" kan niet worden gewijzigd voor de geselecteerde elementen",
+ "query.err.cannot_change": "veld \"{key}\" kan niet worden gewijzigd voor de geselecteerde elementen. Kies een ander veld.",
  "query.err.div0": "deling door nul",
  "query.err.empty_cond": "lege voorwaarde",
  "query.err.expect_assign": "verwacht \"veld=waarde\"",
@@ -36,7 +36,7 @@
  "query.pal.levels_short": "nivo",
  "query.pal.query": "Query",
  "query.pal.plan": "Plattegrond",
- "query.pal.level": "niveau",
+ "query.pal.level": "verdieping",
  "query.pal.view": "weergave",
  "query.pal.save_filter": "Query opslaan als projectfilter",
  "query.pal.head": "Elementen, aanzichten, filters",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ruimte",
   "other": "# ruimten"
- }
+ },
+ "query.err.no_material": "Geen materiaal \"{name}\": het is hernoemd of verwijderd."
 }

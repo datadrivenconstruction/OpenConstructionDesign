@@ -6,5 +6,7 @@
  "ribbon.types.none": "โครงการนี้ยังไม่มีชนิด",
  "ribbon.types.wall": "ชนิดผนัง",
  "ribbon.types.window": "ชนิดหน้าต่าง",
- "ribbon.unpin": "นำออกจากแถบเครื่องมือด่วน"
+ "ribbon.unpin": "นำออกจากแถบเครื่องมือด่วน",
+ "ribbon.types.no_size": "ชนิด {name} ยังไม่มีขนาด: ชิ้นส่วนใหม่จะใช้ {size}",
+ "ribbon.types.gone": "ไม่มีชนิด {name} ในโครงการแล้ว: เครื่องมือใช้ {other} แทน"
 }

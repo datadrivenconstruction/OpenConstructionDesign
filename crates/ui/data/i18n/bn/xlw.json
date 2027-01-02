@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX-এ এক্সপোর্ট করুন…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "এক্সপোর্টের পরে ওয়ার্কবুক খুলুন",
- "xlw.scope_not_extended": "প্রয়োগ হয়েছে, কিন্তু নতুন সারিগুলো নির্বাচনের পরিধিতে যোগ হয়নি।",
+ "xlw.scope_not_extended": "প্রয়োগ হয়েছে, কিন্তু নতুন সারিগুলো নির্বাচনের পরিধিতে যোগ হয়নি। সেগুলো নির্বাচনে যোগ করে আবার এক্সপোর্ট করুন।",
  "xlw.new_rows_not_in_book": "{n}টি নতুন সারি ওয়ার্কবুকে যোগ হয়নি, আবার এক্সপোর্ট করুন।",
  "xl.msg.row_already_created_as_x_export_again": "সারিটি আগেই {} হিসেবে তৈরি; আবার এক্সপোর্ট করুন",
  "xlw.applied_not_refreshed": "প্রয়োগ হয়েছে, কিন্তু ভিউ রিফ্রেশ হয়নি:",

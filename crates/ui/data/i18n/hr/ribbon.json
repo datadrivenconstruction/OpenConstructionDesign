@@ -6,5 +6,7 @@
  "ribbon.types.none": "U ovom projektu još nema tipova",
  "ribbon.types.wall": "Tipovi zidova",
  "ribbon.types.window": "Tipovi prozora",
- "ribbon.unpin": "Ukloni s alatne trake za brzi pristup"
+ "ribbon.unpin": "Ukloni s alatne trake za brzi pristup",
+ "ribbon.types.no_size": "Tip {name} još nema dimenzije: novi elementi dobivaju {size}",
+ "ribbon.types.gone": "Tip {name} više nije u projektu: alat sada koristi {other}"
 }

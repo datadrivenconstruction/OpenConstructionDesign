@@ -7,7 +7,7 @@
  "browser.place": "Colocar en hoja",
  "sheets.tab": "Hoja · {number} {name}",
  "sheets.err.no_number": "El número de hoja está vacío",
- "sheets.err.not_created": "la hoja no se creó",
+ "sheets.err.not_created": "la hoja no se creó. Inténtelo de nuevo; si se repite, notifíquelo desde Ayuda.",
  "sheets.default_set": "Emisión",
  "sheets.default_name": "Hoja",
  "sheets.print.none": "no hay hojas que imprimir",

@@ -185,5 +185,7 @@
  "sch.group_fold": "جمع کردن گروه",
  "sch.group_unfold": "باز کردن گروه",
  "sch.partial_tip": "جمع جزئی: فقط {n} از {m} ردیف مقدار دارد. بدون مقدار: {rows}",
- "sch.partial_total": "{total} ({n} از {m})"
+ "sch.partial_total": "{total} ({n} از {m})",
+ "sch.f.empty_zero": "صفر حساب شد، بدون مقدار در: {cols}",
+ "sch.f.empty_note": "خانه‌هایی که مقدار خالی را صفر حساب می‌کنند: {n}"
 }

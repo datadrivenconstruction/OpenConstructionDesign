@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} ligger i nedlastingsmappen. Ta vare på den: filen er prosjektet ditt.",
+ "web_files.saved": "{name} er gitt til nettleseren for nedlasting. Ta vare på filen: den er prosjektet ditt.",
  "web_files.opened": "Åpnet: {name}",
  "web_files.read_failed": "Kunne ikke lese {name}: {why}",
  "web_files.too_big": "{name} er {size} MB, nettleseren tar høyst {max} MB. Åpne den i skrivebordsprogrammet.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Det skrives en ny IFC-fil fra prosjektet. Det originalen inneholder og dette prosjektet ikke har, er ikke med i den.",
  "web_files.original.missing": "Siden har ikke originalen {name} for hånden. Velg den, så skrives endringene dine i den.",
  "web_files.original.other": "{name} er ikke filen prosjektet ble åpnet fra, eller den er endret siden.",
- "web_files.original.cannot": "Disse endringene kan ikke skrives i {name}."
+ "web_files.original.cannot": "Disse endringene kan ikke skrives i {name}. Lagre dem som en ny fil.",
+ "web_files.only_desktop": "I skrivebordsprogrammet. Klikk for å laste det ned.",
+ "web_files.only_desktop_ribbon": "I skrivebordsprogrammet."
 }

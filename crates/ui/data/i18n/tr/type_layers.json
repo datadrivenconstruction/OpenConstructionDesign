@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Ana hatlar yeni katmanları gösterir. Birleşimler, odalar ve metrajlar değişiklik onaylanınca güncellenir.",
+ "type_layers.draft_limit": "Önizleme: {of} öğenin {n} tanesi",
  "type_layers.layer.insert": "Altına katman ekle",
  "type_layers.layer.delete": "Katmanı sil",
  "type_layers.layer.delete_last": "Bir tipte en az bir katman olmalı",

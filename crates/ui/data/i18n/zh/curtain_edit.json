@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "均匀间距",
  "curtain_edit.cwe.line_v": "添加竖线",
  "curtain_edit.cwe.line_h": "添加横线",
+ "curtain_edit.cwe.locked": "网格线已锁定，解锁后才能移动",
  "curtain_edit.cwe.line_hint": "单击面板添加线，单击线将其删除",
  "curtain_edit.cwe.segment": "分段：{dir} 线 {line} · {idx}",
  "curtain_edit.cwe.dir.v": "竖向",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "没有分段 {seg}",
  "curtain_edit.cwe.grid_line": "位于 {at} 的轴网线位于墙外或与另一条线重复",
  "curtain_edit.cwe.line_border": "线 {line} 是边界或不存在",
- "curtain_edit.cwe.line_move": "线 {line} 无法移动到 {at}",
+ "curtain_edit.cwe.line_move": "线 {line} 无法移动到 {at}。请在相邻的线之间选择位置。",
  "curtain_edit.cwe.tilt": "倾斜角须在 ±60° 以内",
- "curtain_edit.cwe.border_remove": "边界分段无法删除",
+ "curtain_edit.cwe.border_remove": "边界分段无法删除。请选择内部的线段。",
  "curtain_edit.cwe.segment_present": "分段 {seg} 已存在",
  "curtain_edit.cwe.no_line": "没有线 {line}",
  "curtain_edit.cwe.not_adjacent": "单元格不相邻",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "门嵌板必须延伸至墙底",
  "curtain_edit.cw.frame_default": "默认（铝）",
  "curtain_edit.cw.frame_material": "框料材质",
- "curtain_edit.cw.frame_material_hint": "竖梃和边框的材质；默认显示为铝"
+ "curtain_edit.cw.frame_material_hint": "竖梃和边框的材质；默认显示为铝",
+ "curtain_edit.cw.regrid": "已替换手动编辑的网格线（{what}）；丢弃的手动编辑: {n}"
 }

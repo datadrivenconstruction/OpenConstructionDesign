@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Recharger les liaisons",
  "links.title": "Modèles liés",
  "links.readonly": "Lecture seule : les éléments liés ne peuvent pas être modifiés, et ne sont jamais écrits dans le modèle.",
+ "links.not_here": "Cet élément se trouve dans un fichier lié et ne se modifie pas ici. Modifiez-le dans ce fichier, enregistrez-le, puis choisissez « {cmd} ».",
  "links.format_bad": "Format non pris en charge : utilisez un fichier .rvt ou .ifc",
  "links.empty": "Aucun modèle lié pour l'instant",
  "links.empty_hint": "Une liaison affiche un autre fichier .rvt ou .ifc dans cette vue, en référence en lecture seule.",

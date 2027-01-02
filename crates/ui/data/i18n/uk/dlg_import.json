@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Шлях до файлу",
- "dlg.imp.unsupported": "файли .{ext} не можна імпортувати",
+ "dlg.imp.unsupported": "файли .{ext} не можна імпортувати. Підтримуються: {list}. Збережіть файл в одному з цих форматів.",
  "dlg.imp.module_missing": "Щоб відкривати файли {label}, встановіть їхній модуль",
  "dlg.imp.module_untrusted": "Модуль {label} встановлено, але його підпис не підтверджено",
  "dlg.imp.ready": "Готовий",

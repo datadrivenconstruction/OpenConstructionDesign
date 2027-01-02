@@ -347,6 +347,45 @@ impl FamDoc {
         self.replace_stmt(s, "")
     }
 
+    /// Removes a parameter with its label, limits and the values the types give it, one undo
+    /// step. A formula or a form that still reads it refuses.
+    pub fn remove_param(&mut self, name: &str) -> Result<(), FamilyError> {
+        let id = self.id_in("param", name);
+        let s = self.find("param", &id).ok_or_else(|| FamilyError::Param {
+            name: id.clone(),
+            msg: "no such parameter".into(),
+        })?;
+        let mut edits = self.without_type_values(&id)?;
+        edits.push((s.first, s.last, String::new()));
+        let own = |x: &Stmt| (x.head == "label" || x.head == "limit") && x.name == id;
+        edits.extend(self.stmts().iter().filter(|x| own(x)).map(|x| (x.first, x.last, String::new())));
+        self.splice(edits)
+    }
+
+    /// The `type` statements that set `id`, rewritten without it.
+    fn without_type_values(&self, id: &str) -> Result<Vec<(usize, usize, String)>, FamilyError> {
+        let f = self.family()?;
+        let types = self.stmts().into_iter().filter(|s| s.head == "type");
+        let set = types.filter_map(|s| {
+            let t = f.types.iter().find(|t| t.name == s.name && t.values.iter().any(|v| v.0 == id))?;
+            let vals: Vec<_> = t.values.iter().filter(|v| v.0 != id).cloned().collect();
+            let line = format!("type \"{}\" {}", t.name, f.assignments_text(&vals));
+            Some((s.first, s.last, line.trim_end().to_string()))
+        });
+        Ok(set.collect())
+    }
+
+    /// Replaces the line ranges `edits`, which do not overlap, in one step.
+    fn splice(&mut self, mut edits: Vec<(usize, usize, String)>) -> Result<(), FamilyError> {
+        let mut l = self.lines();
+        edits.sort_by_key(|e| e.0);
+        for (first, last, text) in edits.into_iter().rev() {
+            let end = last.min(l.len().saturating_sub(1));
+            let _ = l.splice(first..=end, text.lines().map(str::to_string));
+        }
+        self.commit(l)
+    }
+
     fn upsert(&mut self, head: &str, name: &str, line: &str) -> Result<(), FamilyError> {
         match self.find(head, name) {
             Some(s) => self.replace_stmt(&s, line),
@@ -481,7 +520,14 @@ impl FamDoc {
         })?;
         let scope = if instance { "instance" } else { "type" };
         let line = format!("param {name} {} {scope} {}", kind.name(), tail.trim());
-        self.replace_stmt(&s, line.trim_end())
+        // a formula or another kind leaves the types' old values without a meaning
+        let same_kind = self.family()?.param(name).is_some_and(|p| p.kind == kind);
+        let mut edits = vec![];
+        if !same_kind || tail.trim_start().starts_with('=') {
+            edits = self.without_type_values(name)?;
+        }
+        edits.push((s.first, s.last, line.trim_end().to_string()));
+        self.splice(edits)
     }
 
     pub fn add_dim(&mut self, value: &str, a: &str, b: &str) -> Result<(), FamilyError> {
@@ -699,6 +745,18 @@ impl FamDoc {
         self.commit(l)
     }
 
+    /// Drops the `type` statements not named in `types`.
+    pub fn drop_types_but(&mut self, types: &[FamilyType]) -> Result<(), FamilyError> {
+        let names: Vec<String> = types.iter().map(|t| t.name.replace('"', "'")).collect();
+        let gone = self.stmts().into_iter().filter(|s| s.head == "type" && !names.contains(&s.name));
+        let edits: Vec<(usize, usize, Vec<String>)> = gone.map(|s| (s.first, s.last, vec![])).collect();
+        let mut l = self.lines();
+        for (first, last, none) in edits.into_iter().rev() {
+            let _ = l.splice(first..=last.min(l.len().saturating_sub(1)), none);
+        }
+        self.commit(l)
+    }
+
     /// Size table: replaces the one of the same name or adds it, one undo step.
     pub fn set_table(&mut self, t: &Table) -> Result<(), FamilyError> {
         self.upsert("table", &t.name, &t.to_text())
@@ -817,6 +875,20 @@ mod tests {
         assert!(d.find("visible", "Top").is_none());
         d.set_host(Hosting::Floor).unwrap();
         assert_eq!(d.family().unwrap().hosting, Hosting::Floor);
+    }
+
+    #[test]
+    fn a_parameter_the_types_set_is_removed_or_made_a_formula() {
+        let text = "family B\ncategory generic\nparam W length type 1m\nparam H length type 1m\nlimit H 1mm _\ntype \"A\" W=2m, H=3m\ntype \"C\" H=4m\n";
+        let mut d = FamDoc::new(text);
+        d.set_param("H", Kind::Length, false, "= W").unwrap();
+        assert!(d.text().contains("type \"A\" W=") && !d.text().contains("H=3"), "{}", d.text());
+        d.undo();
+        d.remove_param("H").unwrap();
+        let f = d.family().unwrap();
+        assert!(f.param("H").is_none() && f.types[0].values.len() == 1 && f.types[1].values.is_empty());
+        d.undo();
+        assert_eq!(d.text(), text);
     }
 
     #[test]

@@ -19,6 +19,6 @@
  "imported_props.done": "{key} definida em {n} elemento(s)",
  "imported_props.err.name": "O nome da propriedade está vazio: nada gravado",
  "imported_props.err.number": "“{text}” não é um número finito: nada gravado",
- "imported_props.err.locked": "Este valor não pode ser editado aqui",
+ "imported_props.err.locked": "Este valor não pode ser editado aqui. Altere no arquivo de origem.",
  "imported_props.err.failed": "Propriedade não gravada: {error}"
 }

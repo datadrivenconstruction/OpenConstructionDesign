@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Väggar kopierade utan koppling till tak, bjälklag eller nivå, höjden behållen: {n}",
+ "modify_ops.loose_group": "Kopian av gruppen {name} är lösa element, inte en grupp: en del som också hör till element som inte kopierades, till exempel en list över andra väggar, kopierades inte",
  "modify_ops.op.done": "{op}: klart",
+ "modify_ops.loose_copies": "Gruppen {name}: de nya dörrarna och fönstren är lösa element. Redigera gruppen för att lägga till dem",
  "modify_ops.op.failed": "Åtgärden tillämpades inte: {why}",
  "modify_ops.op.select_first": "Markera element först",
  "modify_ops.op.nothing_selected": "Inget markerat",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Välj en glasfasad",
  "modify_ops.con.refused": "Redigeringen avbröts: {why}. Ta bort låsningen (klicka på dess märke) eller ändra värdet",
  "modify_ops.con.breaks": "redigering bryter mot villkor",
+ "modify_ops.con.needs_straight": "”{rule}” kräver en rak linje, men {line} skulle bli en båge",
+ "modify_ops.con.would_collapse": "{line} skulle bli utan längd",
  "modify_ops.con.added": "{title}: tillagd",
  "modify_ops.con.removed": "Villkor borttaget",
  "modify_ops.con.lock_length": "Låst längd",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Snittet ligger vid en ände: välj en punkt på linjen",
  "modify_ops.line.bend": "Snittet ligger i en böj eller på en vertikal del",
  "modify_ops.line.mep_joined": "Den här änden är kopplad till sträckan {what}: lossa den först",
- "modify_ops.line.mep_tap": "Sträckan {what} grenar av från delen som skulle tas bort"
+ "modify_ops.line.mep_tap": "Sträckan {what} grenar av från delen som skulle tas bort",
+ "modify_ops.line.unite_line": "{what} ligger inte på samma linje eller cirkel som den första delen",
+ "modify_ops.line.unite_overlap": "{what} överlappar de andra eller står mellan dem",
+ "modify_ops.line.unite_circle": "Tillsammans skulle delarna sluta cirkeln",
+ "modify_ops.line.unite_type": "{what} har en annan väggtyp",
+ "modify_ops.line.unite_height": "{what} har en annan nivå, bas eller höjd",
+ "modify_ops.line.unite_side": "{what} har en annan placeringslinje eller lutning, eller omvända skikt",
+ "modify_ops.line.unite_top": "Överkanten eller elevationen för {what} är annorlunda formad eller ansluten",
+ "modify_ops.line.unite_state": "{what} tillhör en annan fas, variant eller grupp",
+ "modify_ops.line.unite_carries": "{what} har annan armering, andra laster, grunder eller lister",
+ "modify_ops.level_ended": "Kommandot avslutades eftersom en annan nivå är aktiv nu"
 }

@@ -1416,3 +1416,43 @@ fn the_ribbon_band_grows_from_the_touch_density_only() {
     r.band_extra = ribbon::band_extra(&th);
     assert_eq!(r.body_height(crate::theme::Width::Full), flat + m.band_h - k::BAND_H);
 }
+
+/// A held key folds a section or a row once; let go and pressed again, it opens it.
+#[test]
+fn a_held_key_folds_once() {
+    let (ctx, th) = ready(Mode::Light, Density::Compact);
+    for row in [false, true] {
+        let mut open = true;
+        let mut frame = |input: RawInput, take: bool| {
+            let _ = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let r = if row {
+                        let r = shell_kit::disclosure(ui, &th, open, "Row");
+                        open ^= r.clicked();
+                        r
+                    } else {
+                        section_header(ui, &th, "Section", &mut open)
+                    };
+                    if take {
+                        r.request_focus();
+                    }
+                });
+            });
+            open
+        };
+        for k in [Key::Enter, Key::Space] {
+            frame(RawInput::default(), true);
+            for want in [false, true] {
+                // egui marks a press of a key that is still down as a repeat
+                for n in 0..4 {
+                    assert_eq!(frame(key(k), false), want, "row {row}, {k:?}, press {n}");
+                }
+                let mut up = key(k);
+                if let Some(Event::Key { pressed, .. }) = up.events.first_mut() {
+                    *pressed = false;
+                }
+                frame(up, false);
+            }
+        }
+    }
+}

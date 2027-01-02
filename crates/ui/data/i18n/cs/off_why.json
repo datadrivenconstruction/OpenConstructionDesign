@@ -26,5 +26,7 @@
  "off_why.in_use": "Používá se",
  "off_why.unsaved": "Nejprve to uložte",
  "off_why.read_end": "Nejprve si přečtěte text až do konce",
- "off_why.read_width": "Rozšiřte okno, aby byl vidět celý text"
+ "off_why.read_width": "Rozšiřte okno, aby byl vidět celý text",
+ "off_why.no_sheet": "Nejprve otevřete list",
+ "off_why.no_set": "Zatím tu není žádná sada listů"
 }

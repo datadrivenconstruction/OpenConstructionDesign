@@ -6,6 +6,6 @@
  "open_guard.locate": "Zoeken",
  "open_guard.mem_low": "Weinig geheugen: het meshbudget is gehalveerd en de opbouw van detailniveaus is gepauzeerd",
  "open_guard.mem_low_short": "Weinig geheugen: de opbouw van detailniveaus is gepauzeerd tot er geheugen vrijkomt",
- "open_guard.no_window": "Het venster van dat project kon niet worden gevonden",
+ "open_guard.no_window": "Het venster van dat project kon niet worden gevonden. Schakel er via de taakbalk naartoe.",
  "open_guard.switch_window": "Naar dat venster gaan"
 }

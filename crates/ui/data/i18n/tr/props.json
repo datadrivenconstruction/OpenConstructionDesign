@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "Kendi ölçüsü {0} mm; tip {1} mm",
  "props.multi.title": {
   "one": "# öğe",
   "other": "# öğe"

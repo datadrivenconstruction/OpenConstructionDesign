@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Стелі",
  "view_gfx.cat.stair": "Сходи",
  "view_gfx.cat.railing": "Огородження",
- "view_gfx.cat.mep_run": "Траси інженерних систем",
+ "view_gfx.cat.mep_run": "Ділянки мереж",
  "view_gfx.cat.comp": "Компоненти",
  "view_gfx.cat.shaft": "Шахти",
  "view_gfx.cat.mass": "Маси",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "Шаблон керує деякими властивостями: вони відображаються як «(шаблон)» і змінюються в шаблоні",
  "view_props.by_template": "{value} (шаблон)",
  "view_props.refused": "Властивості виду не змінено: {why}",
- "view_gfx.cat.group": "Групи"
+ "view_gfx.cat.group": "Групи",
+ "view_gfx.tpl.save_first": "Спочатку збережіть шаблон: у ньому є незбережені зміни.",
+ "view_gfx.tpl.applied_locked": "Застосовано. Видів, де залишилися налаштування, заблоковані пов’язаним шаблоном: {n}."
 }

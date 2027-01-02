@@ -191,5 +191,7 @@
  "view_props.template_tip": "Predložak upravlja nekim svojstvima: prikazuju se kao „(predložak)” i mijenjaju se u predlošku",
  "view_props.by_template": "{value} (predložak)",
  "view_props.refused": "Svojstva pogleda nisu promijenjena: {why}",
- "view_gfx.cat.group": "Grupe"
+ "view_gfx.cat.group": "Grupe",
+ "view_gfx.tpl.save_first": "Prvo spremite predložak: ima nespremljene promjene.",
+ "view_gfx.tpl.applied_locked": "Primijenjeno. Pogledi koji su zadržali postavke zaključane povezanim predloškom: {n}."
 }

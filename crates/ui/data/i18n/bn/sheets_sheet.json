@@ -7,5 +7,15 @@
  "sheets.dup.none": "নকল করতে একটি শিট খুলুন",
  "sheets.dup.copy": "কপি",
  "cmd.view.sheet_duplicate.short": "ভিউসহ নকল",
- "cmd.view.sheet_duplicate_title.short": "টাইটেল ব্লক নকল"
+ "cmd.view.sheet_duplicate_title.short": "টাইটেল ব্লক নকল",
+ "sheets.move.to": "শিটে সরান",
+ "sheets.move.done": "{number} শিটে সরানো হয়েছে",
+ "sheets.overlap": "শিট {number}: খালি জায়গা নেই, তাই যা আছে তার উপরে পড়েছে",
+ "sheets.split.sheets": "নতুন শিটে সরান",
+ "sheets.rev.also": "এই রিভিশনসহ আরও যে শিটে নাম বদলাবে: {n}",
+ "sheets.rev.renamed": "{n}টি শিটে রিভিশনের নাম বদলানো হয়েছে। এটি আগেই পাঠানো হয়ে থাকলে পূর্বাবস্থায় ফেরান।",
+ "sheets.rev.left": "অপরিবর্তিত, সেখানে পরের রিভিশন আছে: {sheets}।",
+ "sheets.rev.shared": "{sheets}-এর সাথে ভাগ করা ভিউয়ের মেঘ তার চিহ্ন রাখে: ওই শিটে এই চিহ্নে নিজস্ব সংশোধন আছে।",
+ "sheets.print.markups": "খোলা মার্কআপ",
+ "sheets.print.levels_missing": "কোনো শিটে এগুলোর প্ল্যান নেই: {levels}"
 }

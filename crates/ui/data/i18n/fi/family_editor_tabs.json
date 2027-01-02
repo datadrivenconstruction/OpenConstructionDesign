@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Tätä argumenttia ei ole lukittu tasoon: avattavaa ei ole.",
+ "fe.ref.unresolved": "Tason {name} sijaintia ei tunneta: korjaa ensin perhe. Mitään ei muutettu.",
  "cmd.mgr.family_editor": "Perheeditori",
  "cmd.mgr.family_new": "Uusi perhe",
  "cmd.mgr.family_flex": "Joustava perhe",

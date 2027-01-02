@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "সারি {row}: ড্রয়িংয়ের {part} নামে কোনো অংশ নেই",
  "dwg_layers.err.value": "{part}: নাম, রং বা পুরুত্ব পড়া যাচ্ছে না",
  "cmd.view.dwg_layers": "DWG লেয়ার…",
- "cmd.view.dwg_layers.desc": "DWG অঙ্কনের প্রতিটি অংশের লেয়ারের নাম ও রেখার পুরুত্ব ঠিক করে।"
+ "cmd.view.dwg_layers.desc": "DWG অঙ্কনের প্রতিটি অংশের লেয়ারের নাম ও রেখার পুরুত্ব ঠিক করে।",
+ "dwg_layers.by_category": "শ্রেণি অনুযায়ী",
+ "dwg_layers.by_category_note": "নাম খালি থাকলে অঙ্কনের অংশের লেয়ারই থাকে। ধূসর ভরাট এখানে নিজের আভা রাখে।",
+ "dwg_layers.col.category": "শ্রেণি",
+ "dwg_layers.band.cut": "{category}, কাটা অংশ",
+ "dwg_layers.band.view": "{category}, দৃশ্যমান",
+ "dwg_layers.presets": "তৈরি টেবিল:",
+ "dwg_layers.preset.category": "শ্রেণি অনুযায়ী",
+ "dwg_layers.preset.weight": "রেখার পুরুত্ব অনুযায়ী",
+ "dwg_layers.links_left": "লিংক করা মডেল DWG-তে লেখা হয় না, জ্যামিতি হিসেবেও নয়, রেফারেন্স হিসেবেও নয়: {names}"
 }

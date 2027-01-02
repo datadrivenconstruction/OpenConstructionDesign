@@ -112,6 +112,80 @@ fn a_view_of_one_component_leaves_the_others_out() {
     assert!(lines(&v, front).is_empty());
 }
 
+/// What stands between the plane of a section and a wall, what the plane cuts, and what does not count.
+#[test]
+fn what_covers_a_wall_in_a_section_is_found() {
+    let (mut m, level, wall) = walled();
+    let def = m.load_family_def(FAM, false).unwrap().family;
+    let post = m.comp_type_id(def, "A").unwrap().unwrap();
+    let win = window(&mut m);
+    m.add_opening_component(wall, win, 3.0, crate::Swing::default()).unwrap();
+    let id = m.add_component(&CompSpec::at(level, post, 6.0, -2.0)).unwrap();
+    // from the plane at y = -5 to the near face of the wall
+    let covered = |x: f64, y: f64, z: f64, shown: bool| {
+        m.stands_before_wall(v3(x, y, z), v2(0.0, 1.0), -0.15 - y, crate::Lod::Medium, &|t, i| shown || (t, i) != ("comp", id)).unwrap()
+    };
+    assert!(covered(6.0, -5.0, 1.0, true), "the post, 2 m high");
+    assert!(covered(6.0, -2.0, 1.0, true), "the plane cuts the post");
+    assert!(!covered(6.0, -5.0, 1.0, false), "the post is hidden");
+    assert!(!covered(6.0, -5.0, 2.5, true), "over the post");
+    assert!(!covered(6.2, -5.0, 1.0, true), "beside the post");
+    assert!(!covered(6.0, -1.0, 1.0, true), "the post stands before the plane");
+    assert!(!covered(3.0, -5.0, 1.5, true), "a window is of its wall");
+}
+
+/// A 3D view on a sheet shows what it shows on screen: furniture, and the family in a window
+/// instead of its plain frame. What the view hides stays away.
+#[test]
+fn a_3d_view_on_a_sheet_draws_the_components() {
+    let (mut m, level, wall) = walled();
+    let def = m.load_family_def(FAM, false).unwrap().family;
+    let post = m.comp_type_id(def, "A").unwrap().unwrap();
+    let win = window(&mut m);
+    let (o, filled) = m.add_opening_component(wall, win, 3.0, crate::Swing::default()).unwrap();
+    let id = m.add_component(&CompSpec::at(level, post, 6.0, -2.0)).unwrap();
+    let draw = |hidden: &[(&str, i64)], off: &[&str]| {
+        let spec = crate::View3dSpec {
+            name: "Axon".into(),
+            style: "hidden_line".into(),
+            hidden: hidden.iter().map(|(t, i)| (t.to_string(), *i)).collect(),
+            categories: off.iter().map(|c| crate::CategoryRule { category: c.to_string(), visible: false, transparency: 0 }).collect(),
+            ..Default::default()
+        };
+        m.draw_view3d_spec(&spec, None).unwrap()
+    };
+    let all = draw(&[], &[]);
+    assert!(!lines(&all, id).is_empty(), "the post");
+    assert!(!lines(&all, filled).is_empty(), "the window");
+    assert_eq!(of_table(&all, "opening"), 0, "no plain frame beside the family");
+    let v = draw(&[("comp", id)], &[]);
+    assert!(lines(&v, id).is_empty() && !lines(&v, filled).is_empty(), "the post is hidden");
+    let v = draw(&[("opening", o)], &[]);
+    assert!(lines(&v, filled).is_empty() && !lines(&v, id).is_empty(), "the window is hidden");
+    let v = draw(&[], &["window"]);
+    assert!(lines(&v, filled).is_empty() && !lines(&v, id).is_empty(), "no windows");
+    let v = draw(&[], &["other"]);
+    assert!(lines(&v, id).is_empty() && !lines(&v, filled).is_empty(), "the window is no other element");
+    // a box round the post alone, one turned through it, and a plane that takes the post away
+    let cut = |b: Option<([f64; 3], [f64; 3])>, turn: f64, cut: Option<crate::View3dCut>| {
+        let spec = crate::View3dSpec { name: "Axon".into(), section_box: b, turn, cut, ..Default::default() };
+        m.draw_view3d_spec(&spec, None).unwrap()
+    };
+    let v = cut(Some(([5.0, -3.0, -1.0], [7.0, -1.0, 3.0])), 0.0, None);
+    let (boxed, whole) = (lines(&v, id), lines(&all, id));
+    let same = |(p, q): (&((f64, f64), (f64, f64)), &((f64, f64), (f64, f64)))| {
+        [p.0 .0 - q.0 .0, p.0 .1 - q.0 .1, p.1 .0 - q.1 .0, p.1 .1 - q.1 .1].iter().all(|d| d.abs() < 1e-9)
+    };
+    assert!(boxed.len() == whole.len() && boxed.iter().zip(&whole).all(same), "whole in its box: {boxed:?} {whole:?}");
+    assert!(lines(&v, filled).is_empty() && of_table(&v, "wall") == 0, "outside of the box");
+    let half = cut(Some(([5.0, -3.0, -1.0], [7.0, -1.0, 1.0])), 0.3, None);
+    let tall = |v: &PlanView| lines(v, id).iter().map(|l| (l.1 .1 - l.0 .1).abs()).fold(0.0, f64::max);
+    assert!(tall(&half) > 0.1 && tall(&half) < tall(&all) * 0.6, "{} of {}", tall(&half), tall(&all));
+    let plane = crate::View3dCut { normal: [0.0, -1.0, 0.0], at: [0.0, -1.0, 0.0], offset: 0.0 };
+    let v = cut(None, 0.0, Some(plane));
+    assert!(lines(&v, id).is_empty() && !lines(&v, filled).is_empty(), "the post is before the plane");
+}
+
 /// A wall of 8 x 3 m along +x at y = 0, 0.3 m thick, seen from y = -5.
 fn walled() -> (Model, i64, i64) {
     let mut m = Model::open(":memory:").unwrap();

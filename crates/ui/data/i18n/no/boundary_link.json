@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Ikke flyttet, en åpning eller en tegnet overkant ville ikke få plass: {walls}",
  "boundary_link.follow.columns": "Søyler flyttet med gulvet: {n}",
  "boundary_link.follow.columns_kept": "Ikke flyttet, søylen ville ikke ha noen høyde igjen: {columns}",
- "boundary_link.follow.blocked": "Gulvet {slab} kan ikke følge veggen {wall}: omrisset ville bli ugyldig"
+ "boundary_link.follow.blocked": "Gulvet {slab} kan ikke følge veggen {wall}: omrisset ville bli ugyldig",
+ "boundary_link.follow.grouped": "Ikke flyttet, del av en gruppe: {items}"
 }

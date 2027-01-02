@@ -6,9 +6,10 @@
  "level.err_edit": "レベルを変更できませんでした: {e}",
  "level.edited": "レベル「{name}」を変更しました",
  "level.edited_stale": "レベル「{name}」を変更しましたが、ビューを更新できませんでした: {e}",
- "level.last": "最後のレベルは削除できません",
+ "level.last": "最後のレベルは削除できません。先に別のレベルを追加してください。",
  "level.deleted": "レベルを削除しました",
  "level.not_empty": "レベルが空ではありません: 先に要素を削除してください",
  "level.err_delete": "レベルを削除できませんでした: {e}",
- "level.left_behind": "新しい階高に合わせられていません：{list}"
+ "level.left_behind": "新しい階高に合わせられていません：{list}",
+ "level.inserted": "レベル「{name}」を挿入しました。{h} 上へ移動したレベル: {n}"
 }

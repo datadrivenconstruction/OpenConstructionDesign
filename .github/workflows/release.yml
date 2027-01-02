@@ -1,8 +1,8 @@
 name: release
-# Two ways to a release. Prebuild (by hand, with `sha` and a tag the owner ordered) builds the files of
+# A release takes two steps. Prebuild (by hand, with `sha` and a tag the owner ordered) builds the files of
 # that commit beside its full ci run into a DRAFT release, which only collaborators see and which makes
 # no tag; the tag push then publishes exactly those files (tools/release_ready.py). A tag push without
-# a draft builds and publishes as before.
+# a draft ends red and builds nothing: its files would go out unchecked.
 on:
   push:
     # browser releases (v*-web.N) are built by web-erp-release.yml, not here
@@ -28,7 +28,7 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
-  # a tag push: publish the prebuilt draft of this commit, or say that the tag has no release yet
+  # a tag push: publish the prebuilt draft of this commit, or refuse
   ready:
     name: publish the prebuilt files
     if: github.event_name == 'push'
@@ -37,27 +37,20 @@ jobs:
     permissions:
       contents: write
       actions: read
-    outputs:
-      action: ${{ steps.p.outputs.action }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - id: p
-        shell: bash
+      - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: |
-          set -o pipefail
-          python3 tools/release_ready.py publish "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+        run: python3 tools/release_ready.py publish "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA"
 
   create:
     name: create release
     needs: ready
-    if: >-
-      !cancelled() && ((github.event_name == 'push' && needs.ready.outputs.action == 'build')
-      || (github.event_name != 'push' && (inputs.new_release || inputs.sha)))
+    if: ${{ !cancelled() && github.event_name != 'push' && (inputs.new_release || inputs.sha) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

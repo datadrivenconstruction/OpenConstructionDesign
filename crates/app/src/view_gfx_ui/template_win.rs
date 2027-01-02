@@ -38,7 +38,11 @@ struct Win {
     name: String,
     fields: HashSet<TemplateField>,
     new_name: String,
+    find: String,
     checked: HashSet<ViewKey>,
+    /// Template (or none) asked for while the details hold edits.
+    leaving: Option<Option<i64>>,
+    asked: bool,
     /// Template whose deletion waits for the confirmation.
     confirm: Option<i64>,
     /// Event raised by the details pane this frame.
@@ -107,32 +111,12 @@ thread_local! {
     static WIN: RefCell<Win> = RefCell::new(Win::default());
 }
 
-pub(super) fn open() {
-    WIN.with(|w| w.borrow_mut().open = true);
-}
-
-/// Test only: whether the window is open.
-#[cfg(test)]
-pub(super) fn is_open() -> bool {
-    WIN.with(|w| w.borrow().open)
-}
-
-/// Test only: back to the closed default state of this thread.
-#[cfg(test)]
-pub(super) fn reset() {
+pub(super) fn forget() {
     WIN.with(|w| *w.borrow_mut() = Win::default());
 }
 
-/// Opens the window with the first template selected, so the details pane is drawn too.
-#[cfg(test)]
-pub(super) fn open_for_layout(ed: &Editor, ru: bool) {
-    WIN.with(|w| {
-        let mut st = w.borrow_mut();
-        st.open = true;
-        reload(&mut st, ed, ru);
-        let first = st.list.first().map(|x| x.id);
-        select(&mut st, first);
-    });
+pub(super) fn open() {
+    WIN.with(|w| w.borrow_mut().open = true);
 }
 
 /// All project views: level plans, sections and elevations, 3D.
@@ -152,6 +136,38 @@ fn all_views(ed: &Editor) -> Vec<ViewKey> {
     );
     v.push(ViewKey::ThreeD);
     v
+}
+
+/// The first of `name 2`, `name 3`, ... not in `taken`.
+pub(super) fn free_name(name: &str, taken: &[&str]) -> String {
+    (2..).map(|n| format!("{name} {n}")).find(|c| !taken.contains(&c.as_str())).unwrap_or_default()
+}
+
+/// A copy of the stored template under a free name, then selected.
+fn duplicate(ed: &mut Editor, st: &mut Win, id: i64) {
+    let all = ed.model.view_templates().unwrap_or_default();
+    let Some(x) = all.iter().find(|x| x.id == id) else { return };
+    let taken: Vec<&str> = all.iter().map(|x| x.name.as_str()).collect();
+    let (name, fields, spec) = (free_name(&x.name, &taken), x.fields.clone(), x.spec.clone());
+    let copy = name.clone();
+    if !run(ed, move |m| m.add_view_template(&copy, &fields, &spec).map(|_| ())) {
+        return;
+    }
+    st.list = ed.model.view_templates().unwrap_or_default();
+    let new = st.list.iter().find(|x| x.name == name).map(|x| x.id);
+    go(st, new);
+}
+
+/// The views and templates that show or carry filter `id`, by name.
+pub(super) fn filter_users(ed: &Editor, ru: bool, id: i64) -> Vec<String> {
+    let uses = |g: &ddc_model::ViewGfx| g.filters.iter().any(|f| f.filter == id);
+    let mut out: Vec<String> = all_views(ed)
+        .into_iter()
+        .filter(|v| shown_gfx(ed, *v).is_some_and(|g| uses(&g)))
+        .map(|v| view_label_in(ru, ed, v))
+        .collect();
+    out.extend(ed.model.view_templates().unwrap_or_default().into_iter().filter(|t| uses(&t.spec)).map(|t| t.name));
+    out
 }
 
 fn field_set(ui: &mut egui::Ui, th: &Theme, ru: bool, set: &mut HashSet<TemplateField>) {
@@ -181,7 +197,94 @@ fn select(st: &mut Win, id: Option<i64>) {
     st.fields = tpl.map_or(HashSet::new(), |x| x.fields.iter().copied().collect());
 }
 
+/// The stored name of the selected template when its details hold edits.
+fn edited(st: &Win) -> Option<&str> {
+    let x = st.list.iter().find(|x| Some(x.id) == st.sel)?;
+    let same = st.name.trim() == x.name && st.fields == x.fields.iter().copied().collect();
+    (!same).then_some(x.name.as_str())
+}
+
+/// Another template is asked for: edited details ask first.
+fn go(st: &mut Win, id: Option<i64>) {
+    if st.sel == id {
+        return;
+    }
+    if edited(st).is_some() {
+        st.leaving = Some(id);
+    } else {
+        select(st, id);
+    }
+}
+
+/// Stores the edited name and settings; false keeps them on screen.
+fn save_current(ed: &mut Editor, st: &mut Win) -> bool {
+    let Some(x) = st.list.iter().find(|x| Some(x.id) == st.sel) else { return true };
+    if name_block(&st.name, &st.list, st.sel).is_some() {
+        return false;
+    }
+    let (id, sp) = (x.id, x.spec.clone());
+    let (name, fields) = (st.name.clone(), ordered(&st.fields));
+    let ok = run(ed, move |m| m.edit_view_template(id, &name, &fields, &sp));
+    if ok {
+        let ru = st.ru.unwrap_or(false);
+        reload(st, ed, ru);
+        select(st, Some(id));
+    }
+    ok
+}
+
+/// The answer to the leaving question; a refused save stays on the template.
+fn leave(st: &mut Win, ed: &mut Editor, choice: Option<crate::unsaved::Choice>) {
+    use crate::unsaved::Switch;
+    let Some(to) = st.leaving else { return };
+    let dirty = edited(st).is_some();
+    let switch = match crate::unsaved::decide_switch(dirty, choice) {
+        Switch::Ask => return,
+        Switch::Stay => false,
+        Switch::ApplyThenGo => save_current(ed, st),
+        Switch::Now | Switch::DiscardThenGo => true,
+    };
+    st.leaving = None;
+    if switch {
+        select(st, to);
+    }
+}
+
+pub(crate) fn draft_name() -> Option<String> {
+    WIN.with(|w| w.try_borrow().ok().and_then(|st| edited(&st).map(str::to_string)))
+}
+
+pub(crate) fn discard_drafts() {
+    WIN.with(|w| {
+        let mut st = w.borrow_mut();
+        let sel = st.sel;
+        select(&mut st, sel);
+    });
+}
+
+/// Save on the project question; a refusal opens the window with the edits kept.
+pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
+    let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let ok = edited(&st).is_none() || save_current(ed, &mut st);
+    if !ok {
+        st.open = true;
+    }
+    WIN.with(|w| *w.borrow_mut() = st);
+    ok
+}
+
+/// Views of `views` whose linked template keeps settings that `fields` would change.
+fn held_views(st: &Win, ed: &Editor, views: &[ViewKey], fields: &HashSet<TemplateField>) -> usize {
+    let held = |v: &ViewKey| {
+        let linked = ed.model.view_gfx(*v).ok().and_then(|s| s.template);
+        let tpl = linked.and_then(|l| st.list.iter().find(|x| x.id == l));
+        tpl.is_some_and(|x| x.fields.iter().any(|f| fields.contains(f)))
+    };
+    views.iter().filter(|v| held(v)).count()
+}
+
 fn reload(st: &mut Win, ed: &Editor, ru: bool) {
+    let clean = edited(st).is_none();
     st.ru = Some(ru);
     st.list = ed.model.view_templates().unwrap_or_default();
     st.views = all_views(ed);
@@ -197,11 +300,37 @@ fn reload(st: &mut Win, ed: &Editor, ru: bool) {
     st.checked.retain(|v| st.views.contains(v));
     if st.sel.is_some_and(|i| !st.list.iter().any(|x| x.id == i)) {
         select(st, None);
+    } else if clean {
+        // an undo or another window changed it: the details follow
+        let sel = st.sel;
+        select(st, sel);
     }
 }
 
 fn label_of(st: &Win, v: ViewKey) -> &str {
     st.labels.get(&v).map_or("", |x| x.0.as_str())
+}
+
+/// The graphics of view `v` as shown: thin lines are a toggle that the view does not store.
+fn shown_gfx(ed: &Editor, v: ViewKey) -> Option<ddc_model::ViewGfx> {
+    let s = ed.model.view_gfx(v).ok()?;
+    let thin_lines = super::thin_shown(ed, v, &s);
+    Some(ddc_model::ViewGfx { thin_lines, ..s.effective })
+}
+
+fn create_from(ed: &mut Editor, name: String, active: ViewKey) -> bool {
+    let Some(g) = shown_gfx(ed, active) else { return false };
+    run(ed, move |m| m.add_view_template(&name, &TemplateField::ALL, &g).map(|_| ()))
+}
+
+/// Applies the stored template once; a view toggled to thin or full lines takes the template's.
+fn apply_once(ed: &mut Editor, x: &ViewTemplate, vs: &[ViewKey]) -> bool {
+    let (id, to) = (x.id, vs.to_vec());
+    let done = run(ed, move |m| m.apply_view_template(id, &to));
+    if done && x.fields.contains(&TemplateField::ThinLines) {
+        vs.iter().for_each(|v| super::set_thin(ed, *v, x.spec.thin_lines));
+    }
+    done
 }
 
 fn create_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey, ru: bool) {
@@ -222,15 +351,11 @@ fn create_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey, 
         let name = st.new_name.trim().to_string();
         let why = name_block(&name, &st.list, None).map(|k| t(ru, k));
         if kit::primary_click(ui, t(ru, "view_gfx.tpl.create"), why.as_deref()) {
-            let fields = TemplateField::ALL;
-            let n = name.clone();
-            if run(ed, move |m| {
-                m.template_from_view(&n, active, &fields).map(|_| ())
-            }) {
+            if create_from(ed, name.clone(), active) {
                 st.new_name.clear();
                 reload(st, ed, ru);
                 let id = st.list.iter().find(|x| x.name == name).map(|x| x.id);
-                select(st, id);
+                go(st, id);
             }
         }
     });
@@ -270,13 +395,15 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey,
             .on_hover_text(label_of(st, active))
             .clicked()
         {
-            let sp = ed.model.view_gfx(active).map(|s| s.effective);
-            if let Ok(sp) = sp {
+            if let Some(sp) = shown_gfx(ed, active) {
                 let (name, fields) = (st.name.clone(), ordered(&st.fields));
                 run(ed, move |m| m.edit_view_template(id, &name, &fields, &sp));
             }
         }
     });
+    if kit::secondary_button(ui, t(ru, "type_cat.duplicate")).clicked() {
+        duplicate(ed, st, id);
+    }
     ui.separator();
     kit::section_title(ui, t(ru, "view_gfx.tpl.views"));
     let row = th.d().row;
@@ -312,14 +439,20 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey,
         .filter(|v| st.checked.contains(v))
         .collect();
     let why = marked.is_empty().then(|| t(ru, "view_template.pick_blocked"));
+    // views take the stored template, so unsaved details are saved first
+    let why_use = why.clone().or_else(|| edited(st).is_some().then(|| t(ru, "view_gfx.tpl.save_first")));
     ui.horizontal(|ui| {
-        if quiet_action(ui, &t(ru, "view_gfx.tpl.apply"), why.as_deref()) {
-            let vs = marked.clone();
-            if run(ed, move |m| m.apply_view_template(id, &vs)) {
-                ed.status = Some(t(ru, "view_gfx.tpl.applied"));
+        if quiet_action(ui, &t(ru, "view_gfx.tpl.apply"), why_use.as_deref()) {
+            let held = held_views(st, ed, &marked, &st.fields);
+            if st.list.iter().find(|x| x.id == id).is_some_and(|x| apply_once(ed, x, &marked)) {
+                ed.status = Some(if held == 0 {
+                    t(ru, "view_gfx.tpl.applied")
+                } else {
+                    crate::tr_lang(ru, "view_gfx.tpl.applied_locked", &[("n", &held.to_string())])
+                });
             }
         }
-        if quiet_action(ui, &t(ru, "view_gfx.tpl.link"), why.as_deref()) {
+        if quiet_action(ui, &t(ru, "view_gfx.tpl.link"), why_use.as_deref()) {
             let vs = marked.clone();
             run(ed, move |m| m.link_view_template(Some(id), &vs));
         }
@@ -442,6 +575,9 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
         if st.rev != Some(ed.cache_key()) || st.ru != Some(ru) {
             reload(&mut st, ed, ru);
         }
+        if st.leaving.is_some() {
+            crate::unsaved::hold_esc(ctx);
+        }
         let mut open = true;
         crate::ui_kit::Dialog::new("f5.templates", t(ru, "view_gfx.tpl.title"), crate::ui_kit::DialogSize::Wide)
             .id(egui::Id::new("f5.templates.win"))
@@ -461,14 +597,19 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
                         }
                         let th = ddc_ui::theme::of(ui.ctx());
                         let mut pick = None;
-                        for x in &st.list {
+                        if !st.list.is_empty() {
+                            let w = ui.available_width();
+                            kit::find::list_search(ui, "f5.tpl.find", &mut st.find, w);
+                        }
+                        let words = kit::find::words(&st.find);
+                        for x in st.list.iter().filter(|x| kit::find::holds(&words, &[&x.name])) {
                             let n = linked_count(&st.labels, x.id);
                             if template_row(ui, &th, ru, st.sel == Some(x.id), &x.name, n).clicked() {
                                 pick = Some(x.id);
                             }
                         }
                         if pick.is_some() {
-                            select(&mut st, pick);
+                            go(&mut st, pick);
                         }
                     });
                     ui.separator();
@@ -491,7 +632,51 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
         }
         st.open = open;
     }
+    if st.leaving.is_some() {
+        let name = edited(&st).map(str::to_string).unwrap_or_default();
+        // nothing edited any more: the switch happens without a question
+        let choice = if name.is_empty() {
+            None
+        } else {
+            crate::unsaved::ask(
+                ctx,
+                ru,
+                "f5.templates.unsaved",
+                &name,
+                &crate::tr_lang(ru, "draw_quality.unsaved.both_body", &[]),
+                &t(ru, "view_gfx.tpl.save"),
+                st.asked,
+            )
+        };
+        st.asked = choice.is_none();
+        leave(&mut st, ed, choice);
+    }
+    let _ = crate::unsaved::take_held_esc(ctx);
     WIN.with(|w| *w.borrow_mut() = st);
+}
+
+/// Test only: whether the window is open.
+#[cfg(test)]
+pub(super) fn is_open() -> bool {
+    WIN.with(|w| w.borrow().open)
+}
+
+/// Test only: back to the closed default state of this thread.
+#[cfg(test)]
+pub(super) fn reset() {
+    WIN.with(|w| *w.borrow_mut() = Win::default());
+}
+
+/// Opens the window with the first template selected, so the details pane is drawn too.
+#[cfg(test)]
+pub(super) fn open_for_layout(ed: &Editor, ru: bool) {
+    WIN.with(|w| {
+        let mut st = w.borrow_mut();
+        st.open = true;
+        reload(&mut st, ed, ru);
+        let first = st.list.first().map(|x| x.id);
+        select(&mut st, first);
+    });
 }
 
 #[cfg(test)]
@@ -520,6 +705,36 @@ mod tests {
         let v: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
         v.as_object().unwrap().keys().cloned().collect()
+    }
+
+    #[test]
+    fn a_filter_names_the_views_and_templates_that_use_it() {
+        let (mut ed, _) = with_template("Plans");
+        let spec = ddc_model::ViewFilterSpec { name: "F".into(), categories: vec![], any: false, rules: vec![] };
+        assert!(run(&mut ed, move |m| m.add_view_filter(&spec).map(|_| ())));
+        let id = ed.model.view_filters().unwrap()[0].id;
+        assert!(filter_users(&ed, false, id).is_empty());
+        let mut g = ed.model.view_templates().unwrap()[0].spec.clone();
+        g.filters.push(ddc_model::FilterUse { filter: id, enabled: true, visible: false, over: Default::default() });
+        let tid = ed.model.view_templates().unwrap()[0].id;
+        assert!(run(&mut ed, move |m| m.edit_view_template(tid, "Plans", &TemplateField::ALL, &g)));
+        let users = filter_users(&ed, false, id);
+        assert!(users.contains(&"Plans".to_string()), "{users:?}");
+        assert!(users.len() > 1, "the views linked to the template too: {users:?}");
+    }
+
+    #[test]
+    fn a_template_duplicate_takes_a_free_name_and_is_selected() {
+        let (mut ed, id) = with_template("Plans");
+        let mut st = Win { list: ed.model.view_templates().unwrap(), ..Default::default() };
+        select(&mut st, Some(id));
+        duplicate(&mut ed, &mut st, id);
+        assert_eq!(st.name, "Plans 2", "{:?}", ed.status);
+        duplicate(&mut ed, &mut st, id);
+        assert_eq!(st.name, "Plans 3");
+        let all = ed.model.view_templates().unwrap();
+        assert_eq!(all.len(), 3);
+        assert!(all.iter().all(|x| x.spec == all[0].spec && x.fields == all[0].fields));
     }
 
     /// Editor with one template `name` linked to the first plan and the 3D view.
@@ -615,6 +830,45 @@ mod tests {
         ed.undo();
         assert_eq!(ed.model.view_templates().unwrap().len(), 1);
         assert_eq!(linked(&ed, id), 2);
+    }
+
+    #[test]
+    fn edited_details_survive_another_choice_and_block_applying_the_stored_one() {
+        use crate::unsaved::Choice;
+        let (mut ed, id) = with_template("Plans");
+        let mut st = Win::default();
+        reload(&mut st, &ed, false);
+        go(&mut st, Some(id));
+        st.name = "Plans 2".into();
+        assert_eq!(edited(&st), Some("Plans"));
+        go(&mut st, None);
+        assert_eq!(st.name, "Plans 2");
+        leave(&mut st, &mut ed, Some(Choice::Cancel));
+        assert_eq!((st.sel, st.name.as_str()), (Some(id), "Plans 2"));
+        go(&mut st, None);
+        leave(&mut st, &mut ed, Some(Choice::Apply));
+        assert_eq!(st.sel, None);
+        assert_eq!(ed.model.view_templates().unwrap()[0].name, "Plans 2");
+        let linked = all_views(&ed);
+        let fields = st.list[0].fields.iter().copied().collect();
+        assert_eq!(held_views(&st, &ed, &linked, &fields), 2);
+    }
+
+    #[test]
+    fn a_template_takes_and_gives_thin_lines_as_shown() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let plan = ViewKey::Plan(ed.level);
+        let thin = |ed: &Editor| crate::view_gfx_ui::layer(ed, plan).thin;
+        assert!(create_from(&mut ed, "Full".into(), plan));
+        crate::view_gfx_ui::set_thin(&mut ed, plan, true);
+        assert!(create_from(&mut ed, "Thin".into(), plan));
+        let list = ed.model.view_templates().unwrap();
+        let of = |n: &str| list.iter().find(|x| x.name == n).unwrap();
+        assert_eq!((of("Full").spec.thin_lines, of("Thin").spec.thin_lines), (false, true));
+        assert!(apply_once(&mut ed, of("Full"), &[plan]));
+        assert!(!thin(&ed), "the toggle does not outlive the template");
+        assert!(apply_once(&mut ed, of("Thin"), &[plan]));
+        assert!(thin(&ed));
     }
 
     #[test]

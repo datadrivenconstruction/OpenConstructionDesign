@@ -4,5 +4,13 @@
  "room_place.placed": "Yerleştirilen oda: {n}. Zaten odası olan bölgeler: {m}. Atlanan açık döngüler: {k}",
  "room_place.all_had": "Hiçbir şey yerleştirilmedi: {m} kapalı bölgenin tümünde zaten oda var. Atlanan açık döngüler: {k}",
  "room_place.none": "Hiçbir şey yerleştirilmedi: katta kapalı duvar bölgesi yok",
- "room_place.none_open": "Hiçbir şey yerleştirilmedi: katta kapalı duvar bölgesi yok. Atlanan açık döngüler: {k}"
+ "room_place.none_open": "Hiçbir şey yerleştirilmedi: katta kapalı duvar bölgesi yok. Atlanan açık döngüler: {k}",
+ "room_number.along": "Bir yol boyunca numaralandır",
+ "room_number.hint": "Mahallere sırayla tıklayın, sonra Enter'a basın",
+ "room_number.done": "Numaralanan mahal: {n}",
+ "room_number.none": "Yol hiçbir mahale girmiyor",
+ "room_number.first": "İlk numara rakamla bitmelidir, örn. A-01.",
+ "room_number.per_level": "Kat içinde benzersiz",
+ "room.close_gap": "Boşluğu kapat",
+ "room.close_gap_tip": "Buraya bir oda ayırma çizgisi ekler"
 }

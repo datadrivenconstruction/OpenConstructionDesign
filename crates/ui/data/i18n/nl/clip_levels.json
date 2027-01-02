@@ -8,6 +8,7 @@
  "clip.why.rebar": "Staven horen bij hun host: kopieer de host met de staven mee, of verplaats de staven met Andere host…",
  "clip.why.refs": "Een maatvoering heeft de elementen nodig die hij meet: kopieer ze samen ermee",
  "clip.why.rooms": "Een zone is een lijst van ruimten: kopieer de ruimten ervan samen ermee",
+ "clip.why.taken": "Dezelfde elementen staan daar al; er is niets toegevoegd",
  "clip.why.same_level": "De elementen staan al op deze verdieping: kies een andere",
  "clip.why.view": "Een annotatie van een doorsnede of blad blijft in zijn aanzicht",
  "clip.why.area": "Oppervlakken die een ander oppervlak van hetzelfde schema zouden overlappen, zijn weggelaten"

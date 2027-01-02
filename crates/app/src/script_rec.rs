@@ -207,6 +207,18 @@ mod tests {
         a.ed.run_ops(env).unwrap();
     }
 
+    /// What is refused is not in the script of a recording.
+    #[test]
+    fn a_refused_envelope_is_not_recorded() {
+        let mut a = app();
+        assert!(a.run("mgr.record") && recording());
+        wall(&mut a, 0.0);
+        let env = a.ed.wall_envelope(&[(v2(0.0, 9.0), v2(4.0, 9.0))]).unwrap();
+        assert!(a.ed.run_ops_if(env, &mut |_| Err(ddc_model::Error::Invalid("no".into()))).is_err());
+        assert_eq!(REC.with(|r| r.borrow().as_ref().map(|r| r.taken.len())), Some(1));
+        REC.with(|r| *r.borrow_mut() = None);
+    }
+
     /// While a recording runs the window shows it, and its stop ends the recording.
     #[test]
     fn a_running_recording_shows_in_the_window_with_its_stop() {

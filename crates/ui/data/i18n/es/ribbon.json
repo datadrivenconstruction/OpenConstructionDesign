@@ -6,5 +6,7 @@
  "ribbon.types.wall": "Tipos de muro",
  "ribbon.types.door": "Tipos de puerta",
  "ribbon.types.window": "Tipos de ventana",
- "ribbon.types.none": "Este proyecto aún no tiene tipos"
+ "ribbon.types.none": "Este proyecto aún no tiene tipos",
+ "ribbon.types.no_size": "El tipo {name} aún no tiene medidas: los elementos nuevos toman {size}",
+ "ribbon.types.gone": "El tipo {name} ya no está en el proyecto: la herramienta usa ahora {other}"
 }

@@ -9,7 +9,7 @@
   "one": "# greška",
   "other": "# grešaka"
  },
- "ms.failed": "Provjere nisu mogle biti pokrenute.",
+ "ms.failed": "Provjere nisu mogle biti pokrenute. Pokušajte ponovno; ako se ponovi, prijavite iz Pomoći.",
  "ms.faults": "Greške modela",
  "ms.findings": {
   "one": "# nalaz",

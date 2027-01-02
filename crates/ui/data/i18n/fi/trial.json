@@ -3,5 +3,5 @@
  "trial.field.distance": "Etäisyys",
  "trial.field.target": "Elementti",
  "trial.refused": "{field}: {reason}. Muuta se, jotta voidaan käyttää",
- "trial.preview_off": "Esikatselu pois: malli on liian suuri"
+ "trial.preview_off": "Esikatselu keskeytetty: sen laskeminen kesti {ms} ms"
 }

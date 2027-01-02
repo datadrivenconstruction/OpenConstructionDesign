@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Không phải chiều dài: giá trị cũ được giữ nguyên. Nhập số kèm đơn vị tùy chọn, ví dụ 2500 hoặc 8'-2\"",
+ "units.err.tiny": "{v} rất nhỏ. Nếu đúng ý bạn, hãy viết đơn vị sau số ({a} hoặc {b})",
+ "units.err.two_readings": "Có thể đọc theo hai cách: điểm {a} hoặc chiều dài {b}. Gõ ; giữa các tọa độ",
  "ui.scale.set": "Tỷ lệ giao diện: {pct}%",
  "cmd.ui.scale_up": "Tăng tỷ lệ giao diện",
  "cmd.ui.scale_down": "Giảm tỷ lệ giao diện"

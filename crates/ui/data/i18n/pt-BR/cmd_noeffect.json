@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: esta categoria está oculta na vista, então os novos elementos não aparecerão. Ative-a na visibilidade da vista.",
  "cmd_noeffect.isolated": "{name}: a vista mostra só elementos isolados, então os novos não aparecerão. Primeiro redefina a ocultação temporária.",
  "cmd_noeffect.filtered": "Não selecionado: o filtro de seleção ignora esta categoria. Altere o filtro na barra de status.",
- "cmd_noeffect.skip_pinned": "Não selecionado: o elemento está fixado. Permita selecionar itens fixados na barra de status."
+ "cmd_noeffect.skip_pinned": "Não selecionado: o elemento está fixado. Permita selecionar itens fixados na barra de status.",
+ "cmd_noeffect.wall_of_level": "Esta parede pertence ao nível {level}: clique nela de novo para abrir esse nível"
 }

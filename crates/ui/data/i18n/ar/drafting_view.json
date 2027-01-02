@@ -22,7 +22,7 @@
  "drafting_view.deleted": "تم حذف منظر الرسم “{name}”",
  "drafting_view.err": "منظر الرسم: {e}",
  "drafting_view.name_taken": "يوجد منظر رسم باسم “{name}” بالفعل",
- "drafting_view.name_empty": "لا يمكن أن يكون الاسم فارغاً",
+ "drafting_view.name_empty": "لا يمكن أن يكون الاسم فارغاً. اكتب اسماً.",
  "drafting_view.stale": "تم، لكن لم يُحدَّث المنظر: {e}",
  "drafting_view.delete_ask": "حذف “{name}” و{n} من تعليقاته؟",
  "drafting_view.delete_yes": "حذف",

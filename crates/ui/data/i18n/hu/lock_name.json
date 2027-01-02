@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Lássák a kollégák, kinél van megnyitva a fájl?",
+ "lock_name.note": "A nevet mindenki elolvashatja, aki hozzáfér a mappához.",
+ "lock_name.show": "Megjelenítés",
+ "lock_name.hide": "Ne jelenjen meg",
+ "lock_name.field": "Az Ön neve",
+ "settings.lock_name": "Név a megosztott mappákban",
+ "settings.lock_name_desc": "A kollégák látják, kinél van megnyitva egy projekt. A név a projektfájl mellett áll, amíg a fájl nyitva van; mindenki elolvashatja, aki hozzáfér a mappához. Nélküle csak a számítógép nevét látják.",
+ "settings.lock_name_on": "Nevem megjelenítése"
+}

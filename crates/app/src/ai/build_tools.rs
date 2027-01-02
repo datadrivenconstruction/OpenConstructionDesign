@@ -151,7 +151,8 @@ pub fn place_foundation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
                 for v in list {
                     let id = ref_id(v, "walls", "wall")?;
                     if !all.contains(&id) {
-                        return Err(not_found("wall", id, "it is not on that level; query_elements with cat wall lists them"));
+                        let hint = format!("it is not on that level; {} lists them", super::advice::rows_call("wall"));
+                        return Err(not_found("wall", id, &hint));
                     }
                     out.push(id);
                 }

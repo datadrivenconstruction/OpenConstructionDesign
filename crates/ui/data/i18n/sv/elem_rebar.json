@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Armeringen följer sin värd: flytta eller kopiera värden i stället",
  "elem.no.axis_host": "Den analytiska axeln följer sin värdstomdel: ändra värden, eller förskjut ändarna i panelen",
  "elem.axis.nothing_to_delete": "Denna axel följer redan sin värd, det finns inget att ta bort",
- "elem.axis.no_adjust": "Denna stomdel kan inte justeras",
+ "elem.axis.no_adjust": "Denna stomdel kan inte justeras. Välj ett annat element.",
  "elem.axis.adjust": "Justering av axel",
  "elem.axis.state": "Tillstånd",
  "elem.axis.adjusted": "Justerad",

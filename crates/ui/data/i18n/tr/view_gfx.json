@@ -191,5 +191,7 @@
  "view_props.template_tip": "Bir şablon bazı özellikleri denetler: “(şablon)” olarak görünür ve şablonda değiştirilir",
  "view_props.by_template": "{value} (şablon)",
  "view_props.refused": "Görünüm özellikleri değiştirilmedi: {why}",
- "view_gfx.cat.group": "Gruplar"
+ "view_gfx.cat.group": "Gruplar",
+ "view_gfx.tpl.save_first": "Önce şablonu kaydedin: kaydedilmemiş değişiklikleri var.",
+ "view_gfx.tpl.applied_locked": "Uygulandı. Bağlı şablonun kilitlediği ayarları koruyan görünüm sayısı: {n}."
 }

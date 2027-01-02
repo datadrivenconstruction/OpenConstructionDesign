@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "أفضل توازن",
  "ai.cmp.show": "عرض",
  "ai.cmp.apply": "تطبيق",
- "ai.cmp.apply_unavailable": "لا يمكن تطبيق هذا الخيار بعد",
+ "ai.cmp.apply_unavailable": "لا يمكن تطبيق هذا الخيار بعد. اطلب خياراً جديداً.",
  "ai.tab.options": "الخيارات",
  "ai.cmp.discard": "تجاهل",
  "ai.cmp.rejected": "مُتجاهَل",

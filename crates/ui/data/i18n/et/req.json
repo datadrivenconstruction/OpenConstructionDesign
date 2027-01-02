@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Ekspordi aruanne…",
  "req.exported": "Aruanne salvestatud",
- "req.failed": "Kontrolli ei saanud käivitada.",
+ "req.failed": "Kontrolli ei saanud käivitada. Proovige uuesti; kui see kordub, teatage abimenüü kaudu.",
  "req.fix": "Loo parandusmustand ({n})",
  "req.fix_prompt": "{n} väärtust ei vasta teabe nõuetele ja neil on automaatne parandus. Käivita check_requirements, koosta apply_fix parandatavate leidude jaoks ja loetle ülejäänud käsitsi tehtavad. Elemendid: {els}",
  "req.fix_tip": "Tehisintellekti assistent koostab automaatsed parandused; midagi ei muutu enne, kui kaardi rakendad",

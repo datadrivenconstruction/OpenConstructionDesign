@@ -81,6 +81,8 @@ pub enum JoinMode {
     Unjoin,
     /// Swaps which element of each joined pair cuts the other.
     Switch,
+    /// Makes wall pieces of one line or circle one wall.
+    OneWall,
 }
 
 impl ModifyAct {
@@ -107,6 +109,7 @@ impl ModifyAct {
             ModifyAct::Join(JoinMode::Join) => "mod.join",
             ModifyAct::Join(JoinMode::Unjoin) => "mod.unjoin",
             ModifyAct::Join(JoinMode::Switch) => "mod.switch_join",
+            ModifyAct::Join(JoinMode::OneWall) => "mod.unite",
             ModifyAct::MakeFamily { .. } => "mod.family_make",
             ModifyAct::RepeatStorey { .. } => "edit.paste_levels",
             ModifyAct::Group { .. } => "mod.group",
@@ -252,6 +255,8 @@ pub enum ToolAct {
     EditCircuit { id: i64, change: crate::circuit_edit::Change },
     /// A category shown or hidden in one view, as the visibility window does.
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
+    /// Elements hidden in one view; no rows: everything hidden there is shown again.
+    ViewHidden { view: ddc_model::ViewKey, rows: Vec<(String, i64)> },
     /// A view's crop region; `None` clears it. `part`: the dependent view of that plan it is set on.
     ViewCrop { view: ddc_model::ViewKey, part: Option<i64>, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     /// A saved 3D view added, or the one of that name replaced.
@@ -409,6 +414,7 @@ pub enum ToolStep {
     MepFitting(crate::fitting_insert::Fit),
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
+    ViewHidden { view: ddc_model::ViewKey, rows: Vec<(String, i64)> },
     ViewCrop { view: ddc_model::ViewKey, part: Option<i64>, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     View3dSave(Box<ddc_model::View3dSpec>),
     View3dDelete(i64),
@@ -868,9 +874,16 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
         }
         ModifyAct::Join(mode) => {
             match mode {
-                JoinMode::Join => m.join_selected(rows)?,
-                JoinMode::Unjoin => m.unjoin_selected(rows)?,
-                JoinMode::Switch => m.switch_joins(rows)?,
+                JoinMode::Join => m.join_selected(rows).map(|_| ())?,
+                JoinMode::Unjoin => m.unjoin_selected(rows).map(|_| ())?,
+                JoinMode::Switch => m.switch_joins(rows).map(|_| ())?,
+                JoinMode::OneWall => {
+                    if let Some(r) = rows.iter().find(|r| r.0 != "wall") {
+                        return Err(Error::Invalid(format!("{} {} is not a wall; one_wall takes walls only", r.0, r.1)));
+                    }
+                    let ids: Vec<i64> = rows.iter().map(|r| r.1).collect();
+                    m.unite_walls(&ids)?;
+                }
             };
             vec![]
         }
@@ -910,6 +923,7 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             }
             let clip = m.clip_copy_at(rows, base)?;
             let rep = m.clip_paste_levels(&clip, &made)?;
+            super::paste_skips::note_demolished(&rep);
             // the new levels and every pasted copy are what this step created
             let copies = rep.created.iter().filter_map(|(t, id)| {
                 let t = super::sets::norm_cat(cat_of_table(t)).map(super::sets::table_of)?;
@@ -1051,6 +1065,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                     Host::New(i) => walls[*i],
                     Host::Existing(id) => *id,
                 };
+                m.opening_under_top(wall, None, spec)?;
                 made.push(("opening", m.add_opening(wall, spec)?));
             }
             Ok(made)
@@ -1140,6 +1155,14 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::ViewVisibility { view, category, visible } => {
             m.set_view_category_visible(*view, category, *visible)?;
+            Ok(vec![])
+        }
+        ToolStep::ViewHidden { view, rows } => {
+            if rows.is_empty() {
+                m.show_in_view(*view)?;
+            } else {
+                m.hide_in_view(*view, rows)?;
+            }
             Ok(vec![])
         }
         ToolStep::ViewCrop { view, part, crop, far } => {
@@ -1260,7 +1283,9 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 Ok(v)
             };
             let before = ids(m)?;
+            m.take_loose_copies();
             crate::modify_tools::distribute::apply(m, *opening, *n, *mode, *link)?;
+            super::paste_skips::note_loose(&m.take_loose_copies());
             Ok(ids(m)?.into_iter().filter(|id| !before.contains(id)).map(|id| ("opening", id)).collect())
         }
         ToolStep::RoomLoads { rooms } => {
@@ -2090,6 +2115,7 @@ pub fn compile_tool(
         ToolAct::ViewVisibility { view, category, visible } => {
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }
+        ToolAct::ViewHidden { view, rows } => ToolStep::ViewHidden { view: *view, rows: rows.clone() },
         ToolAct::ViewCrop { view, part, crop, far } => ToolStep::ViewCrop { view: *view, part: *part, crop: *crop, far: *far },
         ToolAct::View3dSave(s) => ToolStep::View3dSave(s.clone()),
         ToolAct::View3dDelete(id) => ToolStep::View3dDelete(*id),

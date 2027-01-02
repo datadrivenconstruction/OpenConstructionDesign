@@ -19,7 +19,7 @@ use std::path::Path;
 use regex::Regex;
 use roxmltree::{Document, Node};
 
-pub use eval::{check, check_facts, Fail, Reason, Report, SpecResult};
+pub use eval::{check, check_facts, check_steps, Fail, Kept, Reason, Report, SpecResult, State, Step};
 
 /// Where the project's IDS is kept (name and text), so a later check needs no file.
 pub const KEY: &str = "checks.ids";
@@ -94,6 +94,32 @@ pub struct Spec {
 pub struct Ids {
     pub title: String,
     pub specs: Vec<Spec>,
+}
+
+impl Val {
+    /// Whether a set name asked for like this can be one of quantities.
+    fn names_quantities(&self) -> bool {
+        let named = |s: &String| {
+            let s = s.to_ascii_lowercase();
+            s.starts_with("qto_") || s.contains("quantit")
+        };
+        match self {
+            Val::Simple(s) => named(s),
+            Val::Restr(r) if r.enums.is_empty() => {
+                let common = |p: &(String, Regex)| p.0.starts_with("Pset_") && !p.0.contains('|');
+                r.patterns.is_empty() || !r.patterns.iter().all(common)
+            }
+            Val::Restr(r) => r.enums.iter().any(named),
+        }
+    }
+}
+
+impl Ids {
+    /// Whether a facet can name a quantity: only then is the export needed to check a model.
+    pub fn asks_quantities(&self) -> bool {
+        let asks = |f: &Facet| matches!(f, Facet::Property { set, .. } if set.names_quantities());
+        self.specs.iter().any(|s| s.applicability.iter().chain(s.requirements.iter().map(|r| &r.0)).any(asks))
+    }
 }
 
 fn local<'a>(n: &Node<'a, '_>) -> &'a str {
@@ -314,5 +340,7 @@ pub fn stored(m: &ddc_model::Model) -> Result<Option<(String, String)>, String> 
 mod conformance;
 #[cfg(test)]
 mod ifc_tests;
+#[cfg(test)]
+mod qto_tests;
 #[cfg(test)]
 mod tests;

@@ -19,7 +19,7 @@
  "versions.confirm.body": "プロジェクトファイルは {time} のバージョンに置き換えられ、開き直されます。現在のファイルは先にバージョンとして保存されるため、それを復元すれば元に戻せます。",
  "versions.restored": "{time} のバージョンを復元しました。以前のファイルはバージョンとして保存されています",
  "versions.restore_failed": "バージョンを復元できませんでした: {e}",
- "versions.not_found": "そのバージョンはもう保存されていません",
+ "versions.not_found": "そのバージョンはもう保存されていません。別のバージョンを選んでください。",
  "versions.list_failed": "バージョンを読み込めませんでした: {e}",
  "versions.pair": "{newer} と {older} の比較",
  "versions.why.no_file": "まだ保存されたファイルがありません。バージョンは最初の保存から保存されます",

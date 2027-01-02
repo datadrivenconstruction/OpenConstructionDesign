@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Použít je, nebo je zahodit?",
  "draw_quality.halftone": "{category} polotón",
  "draw_quality.styles.name": "Styly čar",
- "draw_quality.styles.other_level": "Neuložené úpravy stylů podlaží {level}: použijte je nebo je vraťte, abyste mohli upravit toto podlaží."
+ "draw_quality.styles.other_level": "Neuložené úpravy stylů podlaží {level}: použijte je nebo je vraťte, abyste mohli upravit toto podlaží.",
+ "draw_quality.range.other_level": "Neuložený rozsah pohledu podlaží {level}: použijte ho nebo vraťte, abyste mohli upravit toto podlaží."
 }

@@ -11,5 +11,6 @@
  "text_style.bad_number": "Masukkan angka dari {min} sampai {max}",
  "text_style.tip.next_ring": "Tutup kontur ini dan mulai kontur lain di area yang sama",
  "text_style.tip.edit_text": "Edit teks di tempat",
- "text_style.tip.add_leader": "Tambahkan garis pemimpin ke teks ini"
+ "text_style.tip.add_leader": "Tambahkan garis pemimpin ke teks ini",
+ "text_style.tip.drop_leader": "Hapus garis pemimpin dari teks ini"
 }

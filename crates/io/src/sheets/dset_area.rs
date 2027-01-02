@@ -144,7 +144,24 @@ fn all_areas(r: &AreaReport, text: Text, units: LengthUnits) -> Table {
 /// The area schedule of the model; no rooms: an empty table.
 pub fn areas(m: &Model, text: Text, units: LengthUnits) -> Result<Table, SheetError> {
     let pack = project_pack(m, text)?;
-    Ok(area_table(&m.area_report(&pack).map_err(me)?, text, units))
+    let mut t = area_table(&m.area_report(&pack).map_err(me)?, text, units);
+    let out = m.rooms_not_counted().map_err(me)?;
+    let sep = text("dset.area.decimal");
+    let (_, per) = area_in(units, text);
+    // columns: storey, use, rooms, net, and what the method counts
+    let width = t.header.len();
+    let mut row = |storey: &str, what: String, rooms: usize, area: f64| {
+        let mut r = vec![storey.to_string(), what, rooms.to_string(), num(area * per, &sep)];
+        r.resize(width, String::new());
+        t.rows.push(r);
+    };
+    if !out.is_empty() && width >= 4 {
+        row("", text("area_scheme.not_counted"), out.len(), out.iter().map(|o| o.area).sum());
+        for o in &out {
+            row(&o.level_name, format!("{} {}", o.number, o.name).trim().to_string(), 1, o.area);
+        }
+    }
+    Ok(t)
 }
 
 pub(super) fn finish_name(id: &str, text: Text) -> String {
@@ -174,11 +191,11 @@ pub fn finishes(m: &Model, text: Text, units: LengthUnits) -> Result<Table, Shee
     let sep = text("dset.area.decimal");
     let (unit, per) = area_in(units, text);
     let header: Vec<String> = [
-        "storey", "number", "name", "floor", "walls", "ceiling", "floor_area", "wall_area", "basis",
+        "storey", "number", "name", "floor", "walls", "ceiling", "floor_area", "wall_area", "openings", "wall_net", "basis",
     ]
     .iter()
     .map(|k| match *k {
-        "floor_area" | "wall_area" => titled_in(text(&format!("dset.finish.col.{k}")), &unit, units),
+        "floor_area" | "wall_area" | "openings" | "wall_net" => titled_in(text(&format!("dset.finish.col.{k}")), &unit, units),
         _ => text(&format!("dset.finish.col.{k}")),
     })
     .collect();
@@ -201,6 +218,8 @@ pub fn finishes(m: &Model, text: Text, units: LengthUnits) -> Result<Table, Shee
                 finish_name(&f.ceiling, text),
                 num(f.floor_area * per, &sep),
                 num(f.wall_area * per, &sep),
+                num(f.openings_area * per, &sep),
+                num((f.wall_area - f.openings_area) * per, &sep),
                 text(&format!("dset.finish.basis.{basis}")),
             ]
         })
@@ -258,8 +277,9 @@ pub fn scheme(m: &Model, key: &str, text: Text, units: LengthUnits) -> Result<Op
         return Ok(Some(Table { title: text("area_scheme.title"), ..Table::default() }));
     };
     let levels = m.scheme_report(&title).map_err(me)?;
+    let out = m.rooms_not_counted().map_err(me)?;
     let mut t = Table { title, ..Table::default() };
-    if levels.is_empty() {
+    if levels.is_empty() && out.is_empty() {
         return Ok(Some(t));
     }
     let sep = text("dset.area.decimal");
@@ -289,14 +309,54 @@ pub fn scheme(m: &Model, key: &str, text: Text, units: LengthUnits) -> Result<Op
     }
     let (drawn, counted) = levels.iter().fold((0.0, 0.0), |s, l| (s.0 + l.drawn(), s.1 + l.counted()));
     sum(&mut t, "", drawn, counted);
+    let mut left = |storey: &str, what: String, v: f64| {
+        t.rows.push(vec![String::new(), storey.into(), what, area(v), String::new(), String::new()]);
+        t.swatches.push(Swatch::None);
+    };
+    if !out.is_empty() {
+        let what = format!("{}: {}", text("area_scheme.not_counted"), out.len());
+        left("", what, out.iter().map(|o| o.area).sum());
+        for o in &out {
+            left(&o.level_name, format!("{} {}", o.number, o.name).trim().to_string(), o.area);
+        }
+    }
     Ok(Some(t))
 }
 
 /// The DIN 277 schedule of the model; no rooms and no outline: an empty table.
 pub fn din277(m: &Model, text: Text, units: LengthUnits) -> Result<Table, SheetError> {
     let r = m.area_plan_report().map_err(me)?;
-    if r.levels.is_empty() {
-        return Ok(Table { title: text("area_plan.title"), header: vec![], rows: vec![], swatches: vec![] });
+    let out = m.rooms_not_counted().map_err(me)?;
+    let sep = text("dset.area.decimal");
+    let (unit, per) = area_in(units, text);
+    // a storey of nothing but courtyards has no column, its rooms are listed all the same
+    let mut t = if !r.levels.is_empty() {
+        din277_table(&r, text, units)
+    } else {
+        let header = if out.is_empty() {
+            vec![]
+        } else {
+            vec![text("area_plan.col.category"), format!("{}, {unit}", text("area_plan.col.total"))]
+        };
+        Table { title: text("area_plan.title"), header, rows: vec![], swatches: vec![] }
+    };
+    let label = text("area_scheme.not_counted");
+    // one row each: its area under its storey and in the building column
+    let mut row = |what: String, level: Option<i64>, area: f64| {
+        let v = num(area * per, &sep);
+        let mut cells = vec![what];
+        cells.extend(r.levels.iter().map(|l| match level {
+            Some(id) if id == l.level => v.clone(),
+            _ => String::new(),
+        }));
+        cells.push(v.clone());
+        t.rows.push(cells);
+    };
+    if !out.is_empty() {
+        row(format!("{label}: {}", out.len()), None, out.iter().map(|o| o.area).sum());
+        for o in &out {
+            row(format!("{label}: {}", format!("{} {}", o.number, o.name).trim()), Some(o.level), o.area);
+        }
     }
-    Ok(din277_table(&r, text, units))
+    Ok(t)
 }

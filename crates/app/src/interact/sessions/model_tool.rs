@@ -6,7 +6,7 @@ use crate::editor::Editor;
 use crate::interact::{Cx, End, Hint, Input, Interaction, Preview, Scope, Step, ToolId, ToolSession};
 use crate::tools::{Active, Rec};
 use crate::wall_tool::Mode;
-use ddc_geom::V2;
+use ddc_geom::{v2, V2};
 use ddc_model::refusal::{Refusal, RefusalCode};
 
 pub struct ModelToolSession {
@@ -150,13 +150,24 @@ impl Editor {
         if self.model_tool().is_some() {
             return vec![];
         }
-        if let Some(t) = &self.mass {
-            return self.tool.chain_preview(&t.pts);
+        let cursor = self.wall_snapped();
+        let (pts, typed) = match (&self.mass, crate::solid_tools::chain()) {
+            (Some(t), _) if t.cmd == crate::mass_tools::Cmd::Freeform && t.pts.len() == 1 => {
+                // two corners span a rectangle, not a line
+                let (a, b) = (t.pts[0], t.typed_to(cursor).unwrap_or(cursor));
+                let ring = [a, v2(b.x, a.y), b, v2(a.x, b.y), a];
+                return ring.windows(2).map(|w| (w[0], w[1])).filter(|s| (s.1 - s.0).len() > 1e-9).collect();
+            }
+            (Some(t), _) => (t.pts.clone(), t.typed_to(cursor)),
+            (None, Some(pts)) => (pts, crate::solid_tools::typed_to(self)),
+            (None, None) => return self.tool.preview_in(self.ix.draft()),
+        };
+        let mut s = self.tool.chain_preview(&pts);
+        if let (Some(q), Some(&last), false) = (typed, pts.last(), s.is_empty()) {
+            s.truncate(pts.len() - 1);
+            s.push((last, q));
         }
-        match crate::solid_tools::chain() {
-            Some(pts) => self.tool.chain_preview(&pts),
-            None => self.tool.preview_in(self.ix.draft()),
-        }
+        s
     }
 
     /// Arc or spline draft of the chain drawing now; a model tool draws its own.
@@ -179,9 +190,12 @@ impl Editor {
     pub fn reset_draft(&mut self) {
         if let Some(a) = self.model_tool_mut() {
             a.pts.pop();
+            a.slopes.truncate(a.pts.len());
+            crate::tools::mep::taken_back(a);
             self.wall_draft_mut().input.clear();
             return;
         }
+        self.drop_side();
         self.tool.reset_in(self.ix.draft_mut());
     }
 }

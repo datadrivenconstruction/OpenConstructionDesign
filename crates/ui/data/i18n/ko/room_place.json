@@ -4,5 +4,13 @@
  "room_place.placed": "배치된 룸: {n}. 이미 룸이 있던 영역: {m}. 건너뛴 열린 루프: {k}",
  "room_place.all_had": "배치된 항목 없음: 닫힌 영역 {m}개에 이미 룸이 있습니다. 건너뛴 열린 루프: {k}",
  "room_place.none": "배치된 항목 없음: 레벨에 닫힌 벽 영역이 없습니다",
- "room_place.none_open": "배치된 항목 없음: 레벨에 닫힌 벽 영역이 없습니다. 건너뛴 열린 루프: {k}"
+ "room_place.none_open": "배치된 항목 없음: 레벨에 닫힌 벽 영역이 없습니다. 건너뛴 열린 루프: {k}",
+ "room_number.along": "경로를 따라 번호 매기기",
+ "room_number.hint": "방을 순서대로 클릭한 다음 Enter를 누르세요",
+ "room_number.done": "번호를 매긴 방: {n}",
+ "room_number.none": "경로가 어떤 방에도 들어가지 않습니다",
+ "room_number.first": "첫 번호는 숫자로 끝나야 합니다(예: A-01).",
+ "room_number.per_level": "레벨별 고유",
+ "room.close_gap": "틈 닫기",
+ "room.close_gap_tip": "여기에 실 경계선을 추가합니다"
 }

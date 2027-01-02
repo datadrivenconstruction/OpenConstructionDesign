@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Meilleur compromis",
  "ai.cmp.show": "Afficher",
  "ai.cmp.apply": "Appliquer",
- "ai.cmp.apply_unavailable": "Cette option ne peut pas encore être appliquée",
+ "ai.cmp.apply_unavailable": "Cette option ne peut pas encore être appliquée. Demandez une nouvelle variante.",
  "ai.tab.options": "Options",
  "ai.cmp.discard": "Rejeter",
  "ai.cmp.rejected": "Rejetée",

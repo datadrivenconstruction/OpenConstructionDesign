@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "rasters",
  "xlsx_scope.nothing_selected": "Niets is geselecteerd: selecteer eerst elementen of kies een ander bereik.",
  "xlsx_scope.no_categories": "Vink minstens één categorie aan.",
- "xlsx_scope.no_level": "De actieve verdieping is niet gevonden.",
+ "xlsx_scope.no_level": "De actieve verdieping is niet gevonden. Kies een niveau en exporteer opnieuw.",
  "xlsx_scope.export": "Exporteren",
  "xlsx_scope.preview_scope": "Geëxporteerd bereik: {scope}. Elementen daarbuiten worden nooit gewijzigd of verwijderd."
 }

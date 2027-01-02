@@ -12,5 +12,6 @@
  "area_scheme.empty": "لا توجد مساحات في هذا المستوى بعد. ارسم الأولى.",
  "hint.scheme_area.first": "النقطة الأولى لمحيط المساحة",
  "hint.scheme_area.pick": "انقر داخل محيط جدران مغلق لإنشاء المساحة",
- "tool.scheme_area": "مساحة في المخطط"
+ "tool.scheme_area": "مساحة في المخطط",
+ "area_scheme.not_counted": "غير محتسبة (فناء، فراغ)"
 }

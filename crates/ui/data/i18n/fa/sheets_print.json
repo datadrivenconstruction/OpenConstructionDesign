@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "توقف",
  "sheets.print.build_stopped": "ساخت صفحه متوقف شد",
  "sheets.print.retry": "دوباره بساز",
- "sheets.print.build_failed": "پیش‌نمایش ساخته نشد"
+ "sheets.print.build_failed": "پیش‌نمایش ساخته نشد",
+ "sheets.print.not_to_scale": "بدون مقیاس",
+ "sheets.print.fitted": "با {pct} % در {paper} جا داده شد: مقیاس‌های نوشته‌شده روی برگه‌ها را نمی‌توان روی این چاپ اندازه گرفت.",
+ "sheets.print.tiles": "حفظ 100 % و تقسیم روی چند صفحه",
+ "sheets.print.tiled": "در 100 %: {n} صفحهٔ {paper} با همپوشانی {mm} میلی‌متر.",
+ "sheets.print.own_paper": "چاپ روی کاغذ خود برگه",
+ "sheets.print.ink": "رنگ‌ها",
+ "sheets.print.ink_grey": "خاکستری",
+ "sheets.print.ink_black": "سیاه و سفید"
 }

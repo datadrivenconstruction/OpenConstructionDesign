@@ -21,7 +21,7 @@ use ddc_model::{Model, UnderlayRow};
 use ddc_ui::notify::Level;
 use serde_json::{json, Value};
 
-use super::{Drawing, Drawings, LayerState};
+use super::{keep::Kept, Drawing, Drawings, LayerState};
 use crate::shell::EditorApp;
 
 /// Encoded geometry key: edit generation, primitive count and list version. The version is
@@ -47,6 +47,8 @@ pub struct Stored {
     hashes: HashMap<u64, Option<String>>,
     /// Encoded geometry by drawing id.
     blobs: HashMap<u64, (BlobKey, Arc<Vec<u8>>)>,
+    /// What [`Kept::to_json`] gave, by drawing id.
+    kept: HashMap<u64, (BlobKey, Option<Value>)>,
 }
 
 /// FNV-1a 64 of a file, hex; `None` when it cannot be read.
@@ -67,8 +69,9 @@ pub fn file_hash(p: &Path) -> Option<String> {
     Some(format!("{h:016x}"))
 }
 
-fn layers_json(ls: &[LayerState]) -> String {
-    let v: Vec<Value> = ls
+/// The layer states; the first one carries what an exchange needs to know of the drawing.
+fn layers_json(ls: &[LayerState], kept: Option<Value>) -> String {
+    let mut v: Vec<Value> = ls
         .iter()
         .map(|l| {
             json!({
@@ -82,7 +85,15 @@ fn layers_json(ls: &[LayerState]) -> String {
             })
         })
         .collect();
+    if let (Some(Value::Object(o)), Some(k)) = (v.first_mut(), kept) {
+        o.insert("kept".into(), k);
+    }
     Value::Array(v).to_string()
+}
+
+fn stored_kept(layers: &str) -> Option<Value> {
+    let v: Vec<Value> = serde_json::from_str(layers).ok()?;
+    v.first()?.get("kept").cloned()
 }
 
 fn rgb(v: &Value) -> Option<[u8; 3]> {
@@ -120,7 +131,7 @@ fn item_sig(d: &Drawing) -> u64 {
     for l in &d.layers {
         (&l.name, l.visible, l.frozen, l.file_color, l.color, l.halftone, l.count).hash(&mut h);
     }
-    (d.gen, blob::entity_count(&d.u)).hash(&mut h);
+    (d.gen, blob::entity_count(&d.u), d.kept.page).hash(&mut h);
     h.finish()
 }
 
@@ -181,6 +192,14 @@ impl Drawings {
         &self.store.unloaded
     }
 
+    /// Put `hash` in place of the known source hash of drawing `id` and return that one.
+    pub(super) fn source_hash(&mut self, id: u64, hash: Option<Option<String>>) -> Option<Option<String>> {
+        match hash {
+            Some(h) => self.store.hashes.insert(id, h),
+            None => self.store.hashes.remove(&id),
+        }
+    }
+
     fn row(&mut self, k: usize) -> UnderlayRow {
         let version = self.version;
         let d = &self.list[k];
@@ -200,6 +219,14 @@ impl Drawings {
                 b
             }
         };
+        let kept = match self.store.kept.get(&d.id) {
+            Some((v, j)) if *v == key => j.clone(),
+            _ => {
+                let j = d.kept.to_json(d);
+                self.store.kept.insert(d.id, (key, j.clone()));
+                j
+            }
+        };
         UnderlayRow {
             name: d.name.clone(),
             source: d.path.as_ref().map(|p| p.display().to_string()),
@@ -212,7 +239,7 @@ impl Drawings {
             halftone: d.halftone,
             on_sheets: d.on_sheets,
             print_grey: d.print_grey,
-            layers: layers_json(&d.layers),
+            layers: layers_json(&d.layers, kept),
             entities: n as i64,
             geom: (*geom).clone(),
         }
@@ -222,6 +249,7 @@ impl Drawings {
     pub fn rows(&mut self) -> Vec<UnderlayRow> {
         let live: HashSet<u64> = self.list.iter().map(|d| d.id).collect();
         self.store.blobs.retain(|id, _| live.contains(id));
+        self.store.kept.retain(|id, _| live.contains(id));
         let mut out: Vec<UnderlayRow> = (0..self.list.len()).map(|k| self.row(k)).collect();
         out.extend(self.store.unloaded.iter().cloned());
         out
@@ -261,6 +289,8 @@ impl Drawings {
             .enumerate()
             .map(|(k, l)| (l.name.clone(), k))
             .collect();
+        let offset = ddc_geom::v2(r.offset.0, r.offset.1);
+        let kept = Kept::from_json(stored_kept(&r.layers).as_ref(), &u, r.unit, offset, r.rot);
         Ok(Drawing {
             id: self.new_id(),
             name: r.name.clone(),
@@ -268,7 +298,7 @@ impl Drawings {
             level: r.level,
             u,
             unit: r.unit,
-            offset: ddc_geom::v2(r.offset.0, r.offset.1),
+            offset,
             rot: r.rot,
             layers,
             visible: r.visible,
@@ -282,6 +312,7 @@ impl Drawings {
             saved_gen: 0,
             next_gen: 0,
             parked: HashMap::new(),
+            kept,
         })
     }
 
@@ -310,7 +341,7 @@ impl Drawings {
                         _ => {}
                     }
                     self.store.hashes.insert(d.id, r.source_hash.clone());
-                    bytes.push((d.id, blob::entity_count(&d.u), r.geom));
+                    bytes.push((d.id, blob::entity_count(&d.u), r.geom, stored_kept(&r.layers)));
                     loaded.push(d);
                 }
                 Err(why) => {
@@ -324,7 +355,8 @@ impl Drawings {
         self.touch();
         // the stored bytes stand for the unchanged geometry: no encoding to rewrite it
         let version = self.version;
-        for (id, n, geom) in bytes {
+        for (id, n, geom, kept) in bytes {
+            self.store.kept.insert(id, ((0, n, version), kept));
             self.store.blobs.insert(id, ((0, n, version), Arc::new(geom)));
         }
         notes
@@ -613,7 +645,8 @@ mod tests {
         ds.list[0].layers[0].visible = !ds.list[0].layers[0].visible;
         assert!(ds.persist(&mut m).unwrap());
         assert!(m.underlays_written_since(head));
-        assert_eq!(m.underlays().unwrap()[0].layers, layers_json(&ds.list[0].layers));
+        let kept = json!({ "page": null });
+        assert_eq!(m.underlays().unwrap()[0].layers, layers_json(&ds.list[0].layers, Some(kept)));
     }
 
     /// A geometry edit that forgot to move the generation is still written: the list

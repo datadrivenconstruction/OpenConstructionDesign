@@ -505,7 +505,8 @@ fn box_3d(app: &EditorApp, keys: &[ElKey]) -> Option<Aabb> {
         .filter_map(|s| app.ed.element_range(s))
         .filter_map(|r| app.scene.bounds_of(r))
         .for_each(|b| all.union(&b));
-    (!all.is_empty()).then_some(all)
+    // in model metres, as `box_plan` gives it
+    (!all.is_empty()).then(|| app.ed.scene_origin().box_to_world(&all))
 }
 
 fn box_plan(ed: &Editor, keys: &[ElKey]) -> Option<Aabb> {

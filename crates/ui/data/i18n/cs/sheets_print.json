@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Zastavit",
  "sheets.print.build_stopped": "Vytváření stránky zastaveno",
  "sheets.print.retry": "Vytvořit znovu",
- "sheets.print.build_failed": "Náhled nelze vytvořit"
+ "sheets.print.build_failed": "Náhled nelze vytvořit",
+ "sheets.print.not_to_scale": "Není v měřítku",
+ "sheets.print.fitted": "Přizpůsobeno na {paper} v {pct} %: měřítka uvedená na listech na tomto tisku nelze odměřovat.",
+ "sheets.print.tiles": "Ponechat 100 % a rozdělit na více stránek",
+ "sheets.print.tiled": "Při 100 %: {n} stránek {paper} s přesahem {mm} mm.",
+ "sheets.print.own_paper": "Tisknout na formát listu",
+ "sheets.print.ink": "Barvy",
+ "sheets.print.ink_grey": "Odstíny šedi",
+ "sheets.print.ink_black": "Černobíle"
 }

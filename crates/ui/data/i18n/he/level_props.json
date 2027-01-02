@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "נמדד עד {name}, המפלס שמעל.",
  "level_props.level.plan_sheet": "יצירת גיליון תוכנית",
  "level_props.level.plan_sheet_tip": "מציב את תוכנית המפלס החדש בגיליון משלה. ביטול אחד מסיר את שניהם.",
+ "level_props.level.copy": "העתקת מה שנמצא על {name}",
  "level_props.sheets.pick": "יש לבחור מפלס אחד לפחות"
 }

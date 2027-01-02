@@ -4,6 +4,7 @@
 //! building design and drawings, where each value comes from, and the project's own value, which
 //! wins. Edits go through `run_op`.
 
+use crate::fault::Said as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -228,7 +229,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                     w.texts = d.fields.iter().map(|f| own_text(f, &cx)).collect();
                     w.cache = Some((at, Arc::new(d)));
                 }
-                Err(e) => w.msg = Some(e.to_string()),
+                Err(e) => w.msg = Some(crate::said(&e)),
             }
         }
         crate::ui_kit::Dialog::new("country.values", cat.t("country.title"), crate::ui_kit::DialogSize::Wide)
@@ -239,7 +240,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     for act in acts {
         match act {
             Act::Op(f) => {
-                w.msg = app.ed.run_op(f).err().map(|e| e.to_string());
+                w.msg = app.ed.run_op(f).err().map(|e| e.in_words());
                 // an edit that changed nothing must still show what is stored
                 w.cache = None;
             }
@@ -273,7 +274,7 @@ fn save_office(app: &mut EditorApp) {
     let text = match app.ed.model.own_country_values() {
         Ok(own) => office_text(&own),
         Err(e) => {
-            app.country_values.msg = Some(e.to_string());
+            app.country_values.msg = Some(crate::said(&e));
             return;
         }
     };
@@ -317,13 +318,13 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) 
     ui.horizontal_wrapped(|ui| {
         cx.text(ui, &cx.cat.t("hvac_values.country_label"), s.text_secondary);
         let width = cx.th.d().row * PICK_W;
-        if let Some(id) = pick(ui, cx.th, cx.cat, "country_values", &data.country, width) {
+        if let Some(id) = ddc_ui::widgets::field::in_row_named(&cx.cat.t("hvac_values.country_label"), || pick(ui, cx.th, cx.cat, "country_values", &data.country, width)) {
             acts.push(op(move |m| m.set_project_country(&id).map(|_| ())));
         }
         let names = Topic::ALL.map(|t| cx.cat.t(&format!("country.topic.{}", t.name())));
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let width = field::dropdown_want(ui, cx.th, &names, cx.th.d().row * PICK_W);
-        if widgets::dropdown(ui, cx.th, "country_topic", &mut w.topic, &names, Some(width)).changed() {
+        if ddc_ui::widgets::field::in_row_named(&cx.cat.t("country.title"), || widgets::dropdown(ui, cx.th, "country_topic", &mut w.topic, &names, Some(width))).changed() {
             w.msg = None;
         }
         let (save, tip) = (cx.cat.t("country.file_save"), cx.cat.t("country.file_save_tip"));
@@ -378,7 +379,7 @@ fn row(
         });
         column(ui, egui::Align::Min, row * VALUE_W, |ui| {
             if let Shape::Word(words) = f.field.shape {
-                word_pick(ui, cx, f, words, acts);
+                ddc_ui::widgets::field::in_row_named(&name, || word_pick(ui, cx, f, words, acts));
                 return;
             }
             let hint = match f.field.shape {

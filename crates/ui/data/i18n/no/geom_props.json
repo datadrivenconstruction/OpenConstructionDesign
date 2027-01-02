@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Glassfasader",
  "geom_props.kind.stair": "Trapper",
  "geom_props.kind.railing": "Rekkverk",
- "geom_props.kind.mep_run": "VVS-/elektrotraseer",
+ "geom_props.kind.mep_run": "MEP-løp",
  "geom_props.kind.room": "Rom",
  "geom_props.kind.mesh": "Importerte elementer",
  "geom_props.kind.mass": "Volumer",

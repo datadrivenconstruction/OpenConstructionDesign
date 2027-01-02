@@ -9,7 +9,7 @@
   "one": "# feil",
   "other": "# feil"
  },
- "ms.failed": "Kontrollene kunne ikke kjøres.",
+ "ms.failed": "Kontrollene kunne ikke kjøres. Prøv igjen; gjentar det seg, meld fra via Hjelp.",
  "ms.faults": "Modellfeil",
  "ms.findings": {
   "one": "# funn",

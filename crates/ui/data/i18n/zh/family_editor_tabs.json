@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "该参数未锁定到任何平面：无需解锁。",
+ "fe.ref.unresolved": "平面 {name} 的位置未知：请先修复族。未做任何更改。",
  "cmd.mgr.family_editor": "族编辑器",
  "cmd.mgr.family_new": "新建族",
  "cmd.mgr.family_flex": "柔性族",

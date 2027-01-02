@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Kollegen zeigen, wer diese Datei geöffnet hat?",
+ "lock_name.note": "Alle mit Zugriff auf den Ordner können den Namen lesen.",
+ "lock_name.show": "Anzeigen",
+ "lock_name.hide": "Nicht anzeigen",
+ "lock_name.field": "Ihr Name",
+ "settings.lock_name": "Name in gemeinsamen Ordnern",
+ "settings.lock_name_desc": "Kollegen sehen, wer ein Projekt geöffnet hat. Der Name steht neben der Projektdatei, solange sie geöffnet ist; alle mit Zugriff auf den Ordner können ihn lesen. Ohne ihn sehen sie nur den Namen des Computers.",
+ "settings.lock_name_on": "Meinen Namen anzeigen"
+}

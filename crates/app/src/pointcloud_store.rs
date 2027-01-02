@@ -159,7 +159,7 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
 }
 
 /// Reads the files of `unread` (the references listed as not read) off the window's thread.
-fn read(a: &mut EditorApp, unread: Vec<PointCloudRef>) {
+pub(super) fn read(a: &mut EditorApp, unread: Vec<PointCloudRef>) {
     if unread.is_empty() {
         return;
     }

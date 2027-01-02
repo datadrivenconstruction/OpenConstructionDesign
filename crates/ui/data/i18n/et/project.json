@@ -11,7 +11,7 @@
  "project.unsaved.title": "Salvestada muudatused failis „{name}“?",
  "project.unsaved.body": "Kui muudatusi ei salvesta, need kaovad.",
  "project.btn.save": "Salvesta",
- "project.btn.discard": "Loobu",
+ "project.btn.discard": "Hülga",
  "project.btn.cancel": "Tühista",
  "project.btn.ok": "OK",
  "project.btn.read_only": "Ava kirjutuskaitstult",
@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}“ on avatud teises OpenConstructionDesigni aknas, seega ei saa seda kirjutada. Sulge see seal või vali teine nimi.",
  "project.newer.title": "Uuema versiooni fail",
  "project.newer.body": "Selle projekti salvestas uuem OpenConstructionDesigni versioon (formaat {found}, see versioon loeb kuni {supported}). Avamiseks uuenda programmi. Faili ei muudetud.",
+ "project.newer.page": "Selle faili salvestas uuem versioon. Avamiseks laadige leht uuesti. Faili ei muudetud.",
  "project.damaged.title": "Fail on rikutud",
  "project.damaged.body": "Projekti ei õnnestunud lugeda: {detail}. Faili ei muudetud.",
  "project.damaged.prev": "Eelmine koopia: {name}, salvestatud {date}. Avaneb kirjutuskaitstult; salvestamisel küsitakse uut nime.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Kas eemaldada valitud versioonid jäädavalt? Valitud: {n}. Vajutage nuppu uuesti.",
  "project.kept_review.empty": "Alles hoitud versioone ei ole.",
  "project.kept_review.done": "Alles hoitud versioone eemaldatud: {n}. Alles, sest kasutusel või muudetud: {left}.",
- "project.values_withdrawn": "Väärtust ei tarnita enam kaasa: {fields}. Palun sisestage oma väärtused aknas Projekteerimisväärtused."
+ "project.values_withdrawn": "Väärtust ei tarnita enam kaasa: {fields}. Palun sisestage oma väärtused aknas Projekteerimisväärtused.",
+ "project.rooms_not_counted": "Nime tõttu pindalades ei arvestata: {names}, kokku {area}. Versioonid kuni 2.1.5 arvestasid neid. Ruumi arvestamiseks lisage selle nimele sõna."
 }

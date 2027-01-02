@@ -163,6 +163,7 @@ impl ViewAdapter for View3dAdapter {
             view: ViewKind::View3d,
             screen: screen32(s),
             host: None,
+            seen: false,
         }
     }
     fn project_at(&self, p: V3) -> Option<[f64; 2]> {
@@ -230,6 +231,7 @@ impl ViewAdapter for SectionAdapter {
             view: self.kind(),
             screen: screen32(s),
             host: None,
+            seen: false,
         }
     }
     fn project_at(&self, p: V3) -> Option<[f64; 2]> {

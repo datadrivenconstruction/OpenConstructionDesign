@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "osy sítě",
  "xlsx_scope.nothing_selected": "Nic není vybráno: nejprve vyberte prvky nebo zvolte jiný rozsah.",
  "xlsx_scope.no_categories": "Zaškrtněte alespoň jednu kategorii.",
- "xlsx_scope.no_level": "Aktivní podlaží nebylo nalezeno.",
+ "xlsx_scope.no_level": "Aktivní podlaží nebylo nalezeno. Vyberte podlaží a exportujte znovu.",
  "xlsx_scope.export": "Export",
  "xlsx_scope.preview_scope": "Exportovaný rozsah: {scope}. Prvky mimo něj nikdy nebudou změněny ani smazány."
 }

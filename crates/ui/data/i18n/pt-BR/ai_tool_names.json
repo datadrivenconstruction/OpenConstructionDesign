@@ -6,5 +6,6 @@
  "ai.tool.review_clashes": "Preparando a revisão de interferências",
  "ai.tool.set_display_units": "Definindo as unidades de exibição",
  "ai.tool.create_schedule": "A preparar um mapa",
- "ai.tool.panel_schedule": "A construir um mapa de quadro elétrico"
+ "ai.tool.panel_schedule": "A construir um mapa de quadro elétrico",
+ "ai.tool.place_viewport": "A colocar uma vista numa prancha"
 }

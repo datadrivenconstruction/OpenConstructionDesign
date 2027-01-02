@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "এক ধাপে {found}টির মধ্যে {fixed}টি ক্রসিং ঠিক করা হয়েছে",
  "clash_list.fix_all_hint": "একই ধরনের উপাদান ভেদ করা একই সিস্টেমের প্রতিটি ক্রসিংয়ে বাছাই করা সমাধান; আগে সংখ্যা দেখতে পাবেন, আর একবার আনডুতে সব ফিরে আসে",
  "clash_list.fix_all_none": "এই গ্রুপে ঠিক করার কিছু নেই",
- "clash_list.fix_all_preview": "{found}টির মধ্যে {fixable}টি ক্রসিং ঠিক করা যায়, {skipped}টি থেকে যাবে"
+ "clash_list.fix_all_preview": "{found}টির মধ্যে {fixable}টি ক্রসিং ঠিক করা যায়, {skipped}টি থেকে যাবে",
+  "clash_list.show_way": "ঘুরপথ দেখান",
+  "clash_list.way_shown": "ঘুরপথটি আঁকা হয়েছে; এখনও কিছু বদলায়নি।"
 }

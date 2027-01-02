@@ -65,6 +65,14 @@ impl LevelsDlg {
     }
 }
 
+/// A scale of the list; "fit to sheet" names the scale the chosen plans fit at.
+fn choice_label(s: f64, fit: f64, ru: bool, u: Units) -> String {
+    match s > 0.0 || fit <= 0.0 {
+        true => offered_label(s, ru, u),
+        false => format!("{} ({})", scale_label(0.0, ru), offered_label(fit, ru, u)),
+    }
+}
+
 /// The command: the window, or a word that nothing is left to do.
 pub(super) fn open(app: &mut EditorApp) {
     let ru = app.sh.cat.lang == Lang::Ru;
@@ -79,6 +87,7 @@ pub(super) fn open(app: &mut EditorApp) {
 /// One frame of the window; false once it is closed.
 pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut LevelsDlg) -> bool {
     let th = ddc_ui::theme::of(ctx);
+    let u = app.ed.tool.units;
     let (mut keep, mut open, mut go) = (true, true, false);
     let title = msg(ru, "cmd.view.sheets_for_levels", &[]);
     kit::Dialog::new("sheet_levels", title.trim_end_matches(['\u{2026}', '.']), kit::DialogSize::Confirm)
@@ -101,17 +110,12 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut
             ui.horizontal(|ui| {
                 let name = tr(ru, "shv.scale");
                 ui.label(name.to_string());
-                let vals = scale_choices(0.0, true);
+                let vals = scale_choices(0.0, true, u);
                 let fit = d.picked().map(|r| r.fit).fold(0.0, f64::max);
-                let label = |s: f64| match s > 0.0 || fit <= 0.0 {
-                    true => scale_label(s, ru),
-                    false => format!("{} (1:{fit})", scale_label(0.0, ru)),
-                };
-                let labels: Vec<String> = vals.iter().map(|s| label(*s)).collect();
+                let labels: Vec<String> = vals.iter().map(|s| choice_label(*s, fit, ru, u)).collect();
                 let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let mut i = vals.iter().position(|s| *s == d.scale).unwrap_or(0);
-                let r = ddc_ui::widgets::dropdown(ui, &th, "sheet.levels.scale", &mut i, &names, None);
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, tr(ru, "shv.scale")));
+                let r = ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || ddc_ui::widgets::dropdown(ui, &th, "sheet.levels.scale", &mut i, &names, None));
                 if r.changed() {
                     d.scale = vals[i];
                 }
@@ -135,7 +139,7 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut
         Ok(new) => {
             if let Some(first) = new.first() {
                 with(|st| open_sheet(st, *first));
-                let m = format!("{}: {} · 1:{scale}", tr(ru, "shv.sheets_created"), new.len());
+                let m = format!("{}: {} · {}", tr(ru, "shv.sheets_created"), new.len(), offered_label(scale, ru, u));
                 app.sh.toasts.push(Level::Success, m, None);
             } else {
                 app.sh.toasts.push(Level::Info, tr(ru, "shv.every_level_plan_is_already_on_a_s"), None);

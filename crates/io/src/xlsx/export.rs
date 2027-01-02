@@ -62,7 +62,7 @@ const SUMMARY_SQL: &str = "SELECT 'slab', t.name, lv.name, COUNT(*), SUM(y.a), S
            FROM room r JOIN level lv ON lv.id=r.level LEFT JOIN room_qty q ON q.room=r.id \
            GROUP BY r.level \
          UNION ALL \
-         SELECT 'opening', o.kind, lv.name, COUNT(*), SUM(o.width*o.height), NULL \
+         SELECT 'opening', o.kind, lv.name, COUNT(*), SUM(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)), NULL \
            FROM opening o JOIN wall w ON w.id=o.wall JOIN level lv ON lv.id=w.level \
            GROUP BY o.kind, w.level \
          UNION ALL          SELECT 'solid', s.material, COALESCE(lv.name,''), COUNT(*), SUM(q.area), SUM(q.net_volume)            FROM solid s LEFT JOIN level lv ON lv.id=s.level            LEFT JOIN solid_qty q ON q.solid=s.id AND q.error IS NULL WHERE s.void=0            GROUP BY s.material, s.level          UNION ALL          SELECT 'mesh', m.category, COALESCE(lv.name,''), COUNT(*),            SUM(mesh_area(m.positions,m.indices)), SUM(mesh_volume(m.positions,m.indices))            FROM mesh m LEFT JOIN level lv ON lv.id=m.level GROUP BY m.category, m.level          ORDER BY 1,2,3";
@@ -601,6 +601,7 @@ pub fn export_xlsx_hooked(
     let gids = extra::GlobalIds::new();
     let x = |sheet: &str, rows: &Rows| extra::columns(model, sheet, &ids(rows), u, &kept, &gids);
     baseline::begin();
+    baseline::stamp(super::retaken::gens(model)?, fams.iter().map(|f| (f.sheet, f.table)).collect());
     let allowed = match &style.scope {
         Some(s) => scope::resolve(model, s)?,
         None => scope::Allowed::default(),
@@ -698,13 +699,8 @@ pub fn export_xlsx_hooked(
                 V::N(v) => v as i64,
                 _ => 0,
             };
-            let f = model
-                .slab_slope(id)
-                .ok()
-                .flatten()
-                .map_or(1.0, |p| p.area_factor());
             let surf = match r[4] {
-                V::N(a) => V::N(a * f),
+                V::N(a) => V::N(model.slab_surface_area(id, a)),
                 _ => V::Blank,
             };
             r.insert(5, surf);

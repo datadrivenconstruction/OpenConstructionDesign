@@ -6,5 +6,7 @@
  "ribbon.types.none": "Bu projede henüz tip yok",
  "ribbon.types.wall": "Duvar tipleri",
  "ribbon.types.window": "Pencere tipleri",
- "ribbon.unpin": "Hızlı erişim araç çubuğundan kaldır"
+ "ribbon.unpin": "Hızlı erişim araç çubuğundan kaldır",
+ "ribbon.types.no_size": "{name} tipinin henüz ölçüsü yok: yeni öğeler {size} alır",
+ "ribbon.types.gone": "{name} tipi artık projede yok: araç şimdi {other} kullanıyor"
 }

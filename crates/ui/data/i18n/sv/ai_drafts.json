@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Flyttar utkastet till mappen _archive bredvid projektet. Inget tas bort.",
  "ai.kept.discarded": "Det behållna utkastet flyttades till mappen _archive bredvid projektet.",
  "ai.kept.merge_opened": "Det behållna utkastet är öppet i sammanfogningsfönstret: kontrollera det där och tillämpa det som ett ångrasteg.",
- "ai.kept.not_applied": "Det tillämpades inte innan projektet stängdes.",
+ "ai.kept.not_applied": "Det tillämpades inte innan projektet stängdes. Fråga igen.",
  "ai.kept.request": "Begäran: {text}",
  "ai.kept.stopped": "Omgången stoppade vid {what}.",
  "ai.kept.title": "Ett utkast från en tidigare session sparades med projektet: {items} objekt, {elements} ändringar. {why}",

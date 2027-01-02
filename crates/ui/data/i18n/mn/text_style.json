@@ -11,5 +11,6 @@
  "text_style.bad_number": "{min}-аас {max} хүртэлх тоо оруулна уу",
  "text_style.tip.next_ring": "Энэ контурыг хаагаад, нэг бүсэд дараагийнхыг эхлүүлэх",
  "text_style.tip.edit_text": "Текстийг шууд засах",
- "text_style.tip.add_leader": "Энэ текстэд удирдагч шугам нэмэх"
+ "text_style.tip.add_leader": "Энэ текстэд удирдагч шугам нэмэх",
+ "text_style.tip.drop_leader": "Энэ текстээс удирдагч шугам хасах"
 }

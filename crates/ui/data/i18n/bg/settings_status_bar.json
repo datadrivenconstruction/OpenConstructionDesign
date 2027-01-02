@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Показване на помещенията в 3D",
  "plan.hud.axes_tip": "Задръжте {key}, за да видите пълните оси",
  "status.axes_full.on": "Пълните оси са включени",
- "status.axes_full.off": "Пълните оси са изключени"
+ "status.axes_full.off": "Пълните оси са изключени",
+ "status.snaps.on": "Привързването към обекти е включено",
+ "status.snaps.off": "Привързването към обекти е изключено"
 }

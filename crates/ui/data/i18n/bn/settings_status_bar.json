@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "3D-তে কক্ষ দেখান",
  "plan.hud.axes_tip": "পূর্ণ অক্ষ দেখতে {key} ধরে রাখুন",
  "status.axes_full.on": "পূর্ণ অক্ষ চালু",
- "status.axes_full.off": "পূর্ণ অক্ষ বন্ধ"
+ "status.axes_full.off": "পূর্ণ অক্ষ বন্ধ",
+ "status.snaps.on": "অবজেক্ট স্ন্যাপ চালু",
+ "status.snaps.off": "অবজেক্ট স্ন্যাপ বন্ধ"
 }

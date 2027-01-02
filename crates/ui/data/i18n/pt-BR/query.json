@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "o campo “{key}” não pode ser alterado nos elementos selecionados",
+ "query.err.cannot_change": "o campo “{key}” não pode ser alterado nos elementos selecionados. Escolha outro campo.",
  "query.err.div0": "divisão por zero",
  "query.err.empty_cond": "condição vazia",
  "query.err.expect_assign": "esperado “campo=valor”",
@@ -46,5 +46,6 @@
  "query.n.room": {
   "one": "# divisão",
   "other": "# divisões"
- }
+ },
+ "query.err.no_material": "Não há material \"{name}\": ele foi renomeado ou excluído."
 }

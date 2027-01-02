@@ -56,6 +56,9 @@ fn long_ramp_aggregates_flights_and_landings() {
         .lines()
         .any(|l| l.contains("=IFCSLAB(") && l.contains(".LANDING.")));
     assert!(t.contains(".TWO_STRAIGHT_RUN_RAMP."));
+    // the landing carries its volume like the flights do
+    assert_eq!(t.matches("'Qto_RampFlightBaseQuantities'").count(), 2);
+    assert_eq!(t.matches("'Qto_SlabBaseQuantities'").count(), 1);
 }
 
 #[test]

@@ -62,7 +62,7 @@ impl Collapsing {
             arrow
         });
         let head = row.response.rect.intersect(ui.max_rect());
-        let header_response = ui.interact(head, id.with("head"), Sense::click());
+        let header_response = super::once_a_press(ui.interact(head, id.with("head"), Sense::click()));
         header_response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::CollapsingHeader, ui.is_enabled(), &name)
         });

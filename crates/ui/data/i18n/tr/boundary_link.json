@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Taşınmadı, bir boşluk veya çizilen üst sığmazdı: {walls}",
  "boundary_link.follow.columns": "Döşemeyle birlikte taşınan kolonlar: {n}",
  "boundary_link.follow.columns_kept": "Taşınmadı, kolonda yükseklik kalmazdı: {columns}",
- "boundary_link.follow.blocked": "{slab} döşemesi {wall} duvarını takip edemiyor: dış hattı geçersiz olurdu"
+ "boundary_link.follow.blocked": "{slab} döşemesi {wall} duvarını takip edemiyor: dış hattı geçersiz olurdu",
+ "boundary_link.follow.grouped": "Taşınmadı, bir grubun parçası: {items}"
 }

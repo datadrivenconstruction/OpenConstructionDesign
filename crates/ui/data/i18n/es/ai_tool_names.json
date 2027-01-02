@@ -81,6 +81,8 @@
  "ai.tool.set_georef": "Fijando la georreferencia",
  "ai.tool.set_project_units": "Fijando unidades del proyecto",
  "ai.tool.set_display_units": "Fijando unidades de visualización",
+ "ai.tool.list_hidden": "Revisando lo que oculta la vista",
+ "ai.tool.set_view_hidden": "Ocultando elementos en una vista",
  "ai.tool.set_view_visibility": "Ajustando la visibilidad de la vista",
  "ai.tool.list_groups": "Revisando los grupos",
  "ai.tool.list_boundary_links": "Revisando vínculos de contorno",

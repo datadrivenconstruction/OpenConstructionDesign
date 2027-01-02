@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Puntketen",
  "measure.orphan": "Verwijzing kwijt",
  "measure.not_planar": "Vlakken zijn niet evenwijdig",
- "measure.unsupported": "Dit kan niet worden gemeten",
+ "measure.unsupported": "Dit kan niet worden gemeten. Kies een ander element.",
  "cmd.ann.measure_distance": "Afstand meten",
  "cmd.ann.measure_gap": "Afstand tussen vlakken meten",
  "cmd.ann.measure_angle": "Hoek meten",

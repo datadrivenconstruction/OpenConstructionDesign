@@ -12,5 +12,6 @@
  "area_scheme.empty": "এই লেভেলে এখনও কোনো এলাকা নেই। প্রথমটি আঁকুন।",
  "hint.scheme_area.first": "এলাকার সীমারেখার প্রথম বিন্দু",
  "hint.scheme_area.pick": "এলাকা তৈরি করতে দেয়ালের বন্ধ ঘেরের ভেতরে ক্লিক করুন",
- "tool.scheme_area": "স্কিমের এলাকা"
+ "tool.scheme_area": "স্কিমের এলাকা",
+ "area_scheme.not_counted": "গণনা করা হয়নি (উঠান, ফাঁকা স্থান)"
 }

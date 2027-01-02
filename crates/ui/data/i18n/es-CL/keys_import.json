@@ -1,5 +1,5 @@
 {
- "cmd.keys.undo_import": "Deshacer la última importación de teclas",
+ "cmd.keys.undo_import": "Deshacer importación de teclas",
  "keys_import.title": "Importar «{file}»: {new} nuevas, {changed} modificadas, {conflicts} conflictos",
  "keys_import.none": "Este archivo no cambia sus teclas.",
  "keys_import.new_head": "Teclas nuevas",

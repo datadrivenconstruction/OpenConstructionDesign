@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Cesta k souboru",
- "dlg.imp.unsupported": "Soubory .{ext} nelze importovat",
+ "dlg.imp.unsupported": "Soubory .{ext} nelze importovat. Podporováno: {list}. Uložte soubor v jednom z těchto formátů.",
  "dlg.imp.module_missing": "Pro otevírání souborů {label} nainstalujte jejich modul",
  "dlg.imp.module_untrusted": "Modul {label} je nainstalován, ale jeho podpis není ověřen",
  "dlg.imp.ready": "Připraveno",

@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Przeciążenie: {current} A na wyłączniku {breaker} A",
  "mep.circuit.drop": "Spadek napięcia {pct} % powyżej {max} % przy comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} nie jest połączony z rozdzielnicą",
+ "mep.circuit.crowded": "Rura lub koryto tego obwodu jest przepełnione: kable ({cables}) zajmują {pct} %. Wybierz większy rozmiar lub zaplanuj okablowanie od nowa.",
  "mep.circuit.shared": "Obwodów na wspólnej trasie: {circuits}. Kabel przenosi {amps} A, mniej niż wyłącznik {breaker} A. Wystarczyłby przekrój {section} mm². Założenie: ten obwód przy prądzie znamionowym wyłącznika, sąsiednie przy swoim prądzie obliczeniowym.",
  "mep.circuit.shared_count": "Obwodów na wspólnej trasie: {circuits}. Kabel przenosi {amps} A, mniej niż wyłącznik {breaker} A. Wystarczyłby przekrój {section} mm².",
  "mep.circuit.shared_none": "Obwodów na wspólnej trasie: {circuits}. Dla żadnego kabla z listy nie wykazano, że wytrzyma wyłącznik {breaker} A. Podziel trasę. Założenie: ten obwód przy prądzie znamionowym wyłącznika, sąsiednie przy swoim prądzie obliczeniowym.",

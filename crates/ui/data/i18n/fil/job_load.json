@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Pinoproseso ang file",
  "job.stage.check": "Sinusuri ang proyekto",
+ "job.stage.requant": "Muling kinakalkula ang mga dami",
  "job.stage.done": "Tapos",
  "job.kind.wall": "Mga pader",
  "job.kind.opening": "Mga pinto at bintana",

@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "선택한 요소에서 \"{key}\" 필드는 변경할 수 없습니다",
+ "query.err.cannot_change": "선택한 요소에서 \"{key}\" 필드는 변경할 수 없습니다. 다른 필드를 선택하세요.",
  "query.err.div0": "0으로 나눌 수 없습니다",
  "query.err.empty_cond": "조건이 비어 있습니다",
  "query.err.expect_assign": "\"필드=값\" 형식이어야 합니다",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "방 #개",
   "other": "방 #개"
- }
+ },
+ "query.err.no_material": "\"{name}\" 재료가 없습니다. 이름이 바뀌었거나 삭제되었습니다."
 }

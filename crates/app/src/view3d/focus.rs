@@ -3,11 +3,12 @@
 //! Categories in focus (`TempCats::Focus`): they are drawn solid, the rest of the model as a pale
 //! ghost, furniture not at all. A temporary mode like hiding and isolation, with a legend of the
 //! systems and one storey at a time through the section box; leaving it gives back the temporary
-//! mode and the box that were there before. Nothing is written to the project.
+//! mode and the box that were there before. Only a saved 3D view keeps it in the project.
 
 use super::{Nav, TempCats, LEVEL_BELOW};
 use crate::shell::EditorApp;
 use crate::viewport::Viewport;
+use ddc_model::{View3dBefore, View3dFocus};
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, Scene};
 use ddc_ui::theme::{radius, space};
@@ -89,6 +90,33 @@ pub fn is_on(nav: &Nav) -> bool {
     matches!(nav.temp, Some(TempCats::Focus(_)))
 }
 
+type Corners = ([f64; 3], [f64; 3]);
+
+/// The focus as a saved view keeps it; `section`: the box of the view, `elevation`: of the scene.
+pub(super) fn to_saved(nav: &Nav, section: Option<Aabb>, elevation: f64) -> Option<View3dFocus> {
+    let Some(TempCats::Focus(keep)) = &nav.temp else { return None };
+    let lift = |v: Vec3| [f64::from(v.x), f64::from(v.y), f64::from(v.z) + elevation];
+    let b = nav.focus.as_ref();
+    let cut = b.filter(|b| section == b.own).and_then(|b| b.cut);
+    Some(View3dFocus {
+        categories: keep.iter().cloned().collect(),
+        storey: b.and_then(|b| b.storey),
+        before: cut.map(|(bx, level)| View3dBefore {
+            section_box: bx.map(|b| (lift(b.min), lift(b.max))),
+            level,
+        }),
+    })
+}
+
+/// The reverse of [`to_saved`], over the box of the opened view.
+pub(super) fn from_saved(f: &View3dFocus, section: Option<Aabb>, elevation: f64) -> (TempCats, Before) {
+    let drop = |v: [f64; 3]| Vec3::new(v[0] as f32, v[1] as f32, (v[2] - elevation) as f32);
+    let aabb = |(a, b): Corners| Aabb { min: drop(a), max: drop(b) };
+    let cut = f.before.as_ref().map(|b| (b.section_box.map(aabb), b.level));
+    let own = section.filter(|_| cut.is_some());
+    (TempCats::Focus(f.categories.iter().cloned().collect()), Before { temp: None, cut, own, storey: f.storey })
+}
+
 pub fn enter(v: &mut Viewport, keep: BTreeSet<String>) {
     if !is_on(&v.nav) {
         v.nav.focus = Some(Before { temp: v.nav.temp.take(), cut: None, own: None, storey: None });
@@ -121,8 +149,8 @@ pub fn clear_temp(v: &mut Viewport) {
 /// the categories in focus are shown whatever the rules say.
 pub(super) fn coverage(nav: &Nav, keep: &BTreeSet<String>) -> [f32; 16] {
     let mut t = [1.0; 16];
-    for (i, c) in super::CATS.iter().enumerate() {
-        t[i + 1] = match (keep.contains(*c), nav.rule_visible(c)) {
+    for (n, c) in super::CAT_NO.iter().zip(super::CATS) {
+        t[usize::from(*n)] = match (keep.contains(c), nav.rule_visible(c)) {
             (true, _) => 1.0,
             (false, true) => -GHOST,
             (false, false) => 0.0,
@@ -280,7 +308,7 @@ pub(super) fn body(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene) {
         let now = v.nav.focus.as_ref().and_then(|b| b.storey);
         let mut at = now.and_then(|id| list.iter().position(|s| s.0 == id)).map_or(0, |i| i + 1);
         let width = th.d().control * 6.0;
-        if ddc_ui::widgets::dropdown(ui, &th, "v3d_focus_storey", &mut at, &items, Some(width)).changed() {
+        if ddc_ui::widgets::field::in_row_named(&crate::tr("find_replace.level", &[]), || ddc_ui::widgets::dropdown(ui, &th, "v3d_focus_storey", &mut at, &items, Some(width))).changed() {
             let model = v.nav.deco.base_bounds.or(scene.bounds);
             set_storey(v, at.checked_sub(1).and_then(|i| list.get(i)).map(|s| s.0), model);
         }
@@ -313,7 +341,7 @@ mod tests {
         let t = v.nav.coverage_table();
         assert_eq!((t[cat_index("mep") as usize], t[CAT_EQUIPMENT as usize]), (1.0, 1.0));
         assert_eq!(t[CAT_SMALL as usize], 0.0);
-        for c in ["wall", "window", "curtain", "floor", "other"] {
+        for c in ["wall", "window", "curtain", "floor", "roof", "stair", "structure", "other"] {
             assert_eq!(t[cat_index(c) as usize], -GHOST, "{c}");
             assert!(t[cat_index(c) as usize] < super::super::PICK_COVERAGE, "picks go through a ghost");
         }
@@ -362,6 +390,49 @@ mod tests {
         assert_eq!(v.nav.coverage_table(), table);
         assert_eq!(v.nav.drawn_style(), ddc_render::VisualStyle::Realistic);
         assert!(v.nav.focus.is_none());
+    }
+
+    #[test]
+    fn a_saved_view_opens_with_the_highlight_and_the_storey_it_was_saved_with() {
+        use super::super::saved::{apply_spec, spec_of};
+        let saved_from = |v: &Viewport, elevation: f64| {
+            let s = spec_of("v", &v.camera, v.section_box, &v.nav, [], elevation);
+            ddc_model::View3dSpec::from_json("v", &s.to_json()).unwrap()
+        };
+        let open = |s: &ddc_model::View3dSpec, elevation: f64| {
+            let mut v = Viewport::new();
+            v.nav.temp = Some(TempCats::Hide(["door".to_string()].into()));
+            v.nav.elevation = Some(elevation);
+            apply_spec(s, &mut v.camera, &mut v.section_box, &mut v.nav, elevation);
+            v
+        };
+        for own in [None, Some(bb(0.0, 1.0))] {
+            let mut v = Viewport::new();
+            v.nav.elevation = Some(3.0);
+            v.nav.focus_info.storeys = storeys(levels());
+            v.section_box = own;
+            enter(&mut v, services());
+            set_storey(&mut v, Some(2), Some(bb(-3.0, 6.0)));
+            let cut = v.section_box.unwrap();
+            // opened with the current level at zero: the scene stands 3 m higher
+            let mut o = open(&saved_from(&v, 3.0), 0.0);
+            assert_eq!(o.nav.temp, Some(TempCats::Focus(services())));
+            assert_eq!(o.nav.focus.as_ref().unwrap().storey, Some(2));
+            let b = o.section_box.unwrap();
+            assert!((b.min.z - cut.min.z - 3.0).abs() < 1e-5 && (b.max.z - cut.max.z - 3.0).abs() < 1e-5, "{b:?}");
+            leave(&mut o);
+            assert!(o.nav.temp.is_none() && o.nav.focus.is_none());
+            assert_eq!(o.section_box, own.map(|_| bb(3.0, 4.0)), "the cut from before the storey");
+        }
+        // without a storey the box is the person's own and stays; without the highlight none opens
+        let mut v = Viewport::new();
+        v.section_box = Some(bb(0.0, 1.0));
+        assert!(open(&saved_from(&v, 0.0), 0.0).nav.temp.is_none());
+        enter(&mut v, services());
+        let mut o = open(&saved_from(&v, 0.0), 0.0);
+        assert!(is_on(&o.nav));
+        leave(&mut o);
+        assert_eq!(o.section_box, v.section_box);
     }
 
     #[test]

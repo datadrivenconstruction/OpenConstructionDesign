@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Tetos",
  "view_gfx.cat.stair": "Escadas",
  "view_gfx.cat.railing": "Guardas",
- "view_gfx.cat.mep_run": "Tubagens MEP",
+ "view_gfx.cat.mep_run": "Trechos MEP",
  "view_gfx.cat.comp": "Componentes",
  "view_gfx.cat.shaft": "Poços",
  "view_gfx.cat.mass": "Massas",
@@ -177,5 +177,7 @@
  "view_props.template_none": "Nenhum",
  "view_props.template_tip": "Um modelo controla algumas propriedades: aparecem como “(modelo)” e são alteradas no modelo",
  "view_props.by_template": "{value} (modelo)",
- "view_props.refused": "Propriedades da vista não alteradas: {why}"
+ "view_props.refused": "Propriedades da vista não alteradas: {why}",
+ "view_gfx.tpl.save_first": "Salve o modelo primeiro: há alterações não salvas.",
+ "view_gfx.tpl.applied_locked": "Aplicado. Vistas que mantiveram configurações bloqueadas por um modelo vinculado: {n}."
 }

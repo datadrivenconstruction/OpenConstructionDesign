@@ -428,6 +428,23 @@ pub fn parse(text: &str, standard: &'static str, unit: FileUnit) -> Result<Vec<R
     Ok(out)
 }
 
+/// Area of the rolled section with these plate dimensions over that of its outline without
+/// fillets; 1 for every other profile.
+pub fn fillet_factor(shape: &Shape) -> f64 {
+    if !matches!(shape, Shape::I { .. } | Shape::Channel { .. }) {
+        return 1.0;
+    }
+    let same = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let like = |r: &RolledRow| match (&r.shape, shape) {
+        (Shape::I { h, b, tw, tf }, Shape::I { h: h2, b: b2, tw: tw2, tf: tf2 })
+        | (Shape::Channel { h, b, tw, tf }, Shape::Channel { h: h2, b: b2, tw: tw2, tf: tf2 }) => {
+            same(*h, *h2) && same(*b, *b2) && same(*tw, *tw2) && same(*tf, *tf2)
+        }
+        _ => false,
+    };
+    table().iter().find(|r| like(r)).map_or(1.0, |r| r.props.area / shape.area())
+}
+
 /// Every built-in rolled section, in table order.
 pub fn table() -> &'static [RolledRow] {
     static T: OnceLock<Vec<RolledRow>> = OnceLock::new();

@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Yang boleh diubah asisten AI dan agen",
+ "ai.access.hint": "Mereka selalu boleh membaca semuanya. Jenis tanpa tanda centang tidak ditambah, diubah, atau dihapus oleh mereka; Anda tetap dapat mengeditnya sendiri. Disimpan di proyek.",
+ "ai.access.refused": "{what} tetap seperti semula: asisten AI dan agen tidak boleh mengubah jenis ini ({kind}). Izinkan di pengaturan asisten AI, halaman Proyek: {setting}"
+}

@@ -17,12 +17,14 @@ pub(crate) fn codepage_index(cp: u16) -> Option<usize> {
         30 => Some(2),
         32..=36 => Some(cp as usize - 29),
         38..=41 => Some(cp as usize - 30),
+        37 => Some(12),
+        44 => Some(13),
         _ => None,
     }
 }
 
 pub(crate) fn codepage_name(cp: u16) -> Option<&'static str> {
-    const N: [&str; 12] = [
+    const N: [&str; 14] = [
         "ANSI_1250",
         "ANSI_1251",
         "ANSI_1252",
@@ -35,6 +37,8 @@ pub(crate) fn codepage_name(cp: u16) -> Option<&'static str> {
         "ANSI_936",
         "ANSI_949",
         "ANSI_950",
+        "ANSI_874",
+        "ANSI_1258",
     ];
     codepage_index(cp).map(|i| N[i])
 }

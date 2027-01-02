@@ -236,6 +236,51 @@ fn extend_and_trim_work_between_kinds() {
     }
 }
 
+/// The picture before the click is the line the click makes; a refused click shows none.
+#[test]
+fn extend_shows_every_kind_before_the_click() {
+    for kind in LINE_KINDS {
+        let mut ed = editor();
+        let id = make(&mut ed, kind);
+        let cut = if kind == "ref_plane" { "grid" } else { "ref_plane" };
+        add(&mut ed, cut, (4.0, -2.0), (4.0, 2.0), None);
+        let mut t = tool(Op::Extend);
+        t.cursor = v2(1.0, 0.0);
+        assert!(t.guides(&ed).is_empty(), "{kind}: nothing picked yet");
+        t.click(&mut ed, v2(4.0, 1.5));
+        t.cursor = v2(1.0, 0.0);
+        let seen = t.guides(&ed);
+        let (Some(a), Some(b)) = (seen.first(), seen.last()) else {
+            panic!("{kind}: no picture");
+        };
+        assert!((a.0 - v2(0.0, 0.0)).len() < 1e-6 && (b.1 - v2(4.0, 0.0)).len() < 1e-6, "{kind}: {seen:?}");
+        assert_eq!(t.click(&mut ed, v2(1.0, 0.0)), Out::Done, "{kind}");
+        spans(&ed, kind, id, 0.0, 4.0);
+        assert!(t.guides(&ed).is_empty(), "{kind}: it ends on the boundary already");
+    }
+}
+
+#[test]
+fn trim_shows_a_beam_and_a_wall_and_nothing_when_one_is_pinned() {
+    let mut ed = editor();
+    make(&mut ed, "beam");
+    let w = add(&mut ed, "wall", (5.0, 1.0), (5.0, 6.0), None);
+    for pinned in [false, true] {
+        if pinned {
+            ed.run_op(op_fn(move |m| m.pin(&[("wall", w)]).map(|_| ()))).unwrap();
+        }
+        let mut t = tool(Op::Trim);
+        t.click(&mut ed, v2(5.0, 4.0));
+        t.cursor = v2(1.0, 0.0);
+        let seen = t.guides(&ed);
+        assert_eq!(seen.len(), if pinned { 0 } else { 2 }, "{seen:?}");
+        if let [wall, beam] = seen.as_slice() {
+            let c = v2(5.0, 0.0);
+            assert!((wall.0 - c).len() < 1e-6 && (beam.1 - c).len() < 1e-6, "{seen:?}");
+        }
+    }
+}
+
 #[test]
 fn a_wall_and_a_beam_meet_at_their_corner() {
     let mut ed = editor();
@@ -352,4 +397,23 @@ fn a_slab_is_offset_to_the_side_of_the_click() {
     assert_eq!(t.click(&mut ed, v2(3.0, 2.0)), Out::Done);
     assert!((width(&ed) - 5.0).abs() < 1e-6, "{}", width(&ed));
     assert_eq!(ed.undo_len(), steps + 1);
+}
+
+/// The preview holds the lines that are no walls too.
+#[test]
+fn a_trim_of_a_beam_is_shown_before_the_click() {
+    let mut ed = editor();
+    let b = make(&mut ed, "beam");
+    add(&mut ed, "wall", (5.0, 1.0), (5.0, 6.0), None);
+    let mut t = tool(Op::Trim);
+    t.trial.slack = 60.0;
+    t.click(&mut ed, v2(5.0, 4.0));
+    t.hover(&ed, v2(1.0, 0.0));
+    t.pulse(&mut ed, 0.0, 1);
+    t.pulse(&mut ed, 0.3, 2);
+    let shown = t.trial.ghost(ed.model.serial(), 2).expect("a preview").to_vec();
+    assert_eq!(t.click(&mut ed, v2(1.0, 0.0)), Out::Done);
+    spans(&ed, "beam", b, 0.0, 5.0);
+    let beam = |l: &Vec<V2>| l.len() == 2 && (l[0] - v2(0.0, 0.0)).len() < 1e-6 && (l[1] - v2(5.0, 0.0)).len() < 1e-6;
+    assert!(shown.len() == 2 && shown.iter().any(beam), "{shown:?}");
 }

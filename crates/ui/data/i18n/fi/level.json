@@ -6,9 +6,10 @@
  "level.err_edit": "Tasoa ei muutettu: {e}",
  "level.edited": "Taso ”{name}” muutettu",
  "level.edited_stale": "Taso ”{name}” muutettu, näkymää ei päivitetty: {e}",
- "level.last": "Viimeistä tasoa ei voi poistaa",
+ "level.last": "Viimeistä tasoa ei voi poistaa. Lisää ensin toinen kerros.",
  "level.deleted": "Taso poistettu",
  "level.not_empty": "Taso ei ole tyhjä: poista ensin sen elementit",
  "level.err_delete": "Tasoa ei poistettu: {e}",
- "level.left_behind": "Ei sovitettu uuteen kerroskorkeuteen: {list}"
+ "level.left_behind": "Ei sovitettu uuteen kerroskorkeuteen: {list}",
+ "level.inserted": "Taso ”{name}” lisätty; {h} ylemmäs siirrettyjä tasoja: {n}"
 }

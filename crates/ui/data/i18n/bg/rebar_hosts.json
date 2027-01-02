@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Плоча",
  "rebar_hosts.kind.footing": "Фундамент",
  "rebar_hosts.kind.raft": "Фундаментна плоча",
+ "rebar_hosts.kind.strip_footing": "Ивичен фундамент",
  "rebar_hosts.n.column": {
   "one": "# колона",
   "other": "# колони"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# фундаментна плоча",
   "other": "# фундаментни плочи"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# ивичен фундамент",
+  "other": "# ивични фундамента"
  },
  "rebar_hosts.mixed_note": "Колоните и гредите приемат пръти и хомути; стените, плочите и фундаментите приемат мрежа. Изберете една група, за да добавите армировка.",
  "rebar_hosts.why.mixed": "Изборът смесва колони или греди със стени, плочи или фундаменти. Изберете една група.",

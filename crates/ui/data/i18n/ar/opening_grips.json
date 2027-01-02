@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "تم القلب: {n}",
  "opening_grips.flip.none": "حدد باباً أو نافذة لقلبها",
  "opening_grips.flip.fail": "لم يُقلب: {why}",
- "opening_grips.overlap": "سيتداخل هذا مع فتحة أخرى"
+ "opening_grips.overlap": "سيتداخل هذا مع فتحة أخرى",
+ "opening_grips.space": "توزيع بالتساوي",
+ "opening_grips.space.no": "حدد ثلاثة أبواب أو نوافذ أو أكثر في جدار واحد، مع مكان لها بين الطرفيتين",
+ "opening_grips.flip.hint": "مفتاح المسافة: جهة الفتح · F: جهة المفصلات",
+ "opening_grips.butts": "الجدار {wall} يتصل بهذا الجدار حيث تقع الفتحة"
 }

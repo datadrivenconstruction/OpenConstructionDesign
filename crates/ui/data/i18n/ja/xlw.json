@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX スプレッドシート に書き出す…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "書き出し後にブックを開く",
- "xlw.scope_not_extended": "適用しましたが、新しい行は選択範囲に追加されていません。",
+ "xlw.scope_not_extended": "適用しましたが、新しい行は選択範囲に追加されていません。選択に追加して、もう一度書き出してください。",
  "xlw.new_rows_not_in_book": "新しい行 {n} 件はブックに追加されていません。再書き出ししてください。",
  "xl.msg.row_already_created_as_x_export_again": "行は既に {} として作成されています。ブックを再書き出ししてください",
  "xlw.applied_not_refreshed": "適用しましたが、ビューは更新されませんでした:",

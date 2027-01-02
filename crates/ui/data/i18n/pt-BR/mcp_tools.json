@@ -7,7 +7,7 @@
  "mcp.check.running": "Verificando",
  "mcp.check.tip": "Conecta a este servidor como um cliente de IA faria e diz o que está errado e o que fazer em seguida.",
  "mcp.check.result": "Resultado",
- "mcp.check.ok": "Conectado",
+ "mcp.check.ok": "O servidor responde",
  "mcp.check.bad": "Não conectado",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "FALHOU",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Ainda não há token de acesso salvo. Ative aqui o servidor MCP, que o cria, e depois copie a configuração do cliente.",
  "mcp.check.next.token_rejected": "O token salvo não é o que o editor em execução usa (renovado, outro editor ou versão mais antiga). Copie novamente a configuração do cliente; o comando ddc mcp stdio lê o token atual.",
  "mcp.check.next.editor_not_taking_calls": "O servidor está ativo, mas a janela do editor não aceita chamadas agora: traga-a para a frente, feche caixas de diálogo, aguarde a operação em andamento e verifique novamente.",
- "mcp.check.next.broken": "O servidor responde, mas não como esperado: leia as linhas acima, atualize o editor e tente novamente."
+ "mcp.check.next.broken": "O servidor responde, mas não como esperado: leia as linhas acima, atualize o editor e tente novamente.",
+ "mcp.client.label": "Cliente de IA",
+ "mcp.client.other": "Outro (HTTP)",
+ "mcp.client.run": "Execute isto em um terminal.",
+ "mcp.client.paste": "Adicione isto a {file}.",
+ "mcp.client.token": "O texto copiado contém o token de acesso.",
+ "mcp.client.waiting": "Aguardando a primeira chamada do cliente. Reinicie-o depois de adicionar a configuração.",
+ "mcp.client.connected": "Conectado: {name}"
 }

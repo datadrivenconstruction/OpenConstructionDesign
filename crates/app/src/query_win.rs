@@ -61,8 +61,15 @@ pub(crate) fn outcome(ed: &Editor, text: &str, ru: bool) -> Outcome {
     } else {
         query::eval(ed, &q)
     };
+    if sels.is_empty() {
+        if let Some(name) = query::missing_material(&ed.model, &q.expr) {
+            return Outcome::Error(crate::tr_lang(ru, "query.err.no_material", &[("name", &name)]));
+        }
+    }
     let rows = query::rows(ed);
-    let found: Vec<&query::Row> = rows.iter().filter(|r| sels.contains(&r.sel)).collect();
+    // a set: a list search per row is quadratic when the query matches much of the model
+    let want: std::collections::HashSet<Sel> = sels.iter().copied().collect();
+    let found: Vec<&query::Row> = rows.iter().filter(|r| want.contains(&r.sel)).collect();
     Outcome::Found {
         summary: query::summary(&found, ru),
         sels,
@@ -161,7 +168,7 @@ fn body(
         ui.label(egui::RichText::new(c.t("view_cmds.query.saved_none")).color(s.text_secondary));
     } else {
         let row_h = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * space::XS;
-        let height = (ui.available_height() - space::XXXL - space::LG).max(row_h * 2.0);
+        let height = (ui.available_height() - crate::ui_kit::footer_room(ui)).max(row_h * 2.0);
         egui::ScrollArea::vertical()
             .id_salt("view_cmds.query.saved")
             .auto_shrink([false, true])
@@ -312,6 +319,15 @@ mod tests {
         assert!(a.run("data.query"));
         assert!(ST.with(|s| s.borrow().open));
         open_for_layout("");
+    }
+
+    #[test]
+    fn a_filter_naming_a_material_that_is_gone_says_so() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        match super::outcome(&ed, "material=Zzz", false) {
+            super::Outcome::Error(e) => assert!(e.contains("Zzz") && !e.contains("query."), "{e}"),
+            _ => panic!("a missing material is not said"),
+        }
     }
 
     #[test]

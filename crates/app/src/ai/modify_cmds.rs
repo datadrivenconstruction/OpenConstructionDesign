@@ -116,10 +116,20 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
     Ok(done)
 }
 
+/// [`add_op`] with what the copy step had to tell besides its elements.
+pub(super) fn add_noted(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
+    super::paste_skips::take_note();
+    let mut done = add_op(c, a, cx, op)?;
+    if let Some((key, v)) = super::paste_skips::take_note() {
+        done.reply.text = with_json(&done.reply.text, key, &v);
+    }
+    Ok(done)
+}
+
 fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, String> {
     let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
     super::modify_plan::take_load_answer();
-    let mut done = add_op(c, a, cx, PlanOp::Modify { target, act })?;
+    let mut done = add_noted(c, a, cx, PlanOp::Modify { target, act })?;
     if let Some(t) = super::modify_plan::take_load_answer() {
         done.reply.text = with_field(&done.reply.text, "loads", &t);
     }
@@ -243,7 +253,7 @@ pub fn distribute_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
         }
     };
     let link = flag(a, "linked", true)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::Distribute { opening, n, mode, link }))
+    add_noted(c, a, cx, PlanOp::Tool(ToolAct::Distribute { opening, n, mode, link }))
 }
 
 pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -251,7 +261,8 @@ pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         Some("join") => JoinMode::Join,
         Some("unjoin") => JoinMode::Unjoin,
         Some("switch") => JoinMode::Switch,
-        _ => return Err(bad("action", "needs join, unjoin or switch")),
+        Some("one_wall") => JoinMode::OneWall,
+        _ => return Err(bad("action", "needs join, unjoin, switch or one_wall")),
     };
     add(c, a, cx, ModifyAct::Join(mode))
 }
@@ -452,7 +463,7 @@ pub fn insert_mep_fitting(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         _ => return Err(bad("run", "needs mep:ID")),
     };
     let s = c.ed.model.mep_run(run).map_err(|_| {
-        CmdError::wire(ErrorCode::NotFound, format!("no run mep:{run}; query_elements category mep lists them"))
+        CmdError::wire(ErrorCode::NotFound, format!("no run mep:{run}; {} lists them", super::advice::rows_call("mep")))
     })?;
     let kind = match a["kind"].as_str() {
         Some("transition") => Kind::Transition,

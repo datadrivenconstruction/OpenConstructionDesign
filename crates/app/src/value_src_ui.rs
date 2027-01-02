@@ -61,7 +61,7 @@ pub fn tip(s: &ValueSrc, ru: bool) -> String {
 pub fn set_precise(ed: &mut Editor, on: bool) {
     let f = move |m: &mut Model| m.set_precise_sources(on);
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.status = Some(e.to_string());
+        ed.status = Some(crate::said(&e));
     }
 }
 
@@ -159,7 +159,7 @@ pub fn verify_at(ed: &mut Editor, cells: &[Cell], at: i64) -> usize {
             n
         }
         Err(e) => {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
             0
         }
     }

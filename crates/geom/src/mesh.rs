@@ -262,10 +262,12 @@ impl Mesh {
     }
 
     pub fn volume(&self) -> f64 {
+        // from a point of the mesh: at survey coordinates the world origin costs litres in rounding
+        let Some(o) = self.triangles.first().map(|t| self.positions[t[0] as usize]) else { return 0.0 };
         self.triangles
             .iter()
             .map(|t| {
-                let [a, b, c] = t.map(|i| self.positions[i as usize]);
+                let [a, b, c] = t.map(|i| self.positions[i as usize] - o);
                 a.dot(b.cross(c))
             })
             .sum::<f64>()

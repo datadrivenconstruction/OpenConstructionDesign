@@ -8,6 +8,7 @@
  "clip.why.rebar": "Armeringsstänger lever i sin värd: kopiera värden tillsammans med dem, eller flytta stängerna med Annan värd…",
  "clip.why.refs": "En måttsättning behöver de element den mäter: kopiera dem tillsammans med den",
  "clip.why.rooms": "En zon är en lista med rum: kopiera dess rum tillsammans med den",
+ "clip.why.taken": "Samma element står redan där; inget lades till",
  "clip.why.same_level": "Elementen finns redan på den här nivån: välj en annan",
  "clip.why.view": "En annotation på ett snitt eller ett blad stannar i sin vy",
  "clip.why.area": "Areor som skulle överlappa en annan area i samma schema har utelämnats"

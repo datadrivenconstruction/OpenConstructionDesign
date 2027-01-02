@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "فائل کا تجزیہ ہو رہا ہے",
  "job.stage.check": "پروجیکٹ کی جانچ ہو رہی ہے",
+ "job.stage.requant": "مقداریں دوبارہ شمار کی جا رہی ہیں",
  "job.stage.done": "مکمل",
  "job.kind.wall": "دیواریں",
  "job.kind.opening": "دروازے اور کھڑکیاں",

@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": основният надпис го закрива при 1:{scale} на {paper}. Побира се в рамката при: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": основният надпис го закрива при 1:{scale} на {paper}. Никой мащаб или формат от списъка не го побира",
  "sheets.paper.warn_heavy": "„{title}“: моделът е твърде голям за един изглед; обекти, които липсват или не скриват нищо зад себе си: {n}",
+ "sheets.paper.warn_simpler": "„{title}“: много голям модел; опростено начертани компоненти: {n}",
  "sheets.paper.warn_revisions": "По-стари ревизии не се показват: {n}",
  "sheets.print.hint": "Полета: {number}, {name}",
  "sheets.print.progress": "{n} от {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Започнете облака над изглед, поставен на листа",
  "sheets.redline.few": "Тази маркировка се нуждае от още точки",
  "sheets.redline.hint": "Маркировка: щракайте точки на листа, Enter или двойно щракване я поставя, Esc отменя",
- "sheets.redline.need_text": "Първо въведете текста на маркировката в прозореца с проблемите"
+ "sheets.redline.need_text": "Първо въведете текста на маркировката в прозореца с проблемите",
+ "sheets.paper.warn_overlap": "„{title}“: изгледите се чертаят един върху друг"
 }

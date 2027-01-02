@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Hindi haba: nanatili ang lumang halaga. Maglagay ng numero na may opsyonal na unit, halimbawa 2500 o 8'-2\"",
+ "units.err.tiny": "Napakaliit ng {v}. Kung ito talaga ang gusto mo, isulat ang unit pagkatapos ng numero ({a} o {b})",
+ "units.err.two_readings": "Dalawa ang puwedeng basa: punto {a} o haba {b}. I-type ang ; sa pagitan ng mga coordinate",
  "ui.scale.set": "Sukat ng interface: {pct}%",
  "cmd.ui.scale_up": "Dagdagan ang interface scale",
  "cmd.ui.scale_down": "Bawasan ang interface scale"

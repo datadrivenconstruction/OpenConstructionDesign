@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Riga {row}: la parte del disegno {part} non esiste",
  "dwg_layers.err.value": "{part}: nome, colore o spessore non leggibili",
  "cmd.view.dwg_layers": "Layer DWG…",
- "cmd.view.dwg_layers.desc": "Imposta il nome del layer e lo spessore di linea per ogni parte di un disegno DWG."
+ "cmd.view.dwg_layers.desc": "Imposta il nome del layer e lo spessore di linea per ogni parte di un disegno DWG.",
+ "dwg_layers.by_category": "Per categoria",
+ "dwg_layers.by_category_note": "Un nome vuoto mantiene il layer della parte del disegno. I riempimenti grigi mantengono qui la loro tonalità.",
+ "dwg_layers.col.category": "Categoria",
+ "dwg_layers.band.cut": "{category}, in sezione",
+ "dwg_layers.band.view": "{category}, in vista",
+ "dwg_layers.presets": "Tabelle pronte:",
+ "dwg_layers.preset.category": "Per categoria",
+ "dwg_layers.preset.weight": "Per spessore di linea",
+ "dwg_layers.links_left": "I modelli collegati non vengono scritti nel DWG, né come geometria né come riferimenti: {names}"
 }

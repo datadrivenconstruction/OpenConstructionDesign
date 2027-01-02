@@ -109,7 +109,7 @@
  "gen.rule.facade.win_min_w.title": "खिड़की की न्यूनतम चौड़ाई",
  "gen.rule.facade.win_module.desc": "फ़ेसेड के साथ खिड़की की स्थिति का स्नैप चरण; छोटा चरण बारीक लय देता है।",
  "gen.rule.facade.win_module.title": "खिड़की ग्रिड मॉड्यूल",
- "gen.rule.facade.work_sill.desc": "कार्यक्षेत्र कमरों में फ़र्श से सिल की ऊँचाई; नीची सिल अधिक दृश्य और रोशनी देती है।",
+ "gen.rule.facade.work_sill.desc": "कार्यक्षेत्र कमरों में फ़र्श से सिल की ऊँचाई; नीची सिल अधिक व्यू और रोशनी देती है।",
  "gen.rule.facade.work_sill.title": "कार्यालय सिल की ऊँचाई",
  "gen.rule.facade.work_win_h.desc": "कार्य और कार्यालय कमरों की खिड़कियों की ऊँचाई; ऊँची खिड़कियाँ कमरे में अधिक दिन का प्रकाश लाती हैं।",
  "gen.rule.facade.work_win_h.title": "कार्यालय खिड़की की ऊँचाई",

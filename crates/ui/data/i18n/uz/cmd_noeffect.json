@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: bu toifa ko'rinishda yashirilgan, shuning uchun yangi elementlar ko'rinmaydi. Uni ko'rinishning ko'rinuvchanlik sozlamalarida yoqing.",
  "cmd_noeffect.isolated": "{name}: ko'rinishda faqat ajratilgan elementlar ko'rsatilgan, shuning uchun yangilari ko'rinmaydi. Avval vaqtincha yashirishni bekor qiling.",
  "cmd_noeffect.filtered": "Tanlanmadi: tanlov filtri bu toifani o'tkazib yuboradi. Filtrni holat satrida o'zgartiring.",
- "cmd_noeffect.skip_pinned": "Tanlanmadi: element mahkamlangan. Holat satrida mahkamlanganlarni tanlashga ruxsat bering."
+ "cmd_noeffect.skip_pinned": "Tanlanmadi: element mahkamlangan. Holat satrida mahkamlanganlarni tanlashga ruxsat bering.",
+ "cmd_noeffect.wall_of_level": "Bu devor {level} sathiga tegishli: o'sha sathni ochish uchun uni yana bosing"
 }

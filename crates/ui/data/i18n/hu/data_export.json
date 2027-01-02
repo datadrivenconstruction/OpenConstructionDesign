@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "KRR-név",
  "data_export.info.crs_vertical": "Magassági dátum",
  "data_export.web.saved": "Letöltve: {file}",
- "data_export.web.desktop": "A böngészőben még nem érhető el: használja az asztali programot"
+ "data_export.web.desktop": "A böngészőben még nem érhető el: használja az asztali programot",
+ "data_export.links_left": "A csatolt modellek nincsenek a fájlban: {names}",
+ "data_export.left.items": "Nem került kiírásra: {what}",
+ "data_export.left.rebar": "Ki nem írt vasaláskészletek: {n}",
+ "data_export.left.cut": "A kivágás nem került kiírásra: {what}",
+ "data_export.left.open": "A test nem zárt: {what}"
 }

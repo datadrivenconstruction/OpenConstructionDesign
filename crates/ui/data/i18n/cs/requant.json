@@ -19,5 +19,7 @@
  "requant.recalc": "Přepočítat",
  "requant.moved": "Posunuté prvky: {n}",
  "requant.old.curtain": "Fasádní stěny už ukazují nové hodnoty; „Přepočítat“ ukáže, co se změnilo.",
+ "requant.old.steel": "Ocelové prvky už ukazují hmotnosti podle tabulek profilů.",
+ "requant.old.steel_kept": "Hmotnosti oceli nebyly přepočítány a stále pocházejí ze starší verze.",
  "requant.totals": "Součty před a po"
 }

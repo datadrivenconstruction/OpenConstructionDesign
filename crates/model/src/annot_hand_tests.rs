@@ -415,3 +415,32 @@ fn a_readable_angle_along_an_element_never_turns_the_text_upside_down() {
         assert!(a > -std::f64::consts::FRAC_PI_2 - 1e-9 && a <= std::f64::consts::FRAC_PI_2 + 1e-9, "{deg}: {a}");
     }
 }
+
+/// The points of a drawn chain lie at different depths: its pieces are one line all the same.
+#[test]
+fn pieces_of_one_line_with_points_at_different_depths_merge_and_keep_the_line() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let mut left = linear(lv, (0.0, -0.3), (2.0, 0.0));
+    left.offset = 0.7;
+    let mut right = linear(lv, (2.0, 0.0), (6.0, 0.4));
+    right.offset = 1.0;
+    let ids = m.add_dims(&[left, right]).unwrap();
+    let (a, la) = lin(&m, lv, ids[0]);
+    assert!(a.on_line_of(&lin(&m, lv, ids[1]).0));
+    m.merge_dims(ids[1], ids[0]).unwrap();
+    let (whole, l) = lin(&m, lv, ids[1]);
+    assert!((whole.geom.value() - 6.0).abs() < 1e-12);
+    assert!((l.base - la.base).dot(l.n).abs() < 1e-9, "the line stays: {:?} {:?}", l.base, la.base);
+}
+
+#[test]
+fn several_dimensions_change_in_one_step() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let (a, b) = (linear(lv, (0.0, 0.0), (2.0, 0.0)), linear(lv, (2.0, 0.0), (6.0, 0.0)));
+    let ids = m.add_dims(&[a.clone(), b.clone()]).unwrap();
+    let to = |s: DimSpec| DimSpec { offset: 1.5, ..s };
+    m.update_dims(&[(ids[0], to(a)), (ids[1], to(b))]).unwrap();
+    assert!(m.dims(lv).unwrap().iter().all(|d| d.spec.offset == 1.5 && d.hand));
+    m.undo().unwrap();
+    assert!(m.dims(lv).unwrap().iter().all(|d| d.spec.offset == 0.5));
+}

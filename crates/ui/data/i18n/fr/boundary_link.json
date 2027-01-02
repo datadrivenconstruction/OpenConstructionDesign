@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Non déplacés, une ouverture ou un haut dessiné ne tiendrait pas : {walls}",
  "boundary_link.follow.columns": "Poteaux déplacés avec la dalle : {n}",
  "boundary_link.follow.columns_kept": "Non déplacés, il ne resterait aucune hauteur au poteau : {columns}",
- "boundary_link.follow.blocked": "La dalle {slab} ne peut pas suivre le mur {wall} : son contour deviendrait invalide"
+ "boundary_link.follow.blocked": "La dalle {slab} ne peut pas suivre le mur {wall} : son contour deviendrait invalide",
+ "boundary_link.follow.grouped": "Non déplacés, font partie d'un groupe : {items}"
 }

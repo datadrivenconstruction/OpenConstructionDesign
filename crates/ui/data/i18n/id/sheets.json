@@ -7,7 +7,7 @@
  "browser.place": "Tempatkan di lembar",
  "sheets.tab": "Lembar · {number} {name}",
  "sheets.err.no_number": "Nomor lembar kosong",
- "sheets.err.not_created": "lembar tidak dibuat",
+ "sheets.err.not_created": "lembar tidak dibuat. Coba lagi; jika berulang, laporkan dari Bantuan.",
  "sheets.default_set": "Terbitan",
  "sheets.default_name": "Lembar",
  "sheets.print.none": "tidak ada lembar untuk dicetak",

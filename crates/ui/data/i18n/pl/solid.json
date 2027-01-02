@@ -12,7 +12,7 @@
  "solid.kind.revolve": "Obrót",
  "solid.void_kind.revolve": "Pustka obrotu",
  "cmd.arch.solid_sweep": "Wyciągnięcie po ścieżce",
- "cmd.arch.void_sweep": "Wyciągnięcie pustki po ścieżce",
+ "cmd.arch.void_sweep": "Pustka po ścieżce",
  "solid.kind.sweep": "Przeciągnięcie",
  "solid.void_kind.sweep": "Pustka przeciągnięcia",
  "cmd.arch.solid_swept_blend": "Mieszanie po ścieżce",

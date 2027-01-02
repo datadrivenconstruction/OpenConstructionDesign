@@ -12,5 +12,6 @@
  "area_scheme.empty": "Nu există încă arii la acest nivel. Desenează prima arie.",
  "hint.scheme_area.first": "Primul punct al conturului ariei",
  "hint.scheme_area.pick": "Faceți clic în interiorul unui contur închis de pereți pentru a crea aria",
- "tool.scheme_area": "Arie din schemă"
+ "tool.scheme_area": "Arie din schemă",
+ "area_scheme.not_counted": "Necontorizate (curte, gol)"
 }

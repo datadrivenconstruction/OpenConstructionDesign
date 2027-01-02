@@ -38,6 +38,10 @@ pub struct Viewport {
     lone: bool,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
     pub reveal: Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
+    /// Highlight from the browser; picking stays on.
+    pub dim: Option<crate::shell::highlight::Look>,
+    /// Boxes of the highlighted elements of other levels as last drawn, and what they were drawn for.
+    pub(crate) far_mesh: Option<(u64, std::sync::Arc<egui::Mesh>)>,
     /// Playback scale and frame: the camera smoothly keeps the batch being worked on in view.
     pub follow: Option<(std::sync::Arc<ddc_render::reveal::Timeline>, u32)>,
     pub sel_cache: crate::sel3d::SelCache,
@@ -79,6 +83,8 @@ pub struct Viewport {
     pub released: bool,
     /// Cursor over the view in the last frame (ray for tools).
     pub pointer: Option<Pos2>,
+    /// Where the button now held went down (start of a tool's drag).
+    pub press: Option<Pos2>,
     /// Rectangle and aspect of the last frame (point projection for tools).
     frame: Option<(egui::Rect, f32)>,
     /// Window rect of the last frame: a canvas change in the same window is the chrome's.
@@ -97,6 +103,8 @@ pub struct Viewport {
     auto_fit: Option<(Aabb, [f32; 6])>,
     /// The next box shown is the one `auto_fit` framed: what was hidden meanwhile is no growth.
     fit_rebase: bool,
+    /// The camera of the first frame without a scene.
+    blank: Option<[f32; 6]>,
     /// This frame's scene is the same model still loading: its rebuild leaves the fit alone.
     pub(crate) loading_frame: bool,
     /// Navigation and 3D view: cube, transitions, walkthrough, style, category rules (`view3d`).
@@ -178,6 +186,8 @@ impl Viewport {
             unlit: std::sync::Arc::from(Vec::new()),
             lone: false,
             reveal: None,
+            dim: None,
+            far_mesh: None,
             follow: None,
             sel_cache: Default::default(),
             simplified: None,
@@ -207,6 +217,7 @@ impl Viewport {
             grab: None,
             released: false,
             pointer: None,
+            press: None,
             frame: None,
             screen: None,
             follow_chrome: false,
@@ -216,6 +227,7 @@ impl Viewport {
             fingers: None,
             auto_fit: None,
             fit_rebase: false,
+            blank: None,
             loading_frame: false,
             nav: Default::default(),
             index: None,
@@ -260,6 +272,7 @@ impl Viewport {
         self.sel_set = main.sel_set.clone();
         self.lone = main.lone;
         self.reveal = main.reveal.clone();
+        self.dim = main.dim.clone();
         self.hovered = main.hovered;
         self.hover_range = main.hover_range;
         self.accent = main.accent;
@@ -289,26 +302,41 @@ impl Viewport {
         if let Some(p) = &mut self.free {
             p.lower(dz);
         }
-        if let Some((p, _)) = &mut self.nav.home {
-            p.target.z -= dz;
-        }
+        self.nav.lower_places(dz);
         if let Some(p) = &mut self.nav.flat {
             p.target.z -= dz;
         }
         if let Some(f) = &mut self.nav.focus {
             f.shift(dz);
         }
-        self.nav.anim = None;
     }
 
-    /// Zoom to fit on the next frame (after a scene change).
+    /// Zoom to fit on the next frame (another project, a restored view).
     pub fn refit(&mut self) {
+        self.scene_changed();
+        self.blank = None;
+    }
+
+    /// The model was edited: zoom to fit on the next frame, unless the scene comes into an empty
+    /// view the person has set.
+    pub(crate) fn scene_changed(&mut self) {
         self.fitted = false;
+    }
+
+    /// Whether the scene `shown` is the first one in a view whose camera was moved while it was
+    /// empty, and is all in the picture: what was just drawn stays under the cursor.
+    fn first_in_sight(&mut self, shown: Option<&Aabb>, aspect: f32) -> bool {
+        let Some(b) = shown else {
+            self.blank.get_or_insert(cam_key(&self.camera));
+            return false;
+        };
+        let moved = self.blank.take().is_some_and(|k| k != cam_key(&self.camera));
+        moved && !self.fitted && corners(b).into_iter().all(|p| self.in_picture(p, aspect))
     }
 
     /// "Zoom to fit" asked for by a person or a command: the whole model is not seen from a walk.
     pub fn fit_asked(&mut self) {
-        self.nav.walk = None;
+        self.nav.end_walk(&mut self.camera);
         self.refit();
     }
 
@@ -377,7 +405,7 @@ impl Viewport {
     }
 
     /// Box of everything selected, or of the one range shown instead of it.
-    fn sel_box(&self, scene: &Scene) -> Option<Aabb> {
+    pub(crate) fn sel_box(&self, scene: &Scene) -> Option<Aabb> {
         match (scene.bounds_of_set(&self.sel_set), self.nav.picked) {
             (Some(mut a), Some(b)) if !self.lone => {
                 a.union(&b);
@@ -388,7 +416,8 @@ impl Viewport {
     }
 
     /// What an orbit of the default scheme turns around: the centre of the whole selection, else
-    /// of the visible model. `None`: the point under the cursor, when the person asked for it.
+    /// of the visible model while it is looked at from outside. `None`: the point under the cursor,
+    /// close to or inside the model, or when the person asked for it.
     pub fn orbit_pivot(&self, scene: &Scene) -> Option<Vec3> {
         let mid = |b: Aabb| (b.min + b.max) * 0.5;
         if let Some(b) = self.sel_box(scene) {
@@ -397,19 +426,34 @@ impl Viewport {
         if !self.nav.orbits_centre() {
             return None;
         }
-        crate::view3d::Nav::extents(self.shown_box(scene).or(scene.bounds), self.clip()).map(mid)
+        let b = crate::view3d::Nav::extents(self.shown_box(scene).or(scene.bounds), self.clip())?;
+        let eye = self.camera.eye();
+        let inside = !self.camera.ortho && (0..3).all(|k| b.min[k] < eye[k] && eye[k] < b.max[k]);
+        let aspect = self.frame.map_or(1.0, |f| f.1);
+        Some(mid(b)).filter(|p| !inside && self.in_picture(*p, aspect))
+    }
+
+    fn in_picture(&self, p: Vec3, aspect: f32) -> bool {
+        let n = self.camera.project(p, aspect);
+        n.z > 0.0 && n.z < 1.0 && n.x.abs() <= 1.0 && n.y.abs() <= 1.0
     }
 
     /// The point of the model under a ray that a click would hit.
     fn seen_at(&self, scene: &Scene, ray: &ddc_render::Ray) -> Option<Vec3> {
+        self.seen_hit(scene, ray, &|_| true).map(|h| h.point)
+    }
+
+    /// What is drawn first under a ray, of the elements `takes` lets through.
+    pub(crate) fn seen_hit(&self, scene: &Scene, ray: &ddc_render::Ray, takes: &dyn Fn(u32) -> bool) -> Option<ddc_render::Hit> {
         let (cov, cut) = (self.nav.coverage_table(), self.clip());
         let aids = self.nav.drawn_style() != ddc_render::VisualStyle::Realistic;
         let accept = |h: &ddc_render::Hit| {
             (aids || !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag)))
                 && crate::view3d::pickable(&cov, scene, None, h)
                 && cut.keeps(h.point)
+                && takes(h.element)
         };
-        crate::spatial::pick_where(self.index.as_deref(), scene, ray, &accept).map(|h| h.point)
+        crate::spatial::pick_where(self.index.as_deref(), scene, ray, &accept)
     }
 
     /// Moves the target to what is seen in the middle of the view (else as deep as the middle of
@@ -474,10 +518,7 @@ impl Viewport {
     /// What the zoom keys and buttons zoom about: the selection while its middle is in the picture,
     /// else what is seen in the middle of the view.
     fn zoom_pivot(&self, scene: &Scene, aspect: f32) -> Vec3 {
-        let picked = self.sel_box(scene).map(|b| (b.min + b.max) * 0.5).filter(|p| {
-            let n = self.camera.project(*p, aspect);
-            n.z > 0.0 && n.z < 1.0 && n.x.abs() <= 1.0 && n.y.abs() <= 1.0
-        });
+        let picked = self.sel_box(scene).map(|b| (b.min + b.max) * 0.5).filter(|p| self.in_picture(*p, aspect));
         picked.unwrap_or_else(|| {
             let ray = self.camera.ray(0.0, 0.0, aspect);
             self.seen_at(scene, &ray).unwrap_or_else(|| self.camera.focus_point(&ray))
@@ -514,9 +555,14 @@ impl Viewport {
         if self.boxed.begin_frame() {
             ui.ctx().request_repaint();
         }
-        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        // walking, the view takes the letters itself and holds the focus for it
+        let sense = if self.nav.walk.is_some() { Sense::click_and_drag() } else { crate::shell::pane_focus::CANVAS };
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         let resp = crate::nav_scheme::over_handles(ui, resp);
+        if self.nav.late.waits(ui, &resp) {
+            ui.ctx().request_repaint();
+        }
         let screen = ui.ctx().screen_rect();
         let same_window = self.screen.replace(screen) == Some(screen);
         let follow = same_window && self.fitted && self.follow_chrome;
@@ -531,7 +577,13 @@ impl Viewport {
             )
         };
         self.nav.centre = scene.focus.or(scene.bounds).map(|b| (b.min + b.max) * 0.5);
+        if self.fitted && self.nav.remember(&self.camera, ui.input(|i| i.time)) {
+            ui.ctx().request_repaint();
+        }
         self.nav.begin(ui, &resp, &mut self.camera, aspect);
+        if resp.clicked_by(PointerButton::Extra1) {
+            self.nav.back(&mut self.camera);
+        }
         if let Some(b) = &scene.bounds {
             self.camera.reach(b);
         }
@@ -546,6 +598,9 @@ impl Viewport {
             if let (Some((_, key)), Some(b)) = (self.auto_fit, shown) {
                 self.auto_fit = Some((b, key));
             }
+        }
+        if rect.width() > 1.0 && self.first_in_sight(shown.as_ref(), aspect) {
+            self.keep_camera();
         }
         if auto_fit_due(self.fitted, self.auto_fit, &self.camera, shown) && rect.width() > 1.0 {
             if let Some(b) = shown {
@@ -577,8 +632,20 @@ impl Viewport {
         }
         self.frame = Some((rect, aspect));
         self.pointer = ui.input(|i| i.pointer.latest_pos());
-        self.nav
-            .walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref());
+        self.press = ui.input(|i| i.pointer.press_origin());
+        if self.nav.walk.is_some() {
+            let (index, cov, cut) = (self.index.clone(), self.nav.coverage_table(), self.clip());
+            let solid = |h: &ddc_render::Hit| {
+                !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag))
+                    && crate::view3d::pickable(&cov, scene, None, h)
+                    && cut.keeps(h.point)
+            };
+            let under = |p: Vec3| {
+                let down = ddc_render::Ray { origin: p, dir: -Vec3::Z };
+                crate::spatial::pick_where(index.as_deref(), scene, &down, &solid).map(|h| h.point.z)
+            };
+            self.nav.walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref(), &under);
+        }
         let walks = self.nav.walk.is_some();
         if std::mem::replace(&mut self.walked, walks) && !walks && self.nav.anim.is_none() {
             self.aim(scene);
@@ -644,7 +711,8 @@ impl Viewport {
         if scheme == crate::nav_scheme::Scheme::Game
             && self.nav.walk.is_none()
             && (resp.hovered() || resp.dragged())
-            && !ui.memory(|m| m.focused().is_some_and(|f| f != resp.id))
+            && crate::shell::pane_focus::focused(ui.ctx()).is_none_or(|f| f == resp.id)
+            && !crate::shell::pane_focus::focus_on_another(&resp)
         {
             let letters = ui.input(|i| i.pointer.secondary_down());
             let arrows = self.highlight.is_none();
@@ -705,7 +773,11 @@ impl Viewport {
             self.nav.press_hit = hover_hit;
         }
         if let Some(pos) = resp.hover_pos() {
-            let nav = ui.input(crate::nav_cursor::read_wheel_3d);
+            let mut nav = ui.input(crate::nav_cursor::read_wheel_3d);
+            let under = |p: Vec3| pick(&ddc_render::Ray { origin: p, dir: -Vec3::Z }).map(|h| h.point.z);
+            if self.nav.walk_wheel(&mut self.camera, &nav, &under) {
+                (nav.pan, nav.zoom) = (egui::Vec2::ZERO, 1.0);
+            }
             if nav.turn != Vec2::ZERO {
                 self.turn_by(scene, nav.turn);
             }
@@ -758,6 +830,8 @@ impl Viewport {
         let dt_ms = ui.input(|i| i.unstable_dt) * 1000.0;
         self.track_frame_time(dt_ms, resp.dragged());
         let ov = crate::overlay::pal(self.dark);
+        let cut_out = crate::report_shot::cut_out();
+        let air = if cut_out { [egui::Color32::WHITE; 2] } else { self.bg }; // design-lint: data (report paper)
         let u = FrameUniforms::new(&self.camera, aspect, None)
             .with_ranges(
                 crate::sel3d::shader_range(self.highlight, &self.sel_set),
@@ -767,8 +841,8 @@ impl Viewport {
             .with_hover(crate::overlay::rgb(ov.hover))
             .with_theme(self.dark)
             .with_sky(
-                [self.bg[0].r(), self.bg[0].g(), self.bg[0].b()],
-                [self.bg[1].r(), self.bg[1].g(), self.bg[1].b()],
+                [air[0].r(), air[0].g(), air[0].b()],
+                [air[1].r(), air[1].g(), air[1].b()],
             )
             .with_quality(self.nav.quality(Quality::High))
             .with_clip(self.section_box)
@@ -783,18 +857,21 @@ impl Viewport {
         // the realistic style takes its light from the sky of the sun's height
         let u = match (self.nav.drawn_style() == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
             (false, ..) => u,
-            (true, Some(p), Some(_)) => u.with_atmosphere(p.atmosphere()).with_painted_sky(true),
-            (true, Some(p), None) => u.with_sky_preset(p).with_painted_sky(true),
+            (true, Some(p), Some(_)) => u.with_atmosphere(p.atmosphere()).with_painted_sky(!cut_out),
+            (true, Some(p), None) => u.with_sky_preset(p).with_painted_sky(!cut_out),
             (true, None, Some(_)) => u.with_atmosphere(ddc_render::sky::Atmosphere::default()),
             (true, None, None) => u,
         };
         let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
-            let r = &self.settings;
+            let r = crate::render_look::over_level(&self.settings, self.nav.elevation.unwrap_or(0.0));
             let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
-            crate::render_look::apply(u, r, self.sky).with_lens(&self.camera, aspect, r.vertical_correction, dof)
+            crate::render_look::apply(u, &r, self.sky).with_lens(&self.camera, aspect, r.vertical_correction, dof)
         } else {
             u
         };
+        let realistic = self.nav.drawn_style() == ddc_render::VisualStyle::Realistic;
+        let compass = self.sun.is_some() || realistic && (self.sky.is_some() || self.settings.sun != ddc_model::SunSetting::Sky);
+        let u = if compass { crate::render_look::turn_sun(u, self.nav.north_deg) } else { u };
         let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
             if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
                 self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), light: Default::default() });
@@ -829,7 +906,7 @@ impl Viewport {
                 let moving = jumped || resp.dragged();
                 let f = f.with_still_sun(moving, self.nav.drawn_style().effects());
                 let f = self.render.apply(if full { f.with_full_still(moving) } else { f });
-                crate::render_look::preset_fx(&self.settings, f)
+                crate::render_look::preset_fx(&self.settings, f).keep_lines(self.nav.drawn_style())
             });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
@@ -887,7 +964,7 @@ impl Viewport {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             (u.stamp(), px, &self.sel_set[..], scene.serial()).hash(&mut h);
-            (self.reveal.as_ref().map(|r| r.0), points.as_ref().map(|p| p.rev)).hash(&mut h);
+            (self.reveal.as_ref().map(|r| r.0).or(self.dim.as_ref().map(|d| d.rev)), points.as_ref().map(|p| p.rev)).hash(&mut h);
             format!("{fx:?}").hash(&mut h);
             h.finish()
         });
@@ -895,18 +972,35 @@ impl Viewport {
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(
                 rect,
-                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone(), points, boxes),
+                Draw(
+                    u,
+                    px,
+                    fx,
+                    self.sel_set.clone(),
+                    self.slot,
+                    self.reveal.clone(),
+                    points,
+                    boxes,
+                    self.dim.as_ref().map(|d| (d.rev, d.marked.clone())),
+                ),
             ));
         #[cfg(not(feature = "gui"))]
         let _ = (u, px, fx);
+        if self.reveal.is_none() {
+            crate::shell::highlight::paint_far(self, ui, rect);
+        }
         if let Some(b) = self.section_box {
             crate::view3d::boxdrag::paint(self, ui, rect, aspect, scene, &b);
         }
         // after the 3D pass: a handle painted before it lies under the picture
         crate::view3d::free_plane::paint(self, ui, rect, aspect);
         // a captured picture of the model is the canvas alone: no cube, no view toolbar
-        let bare = crate::ai::render_off::capturing();
-        if !bare {
+        let captured = crate::ai::render_off::capturing();
+        let bare = captured || crate::shell::fold::clean_now(ui.ctx());
+        if bare {
+            self.nav.strip = None;
+        }
+        if !captured {
             paint_queue(ui, rect, stats.pending);
                 if let Some(text) = &self.simplified {
                     let at = rect.left_bottom() + Vec2::new(10.0, -28.0);
@@ -979,15 +1073,16 @@ impl Viewport {
 
     /// Toggle the section box: fitted to bounds `b` (selection or whole model) with a margin.
     pub fn toggle_section_box(&mut self, b: Option<Aabb>) {
-        let pad = Vec3::splat(0.3);
+        if self.section_box.is_some() {
+            return self.box_off();
+        }
+        let pad = Vec3::splat(crate::view3d::boxdrag::PAD);
         self.turn = 0.0;
-        self.section_box = match self.section_box {
-            Some(_) => None,
-            None => b.map(|b| Aabb {
-                min: b.min - pad,
-                max: b.max + pad,
-            }),
-        };
+        self.nav.level_view = None;
+        self.section_box = b.map(|b| Aabb {
+            min: b.min - pad,
+            max: b.max + pad,
+        });
     }
 
     fn to_screen(&self, rect: egui::Rect, aspect: f32, p: Vec3) -> Option<Pos2> {
@@ -1057,6 +1152,7 @@ struct Draw(
     Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
     Option<ddc_render::points::PointFrame>,
     Option<(u64, std::sync::Arc<[ddc_render::Aabb]>)>,
+    Option<(u64, std::sync::Arc<ddc_render::reveal::Marked>)>,
 );
 
 #[cfg(feature = "gui")]
@@ -1077,9 +1173,10 @@ impl egui_wgpu::CallbackTrait for Draw {
             if let Some((serial, b)) = &self.7 {
                 r.set_element_boxes(*serial, b.clone());
             }
-            match &self.5 {
-                Some((rev, f)) => r.set_reveal_rev(*rev, Some((&f.anim[..], &f.tint[..]))),
-                None => r.set_reveal_rev(0, None),
+            match (&self.5, &self.8) {
+                (Some((rev, f)), _) => r.set_reveal_rev(*rev, Some((&f.anim[..], &f.tint[..]))),
+                (None, Some((rev, m))) => r.set_marked_rev(*rev, m),
+                (None, None) => r.set_reveal_rev(0, None),
             }
             if r.view_count() > 1 {
                 // buffer writes made for this camera (sorting, impostors) land before the next
@@ -1126,18 +1223,20 @@ pub(crate) fn inside_convex(p: Pos2, pts: &[Pos2]) -> bool {
 /// Share of the window the model spans on its limiting side after "zoom to fit".
 pub const FIT_REACH: f32 = 0.8;
 
+fn corners(b: &Aabb) -> [Vec3; 8] {
+    std::array::from_fn(|i| {
+        let p = |k: usize, lo: f32, hi: f32| if i >> k & 1 == 0 { lo } else { hi };
+        Vec3::new(p(0, b.min.x, b.max.x), p(1, b.min.y, b.max.y), p(2, b.min.z, b.max.z))
+    })
+}
+
 /// "Zoom to fit": the box centre stays in the middle and the distance is set so the box spans
 /// [`FIT_REACH`] of the window on its limiting side (width or height), whatever its shape and
 /// the view angle; a near corner stays inside the edge. A long body that cannot fill so from its
 /// centre (the eye would be inside it) is centred on its projected extent instead.
 pub fn frame_box(cam: &mut OrbitCamera, b: &Aabb, aspect: f32) {
     cam.fit(b, aspect);
-    let corners: Vec<Vec3> = (0..8)
-        .map(|i| {
-            let p = |k: usize, lo: f32, hi: f32| if i >> k & 1 == 0 { lo } else { hi };
-            Vec3::new(p(0, b.min.x, b.max.x), p(1, b.min.y, b.max.y), p(2, b.min.z, b.max.z))
-        })
-        .collect();
+    let corners = corners(b);
     // projected extent (x0, x1, y0, y1); none while a corner is behind the eye
     let extent = |c: &OrbitCamera| {
         let (eye, fwd) = (c.eye(), -c.back());
@@ -1191,14 +1290,17 @@ pub fn frame_box(cam: &mut OrbitCamera, b: &Aabb, aspect: f32) {
     let (right, up) = (cam.right_axis(), cam.up());
     let tan_v = (cam.fov_y * 0.5).tan();
     let tan_h = tan_v * aspect.max(1e-3);
-    for _ in 0..24 {
+    for _ in 0..60 {
         let Some((x0, x1, y0, y1)) = extent(cam) else {
             cam.distance *= 1.5;
             continue;
         };
         let half = ((x1 - x0) * 0.5).max((y1 - y0) * 0.5).max(1e-4);
-        cam.target += right * ((x0 + x1) * 0.5 * cam.distance * tan_h) + up * ((y0 + y1) * 0.5 * cam.distance * tan_v);
-        cam.distance = (cam.distance * half / FIT_REACH).max(0.05);
+        // the nearest corner sets the span: a step by its depth does not overshoot near the eye
+        let (eye, fwd) = (cam.eye(), -cam.back());
+        let near = if cam.ortho { cam.distance } else { corners.iter().map(|p| (*p - eye).dot(fwd)).fold(f32::MAX, f32::min) };
+        cam.target += right * ((x0 + x1) * 0.5 * near * tan_h) + up * ((y0 + y1) * 0.5 * near * tan_v);
+        cam.distance = (cam.distance + near * (half / FIT_REACH - 1.0)).max(0.05);
     }
     no_clip(&mut *cam);
 }
@@ -1251,7 +1353,8 @@ fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
 
 /// F over the view fits it, unless a field, button or window has the keyboard.
 fn fit_key(ui: &egui::Ui, resp: &egui::Response) -> bool {
-    resp.hovered()
+    (resp.hovered() || crate::shell::pane_focus::canvas_focused(resp))
+        && !crate::shell::pane_focus::focus_on_another(resp)
         && ui.input(|i| i.modifiers.is_none() && i.key_pressed(egui::Key::F))
         && crate::nav_keys::keyboard_free(ui.ctx(), Some(resp.id))
 }
@@ -1296,9 +1399,11 @@ mod tests {
             Aabb { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(12.0, 8.0, 9.0) },
             Aabb { min: Vec3::new(-40.0, -2.0, 0.0), max: Vec3::new(40.0, 2.0, 3.0) },
             Aabb { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(4.0, 4.0, 60.0) },
+            Aabb { min: Vec3::new(0.8, 0.8, 0.0), max: Vec3::new(1.2, 1.2, 3.0) },
+            Aabb { min: Vec3::ZERO, max: Vec3::new(0.05, 0.05, 6.0) },
         ];
         for b in boxes {
-            for (yaw, pitch, ortho, aspect) in [(0.7, 0.5, false, 1.6), (2.0, 0.2, false, 0.8), (-0.6, 1.2, true, 1.9)] {
+            for (yaw, pitch, ortho, aspect) in [(0.7, 0.5, false, 1.6), (2.0, 0.2, false, 0.8), (-0.6, 1.2, true, 1.9), (-2.2, 1.25, false, 1.6), (0.7, 1.5, false, 1.6)] {
                 let mut cam = OrbitCamera { yaw, pitch, ortho, ..Default::default() };
                 frame_box(&mut cam, &b, aspect);
                 let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
@@ -1330,6 +1435,32 @@ mod tests {
         v.camera.distance += 5.0;
         v.follow_rect(rect(600.0), rect(900.0));
         assert_ne!(v.auto_fit.map(|f| f.1), Some(cam_key(&v.camera)), "a moved camera stays the person's");
+    }
+
+    #[test]
+    fn the_first_scene_in_an_empty_view_keeps_the_camera_the_person_set() {
+        let b = Aabb { min: Vec3::ZERO, max: Vec3::new(4.0, 0.2, 3.0) };
+        let empty = || {
+            let mut v = Viewport::new();
+            frame_box(&mut v.camera, &b, 1.5);
+            assert!(!v.first_in_sight(None, 1.5));
+            v
+        };
+        let mut v = empty();
+        v.camera.orbit(5.0, 0.0);
+        v.camera.distance *= 1.5;
+        v.scene_changed();
+        assert!(v.first_in_sight(Some(&b), 1.5), "moved while it was empty");
+        assert!(!v.first_in_sight(Some(&b), 1.5), "only the first scene");
+        let mut v = empty();
+        assert!(!v.first_in_sight(Some(&b), 1.5), "not moved: the scene is framed");
+        let mut v = empty();
+        v.camera.target.x += 500.0;
+        assert!(!v.first_in_sight(Some(&b), 1.5), "out of the picture: it is framed");
+        let mut v = empty();
+        v.camera.distance *= 1.5;
+        v.refit();
+        assert!(!v.first_in_sight(Some(&b), 1.5), "another project is framed");
     }
 
     #[test]

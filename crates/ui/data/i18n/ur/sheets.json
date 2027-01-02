@@ -7,7 +7,7 @@
  "browser.place": "شیٹ پر رکھیں",
  "sheets.tab": "شیٹ · {number} {name}",
  "sheets.err.no_number": "شیٹ نمبر خالی ہے",
- "sheets.err.not_created": "شیٹ نہیں بنی",
+ "sheets.err.not_created": "شیٹ نہیں بنی۔ دوبارہ کوشش کریں؛ بار بار ہو تو مدد سے اطلاع دیں۔",
  "sheets.default_set": "اجرا",
  "sheets.default_name": "شیٹ",
  "sheets.print.none": "پرنٹ کے لیے کوئی شیٹ نہیں",

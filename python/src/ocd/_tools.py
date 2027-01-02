@@ -26,7 +26,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "author_scene": ("edit", False, False, 5),
     "brace_frame": ("edit", False, False, 2),
     "build_state": ("query", True, False, 1),
-    "changeset_abort": ("session", True, False, 1),
+    "changeset_abort": ("session", False, True, 1),
     "changeset_begin": ("session", False, False, 2),
     "changeset_commit": ("session", False, True, 1),
     "check_connections": ("query", True, False, 1),
@@ -68,10 +68,10 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "describe_generator": ("query", True, False, 1),
     "design_plant": ("edit", False, False, 2),
     "dimension_view": ("edit", False, True, 1),
-    "discard_draft": ("session", True, False, 1),
+    "discard_draft": ("session", False, True, 1),
     "discard_option": ("edit", False, True, 1),
     "distribute_openings": ("edit", False, True, 1),
-    "draft_status": ("session", True, False, 1),
+    "draft_status": ("session", True, False, 2),
     "drop_item": ("session", False, False, 1),
     "edit_boundary_links": ("edit", False, True, 1),
     "edit_circuit": ("edit", False, True, 1),
@@ -119,7 +119,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "ids_to_issues": ("edit", False, False, 1),
     "insert_mep_fitting": ("edit", False, True, 1),
     "isolate_elements": ("view", True, False, 2),
-    "join_elements": ("edit", False, True, 2),
+    "join_elements": ("edit", False, True, 3),
     "join_geometry": ("edit", False, True, 1),
     "journal_read": ("query", True, False, 1),
     "layout_services": ("edit", False, False, 1),
@@ -127,6 +127,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "list_clashes": ("query", True, False, 1),
     "list_generators": ("query", True, False, 1),
     "list_groups": ("query", True, False, 1),
+    "list_hidden": ("query", True, False, 1),
     "list_issues": ("query", True, False, 2),
     "list_levels": ("query", True, False, 1),
     "list_loads": ("query", True, False, 1),
@@ -135,6 +136,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "list_params": ("query", True, False, 1),
     "list_rules": ("query", True, False, 1),
     "list_types": ("query", True, False, 2),
+    "list_unused": ("query", True, False, 1),
     "list_versions": ("query", True, False, 1),
     "load_family": ("edit", False, False, 3),
     "load_requirements": ("edit", False, False, 1),
@@ -180,6 +182,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "pointcloud_toggle": ("view", True, False, 1),
     "power_devices": ("edit", False, False, 2),
     "project_info": ("query", True, False, 1),
+    "purge_unused": ("edit", False, True, 1),
     "quantities": ("query", True, False, 4),
     "query_elements": ("query", True, False, 3),
     "query_relations": ("query", True, False, 2),
@@ -189,14 +192,14 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "regenerate": ("edit", False, True, 2),
     "reinforce_members": ("edit", False, False, 2),
     "rename_view": ("edit", False, True, 1),
-    "render_3d": ("query", True, False, 1),
+    "render_3d": ("query", True, False, 2),
     "render_plan": ("query", True, False, 2),
     "render_sheet": ("query", True, False, 1),
     "repeat_storey": ("edit", False, False, 1),
     "replace_text": ("edit", False, True, 1),
     "replace_type": ("edit", False, True, 2),
     "replan_items": ("session", False, False, 1),
-    "request_apply": ("session", True, False, 1),
+    "request_apply": ("session", False, False, 1),
     "requirements_report": ("query", True, False, 1),
     "rerun_recipe": ("edit", False, True, 3),
     "reset_view": ("view", True, False, 1),
@@ -229,6 +232,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "set_rule": ("edit", False, True, 1),
     "set_value_source": ("edit", False, True, 3),
     "set_view_crop": ("edit", False, True, 2),
+    "set_view_hidden": ("edit", False, True, 1),
     "set_view_props": ("edit", False, True, 1),
     "set_view_visibility": ("edit", False, True, 1),
     "show_elements": ("view", True, False, 2),
@@ -316,7 +320,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "discard_draft": (frozenset([]), frozenset([])),
     "discard_option": (frozenset(["id"]), frozenset(["id"])),
     "distribute_openings": (frozenset(["count", "opening", "title"]), frozenset(["count", "linked", "margin", "opening", "spacing", "title", "why"])),
-    "draft_status": (frozenset([]), frozenset([])),
+    "draft_status": (frozenset([]), frozenset(["resume"])),
     "drop_item": (frozenset(["item"]), frozenset(["item"])),
     "edit_boundary_links": (frozenset(["action", "host", "title"]), frozenset(["action", "edges", "host", "title", "walls", "why"])),
     "edit_circuit": (frozenset(["number", "panel", "title"]), frozenset(["ambient_c", "breaker_a", "cable_mm2", "cos_phi", "grouped", "load_type", "loads", "max_drop_pct", "name", "number", "panel", "poles", "rcd", "title", "why"])),
@@ -372,6 +376,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "list_clashes": (frozenset([]), frozenset(["group_by", "status", "test"])),
     "list_generators": (frozenset([]), frozenset([])),
     "list_groups": (frozenset([]), frozenset(["group"])),
+    "list_hidden": (frozenset(["view"]), frozenset(["view"])),
     "list_issues": (frozenset([]), frozenset(["assignee", "limit", "overdue", "sort", "status"])),
     "list_levels": (frozenset([]), frozenset([])),
     "list_loads": (frozenset([]), frozenset(["case", "elements"])),
@@ -380,6 +385,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "list_params": (frozenset([]), frozenset(["cat"])),
     "list_rules": (frozenset([]), frozenset(["changed", "group", "project", "q"])),
     "list_types": (frozenset([]), frozenset(["cat", "offset"])),
+    "list_unused": (frozenset([]), frozenset([])),
     "list_versions": (frozenset([]), frozenset([])),
     "load_family": (frozenset(["title"]), frozenset(["def", "draft", "place", "title", "why"])),
     "load_requirements": (frozenset(["text"]), frozenset(["path", "rows", "sheet", "text"])),
@@ -425,6 +431,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "pointcloud_toggle": (frozenset(["visible"]), frozenset(["cloud", "visible"])),
     "power_devices": (frozenset(["panel", "title"]), frozenset(["level", "panel", "room", "title", "to", "variant", "why"])),
     "project_info": (frozenset([]), frozenset([])),
+    "purge_unused": (frozenset(["items", "title"]), frozenset(["items", "title", "why"])),
     "quantities": (frozenset([]), frozenset(["group_by", "target"])),
     "query_elements": (frozenset(["filter"]), frozenset(["color", "fields", "filter", "limit", "offset", "show"])),
     "query_relations": (frozenset(["ref", "rel"]), frozenset(["limit", "offset", "ref", "rel"])),
@@ -434,7 +441,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "regenerate": (frozenset([]), frozenset(["changes", "project", "seed", "title", "variant", "vary", "why"])),
     "reinforce_members": (frozenset(["title"]), frozenset(["dead", "level", "live", "parts", "pile_steel", "roof", "title", "why"])),
     "rename_view": (frozenset(["name", "title", "view"]), frozenset(["name", "title", "view", "why"])),
-    "render_3d": (frozenset([]), frozenset(["camera", "max_px", "target"])),
+    "render_3d": (frozenset([]), frozenset(["camera", "max_px", "picture", "target"])),
     "render_plan": (frozenset([]), frozenset(["level", "region", "scale", "underlay"])),
     "render_sheet": (frozenset([]), frozenset(["max_px", "sheet"])),
     "repeat_storey": (frozenset(["count", "step", "target", "title"]), frozenset(["count", "name", "step", "target", "title", "why"])),
@@ -474,6 +481,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "set_rule": (frozenset(["rules"]), frozenset(["project", "rules", "title", "why"])),
     "set_value_source": (frozenset(["name", "title"]), frozenset(["attachment", "clear", "confidence", "lock", "name", "page", "quote", "ref", "refs", "title", "url", "why"])),
     "set_view_crop": (frozenset(["title", "view"]), frozenset(["clear", "crop", "far", "title", "view", "why"])),
+    "set_view_hidden": (frozenset(["title", "view"]), frozenset(["show_all", "target", "title", "view", "why"])),
     "set_view_props": (frozenset(["title", "view"]), frozenset(["bottom", "cut", "depth", "detail", "far_clip", "far_depth", "scale", "template", "title", "view", "why"])),
     "set_view_visibility": (frozenset(["category", "title", "view", "visible"]), frozenset(["category", "title", "view", "visible", "why"])),
     "show_elements": (frozenset(["target"]), frozenset(["target"])),
@@ -487,9 +495,9 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "supply_fixtures": (frozenset(["riser", "title"]), frozenset(["level", "riser", "room", "slope_pct", "systems", "title", "to", "why"])),
     "tag_elements": (frozenset(["action", "refs", "title"]), frozenset(["action", "leader", "refs", "start", "title", "why"])),
     "trim_lines": (frozenset(["a", "a_at", "b", "b_at", "title"]), frozenset(["a", "a_at", "b", "b_at", "title", "why"])),
-    "underlay_detail": (frozenset(["id", "title"]), frozenset(["id", "level", "offset", "page", "scale", "title", "why"])),
+    "underlay_detail": (frozenset(["id", "title"]), frozenset(["id", "level", "offset", "page", "px_per_m", "scale", "title", "why"])),
     "underlay_on_sheets": (frozenset([]), frozenset(["look", "name", "on"])),
-    "underlay_trace": (frozenset(["id", "title"]), frozenset(["id", "level", "min_confidence", "offset", "page", "scale", "title", "why"])),
+    "underlay_trace": (frozenset(["id", "title"]), frozenset(["id", "level", "min_confidence", "offset", "page", "px_per_m", "scale", "title", "why"])),
     "undo_step": (frozenset(["step"]), frozenset(["person_step", "step"])),
     "unlock": (frozenset([]), frozenset(["all", "project", "targets", "title", "why"])),
     "update_elements": (frozenset(["set", "target", "title"]), frozenset(["set", "target", "title", "why"])),
@@ -787,7 +795,7 @@ class Tools:
     def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -1089,7 +1097,7 @@ class Tools:
         return self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "ifc_schema": ifc_schema, "issue": issue, "language": language, "outputs": outputs, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
 
     def create_elements(self, *, cat: str, items: list[dict[str, Any]], title: str, level: int | str | None = None, why: str | None = None) -> Any:
-        """Plan: create elements of one category. Call describe_category first.
+        """Plan: create elements of one category, all of them in one call. Call describe_category once per category first.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -1422,7 +1430,7 @@ class Tools:
     def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("discard_draft", {})
 
@@ -1454,12 +1462,16 @@ class Tools:
         """
         return self._run("distribute_openings", {"count": count, "opening": opening, "title": title, "linked": linked, "margin": margin, "spacing": spacing, "why": why})
 
-    def draft_status(self) -> Any:
+    def draft_status(self, *, resume: int | None = None) -> Any:
         """Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: True; registry version 2.
+
+        Args:
+            resume: Number of an unfinished draft of an earlier connection of yours, as
+            other_drafts lists it: this connection goes on with it
         """
-        return self._run("draft_status", {})
+        return self._run("draft_status", {"resume": resume})
 
     def drop_item(self, *, item: int) -> Any:
         """Plan: remove an item from the plan.
@@ -2155,14 +2167,15 @@ class Tools:
         """
         return self._run("isolate_elements", {"target": target, "mode": mode})
 
-    def join_elements(self, *, action: Literal["join", "unjoin", "switch"], target: dict[str, Any], title: str, why: str | None = None) -> Any:
+    def join_elements(self, *, action: Literal["join", "unjoin", "switch", "one_wall"], target: dict[str, Any], title: str, why: str | None = None) -> Any:
         """Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             action: join: every overlapping pair not joined yet; unjoin: every joined
-            pair; switch: which of each joined pair cuts the other
+            pair; switch: which of each joined pair cuts the other; one_wall: wall
+            pieces of one line or one circle become one wall, the first one listed
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person
@@ -2250,6 +2263,16 @@ class Tools:
         """
         return self._run("list_groups", {"group": group})
 
+    def list_hidden(self, *, view: str) -> Any:
+        """What is hidden by hand in one view (Apply to view): the elements as category:ID and annotations as anno:ID.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            view: A view as set_view_visibility takes it
+        """
+        return self._run("list_hidden", {"view": view})
+
     def list_issues(self, *, assignee: str | None = None, limit: int | None = None, overdue: bool | None = None, sort: Literal["modified", "due", "status", "priority", "assignee", "title"] | None = None, status: Literal["open", "in_progress", "resolved", "closed"] | None = None) -> Any:
         """Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).
 
@@ -2330,6 +2353,13 @@ class Tools:
             offset: Rows to skip: the `next.offset` of the previous page
         """
         return self._run("list_types", {"cat": cat, "offset": offset})
+
+    def list_unused(self) -> Any:
+        """Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.
+
+        Kind: query; read only: True; registry version 1.
+        """
+        return self._run("list_unused", {})
 
     def list_versions(self) -> Any:
         """Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.
@@ -2846,7 +2876,7 @@ class Tools:
             page: PDF page, 1-based
             plan: Your reading, in metres: origin at the axis of the lower-left outer
             corner, x right, y up
-            px_per_m: Picture pixels per metre of the building
+            px_per_m: Picture pixels (DXF, DWG: drawing units) per metre of the building
             rooms: Room labels read on the picture
             scale: N of the scale 1:N: the PDF sheet scale, or with dpi for a scanned
             picture
@@ -2978,6 +3008,19 @@ class Tools:
         """
         return self._run("project_info", {})
 
+    def purge_unused(self, *, items: list[str], title: str, why: str | None = None) -> Any:
+        """Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            items: What to remove, each as list_unused gives it: wall_type:3,
+            comp_family:7
+            title: Item title, shown to the person
+            why: One-sentence reason, for the history
+        """
+        return self._run("purge_unused", {"items": items, "title": title, "why": why})
+
     def quantities(self, *, group_by: Literal["material", "level", "type", "cat", "category", "cost", "use", "phase"] | None = None, target: str | dict[str, Any] | None = None) -> Any:
         """Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.
 
@@ -2992,7 +3035,7 @@ class Tools:
         return self._run("quantities", {"group_by": group_by, "target": target})
 
     def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
-        """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
+        """Find elements: totals, facets, rows, a set id to target. One side: cat=window facade=north. Large model: query_spatial near or inside, not paging ids.
 
         Kind: query; read only: True; registry version 3.
 
@@ -3105,16 +3148,16 @@ class Tools:
         """
         return self._run("rename_view", {"name": name, "title": title, "view": view, "why": why})
 
-    def render_3d(self, *, camera: dict[str, Any] | None = None, max_px: int | None = None, target: Literal["all"] | dict[str, Any] | None = None) -> Any:
+    def render_3d(self, *, camera: dict[str, Any] | None = None, max_px: int | None = None, picture: str | None = None, target: Literal["all"] | dict[str, Any] | None = None) -> Any:
         """Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
-            target: "all" or {"refs": ["wall:12", "comp:3"]}: what the frame must
-            contain
+            picture: No labels, e.g. "1280x720 transparent"
+            target: "all" or {"refs": ["wall:12"]}
         """
-        return self._run("render_3d", {"camera": camera, "max_px": max_px, "target": target})
+        return self._run("render_3d", {"camera": camera, "max_px": max_px, "picture": picture, "target": target})
 
     def render_plan(self, *, level: int | str | None = None, region: list[float] | None = None, scale: float | None = None, underlay: bool | None = None) -> Any:
         """Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.
@@ -3204,7 +3247,7 @@ class Tools:
     def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("request_apply", {})
 
@@ -3705,8 +3748,8 @@ class Tools:
 
         Args:
             title: Item title, shown to the person
-            view: A view: 3d, a level name or level:ID for its plan, a section or
-            elevation name or view:ID; not 3d
+            view: A level name or level:ID for its plan, or a section or elevation name
+            or view:ID; the 3D view has no crop
             clear: true removes the crop region; give crop, clear or far
             crop: [x0, y0, x1, y1] in metres, view coordinates (on a plan the model x
             and y); at least 0.1 m a side
@@ -3715,6 +3758,22 @@ class Tools:
             why: One-sentence reason, for the history
         """
         return self._run("set_view_crop", {"title": title, "view": view, "clear": clear, "crop": crop, "far": far, "why": why})
+
+    def set_view_hidden(self, *, title: str, view: str, show_all: bool | None = None, target: dict[str, Any] | None = None, why: str | None = None) -> Any:
+        """Plan: hide elements in one view only, or show everything hidden in it again; the view keeps it and its sheets and prints follow, schedules do not. One undo step.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            title: Item title, shown to the person
+            view: A view as set_view_visibility takes it
+            show_all: true shows everything hidden by hand in the view again; give it
+            instead of target
+            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true for every element (an empty filter is refused)
+            why: One-sentence reason, for the history
+        """
+        return self._run("set_view_hidden", {"title": title, "view": view, "show_all": show_all, "target": target, "why": why})
 
     def set_view_props(self, *, title: str, view: str, bottom: float | None = None, cut: float | None = None, depth: float | None = None, detail: Literal["coarse", "medium", "fine"] | None = None, far_clip: bool | None = None, far_depth: float | None = None, scale: float | None = None, template: int | str | None = None, why: str | None = None) -> Any:
         """Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.
@@ -3941,7 +4000,7 @@ class Tools:
         """
         return self._run("trim_lines", {"a": a, "a_at": a_at, "b": b, "b_at": b_at, "title": title, "why": why})
 
-    def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: draw the lines, polylines, arcs and texts of an attached drawing (dxf, dwg, or a vector PDF page) as detail items in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Tell the user what `not_kept` names. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -3952,10 +4011,12 @@ class Tools:
             level: Level id; the current level when left out
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is
+            wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "scale": scale, "why": why})
+        return self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     def underlay_on_sheets(self, *, look: Literal["grey", "drawn"] | None = None, name: str | None = None, on: bool | None = None) -> Any:
         """List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.
@@ -3970,7 +4031,7 @@ class Tools:
         """
         return self._run("underlay_on_sheets", {"look": look, "name": name, "on": on})
 
-    def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: trace walls, doors, windows and rooms from the lines of an attached drawing (dxf, dwg, or a vector PDF page) and draft them on a level. Parallel line pairs become walls with their measured thickness and the nearest wall type. Doors and windows the drawing shows go on those walls and room labels become rooms, each kind its own draft item. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves the traced walls in metres. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -3982,10 +4043,12 @@ class Tools:
             min_confidence: Skip walls traced with less confidence, 0..1 (default 0.5)
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is
+            wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "scale": scale, "why": why})
+        return self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     def undo_step(self, *, step: int, person_step: bool | None = None) -> Any:
         """Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.
@@ -4020,10 +4083,10 @@ class Tools:
         Args:
             set: Field or parameter to new value. Write a length with its unit ("5 m",
             "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
-            project: inches) for width, height, sill, along, length, thickness, offset
-            and family lengths, metres for other lengths. Numeric ones also take "+0.5
-            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
-            field_notes
+            project: inches) for width, height, sill, along, length, thickness, offset,
+            insulation, lining, diameter and family lengths, metres for other lengths.
+            Numeric ones also take "+0.5 m", "-10%", "x1.2"; elements that cannot take
+            it are skipped. More: help field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person
@@ -4369,7 +4432,7 @@ class AsyncTools:
     async def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -4671,7 +4734,7 @@ class AsyncTools:
         return await self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "ifc_schema": ifc_schema, "issue": issue, "language": language, "outputs": outputs, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
 
     async def create_elements(self, *, cat: str, items: list[dict[str, Any]], title: str, level: int | str | None = None, why: str | None = None) -> Any:
-        """Plan: create elements of one category. Call describe_category first.
+        """Plan: create elements of one category, all of them in one call. Call describe_category once per category first.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -5004,7 +5067,7 @@ class AsyncTools:
     async def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("discard_draft", {})
 
@@ -5036,12 +5099,16 @@ class AsyncTools:
         """
         return await self._run("distribute_openings", {"count": count, "opening": opening, "title": title, "linked": linked, "margin": margin, "spacing": spacing, "why": why})
 
-    async def draft_status(self) -> Any:
+    async def draft_status(self, *, resume: int | None = None) -> Any:
         """Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: True; registry version 2.
+
+        Args:
+            resume: Number of an unfinished draft of an earlier connection of yours, as
+            other_drafts lists it: this connection goes on with it
         """
-        return await self._run("draft_status", {})
+        return await self._run("draft_status", {"resume": resume})
 
     async def drop_item(self, *, item: int) -> Any:
         """Plan: remove an item from the plan.
@@ -5737,14 +5804,15 @@ class AsyncTools:
         """
         return await self._run("isolate_elements", {"target": target, "mode": mode})
 
-    async def join_elements(self, *, action: Literal["join", "unjoin", "switch"], target: dict[str, Any], title: str, why: str | None = None) -> Any:
+    async def join_elements(self, *, action: Literal["join", "unjoin", "switch", "one_wall"], target: dict[str, Any], title: str, why: str | None = None) -> Any:
         """Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             action: join: every overlapping pair not joined yet; unjoin: every joined
-            pair; switch: which of each joined pair cuts the other
+            pair; switch: which of each joined pair cuts the other; one_wall: wall
+            pieces of one line or one circle become one wall, the first one listed
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person
@@ -5832,6 +5900,16 @@ class AsyncTools:
         """
         return await self._run("list_groups", {"group": group})
 
+    async def list_hidden(self, *, view: str) -> Any:
+        """What is hidden by hand in one view (Apply to view): the elements as category:ID and annotations as anno:ID.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            view: A view as set_view_visibility takes it
+        """
+        return await self._run("list_hidden", {"view": view})
+
     async def list_issues(self, *, assignee: str | None = None, limit: int | None = None, overdue: bool | None = None, sort: Literal["modified", "due", "status", "priority", "assignee", "title"] | None = None, status: Literal["open", "in_progress", "resolved", "closed"] | None = None) -> Any:
         """Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).
 
@@ -5912,6 +5990,13 @@ class AsyncTools:
             offset: Rows to skip: the `next.offset` of the previous page
         """
         return await self._run("list_types", {"cat": cat, "offset": offset})
+
+    async def list_unused(self) -> Any:
+        """Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.
+
+        Kind: query; read only: True; registry version 1.
+        """
+        return await self._run("list_unused", {})
 
     async def list_versions(self) -> Any:
         """Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.
@@ -6428,7 +6513,7 @@ class AsyncTools:
             page: PDF page, 1-based
             plan: Your reading, in metres: origin at the axis of the lower-left outer
             corner, x right, y up
-            px_per_m: Picture pixels per metre of the building
+            px_per_m: Picture pixels (DXF, DWG: drawing units) per metre of the building
             rooms: Room labels read on the picture
             scale: N of the scale 1:N: the PDF sheet scale, or with dpi for a scanned
             picture
@@ -6560,6 +6645,19 @@ class AsyncTools:
         """
         return await self._run("project_info", {})
 
+    async def purge_unused(self, *, items: list[str], title: str, why: str | None = None) -> Any:
+        """Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            items: What to remove, each as list_unused gives it: wall_type:3,
+            comp_family:7
+            title: Item title, shown to the person
+            why: One-sentence reason, for the history
+        """
+        return await self._run("purge_unused", {"items": items, "title": title, "why": why})
+
     async def quantities(self, *, group_by: Literal["material", "level", "type", "cat", "category", "cost", "use", "phase"] | None = None, target: str | dict[str, Any] | None = None) -> Any:
         """Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.
 
@@ -6574,7 +6672,7 @@ class AsyncTools:
         return await self._run("quantities", {"group_by": group_by, "target": target})
 
     async def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
-        """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
+        """Find elements: totals, facets, rows, a set id to target. One side: cat=window facade=north. Large model: query_spatial near or inside, not paging ids.
 
         Kind: query; read only: True; registry version 3.
 
@@ -6687,16 +6785,16 @@ class AsyncTools:
         """
         return await self._run("rename_view", {"name": name, "title": title, "view": view, "why": why})
 
-    async def render_3d(self, *, camera: dict[str, Any] | None = None, max_px: int | None = None, target: Literal["all"] | dict[str, Any] | None = None) -> Any:
+    async def render_3d(self, *, camera: dict[str, Any] | None = None, max_px: int | None = None, picture: str | None = None, target: Literal["all"] | dict[str, Any] | None = None) -> Any:
         """Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
-            target: "all" or {"refs": ["wall:12", "comp:3"]}: what the frame must
-            contain
+            picture: No labels, e.g. "1280x720 transparent"
+            target: "all" or {"refs": ["wall:12"]}
         """
-        return await self._run("render_3d", {"camera": camera, "max_px": max_px, "target": target})
+        return await self._run("render_3d", {"camera": camera, "max_px": max_px, "picture": picture, "target": target})
 
     async def render_plan(self, *, level: int | str | None = None, region: list[float] | None = None, scale: float | None = None, underlay: bool | None = None) -> Any:
         """Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.
@@ -6786,7 +6884,7 @@ class AsyncTools:
     async def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("request_apply", {})
 
@@ -7287,8 +7385,8 @@ class AsyncTools:
 
         Args:
             title: Item title, shown to the person
-            view: A view: 3d, a level name or level:ID for its plan, a section or
-            elevation name or view:ID; not 3d
+            view: A level name or level:ID for its plan, or a section or elevation name
+            or view:ID; the 3D view has no crop
             clear: true removes the crop region; give crop, clear or far
             crop: [x0, y0, x1, y1] in metres, view coordinates (on a plan the model x
             and y); at least 0.1 m a side
@@ -7297,6 +7395,22 @@ class AsyncTools:
             why: One-sentence reason, for the history
         """
         return await self._run("set_view_crop", {"title": title, "view": view, "clear": clear, "crop": crop, "far": far, "why": why})
+
+    async def set_view_hidden(self, *, title: str, view: str, show_all: bool | None = None, target: dict[str, Any] | None = None, why: str | None = None) -> Any:
+        """Plan: hide elements in one view only, or show everything hidden in it again; the view keeps it and its sheets and prints follow, schedules do not. One undo step.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            title: Item title, shown to the person
+            view: A view as set_view_visibility takes it
+            show_all: true shows everything hidden by hand in the view again; give it
+            instead of target
+            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true for every element (an empty filter is refused)
+            why: One-sentence reason, for the history
+        """
+        return await self._run("set_view_hidden", {"title": title, "view": view, "show_all": show_all, "target": target, "why": why})
 
     async def set_view_props(self, *, title: str, view: str, bottom: float | None = None, cut: float | None = None, depth: float | None = None, detail: Literal["coarse", "medium", "fine"] | None = None, far_clip: bool | None = None, far_depth: float | None = None, scale: float | None = None, template: int | str | None = None, why: str | None = None) -> Any:
         """Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.
@@ -7523,7 +7637,7 @@ class AsyncTools:
         """
         return await self._run("trim_lines", {"a": a, "a_at": a_at, "b": b, "b_at": b_at, "title": title, "why": why})
 
-    async def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    async def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: draw the lines, polylines, arcs and texts of an attached drawing (dxf, dwg, or a vector PDF page) as detail items in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Tell the user what `not_kept` names. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -7534,10 +7648,12 @@ class AsyncTools:
             level: Level id; the current level when left out
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is
+            wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return await self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "scale": scale, "why": why})
+        return await self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     async def underlay_on_sheets(self, *, look: Literal["grey", "drawn"] | None = None, name: str | None = None, on: bool | None = None) -> Any:
         """List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.
@@ -7552,7 +7668,7 @@ class AsyncTools:
         """
         return await self._run("underlay_on_sheets", {"look": look, "name": name, "on": on})
 
-    async def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    async def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: trace walls, doors, windows and rooms from the lines of an attached drawing (dxf, dwg, or a vector PDF page) and draft them on a level. Parallel line pairs become walls with their measured thickness and the nearest wall type. Doors and windows the drawing shows go on those walls and room labels become rooms, each kind its own draft item. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves the traced walls in metres. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -7564,10 +7680,12 @@ class AsyncTools:
             min_confidence: Skip walls traced with less confidence, 0..1 (default 0.5)
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is
+            wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return await self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "scale": scale, "why": why})
+        return await self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     async def undo_step(self, *, step: int, person_step: bool | None = None) -> Any:
         """Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.
@@ -7602,10 +7720,10 @@ class AsyncTools:
         Args:
             set: Field or parameter to new value. Write a length with its unit ("5 m",
             "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
-            project: inches) for width, height, sill, along, length, thickness, offset
-            and family lengths, metres for other lengths. Numeric ones also take "+0.5
-            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
-            field_notes
+            project: inches) for width, height, sill, along, length, thickness, offset,
+            insulation, lining, diameter and family lengths, metres for other lengths.
+            Numeric ones also take "+0.5 m", "-10%", "x1.2"; elements that cannot take
+            it are skipped. More: help field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person

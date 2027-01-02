@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "CRS 이름",
  "data_export.info.crs_vertical": "수직 기준계",
  "data_export.web.saved": "다운로드됨: {file}",
- "data_export.web.desktop": "브라우저에서는 아직 사용할 수 없습니다. 데스크톱 프로그램을 사용하세요"
+ "data_export.web.desktop": "브라우저에서는 아직 사용할 수 없습니다. 데스크톱 프로그램을 사용하세요",
+ "data_export.links_left": "링크된 모델은 파일에 없습니다: {names}",
+ "data_export.left.items": "기록되지 않음: {what}",
+ "data_export.left.rebar": "기록되지 않은 철근 세트: {n}",
+ "data_export.left.cut": "절단이 기록되지 않음: {what}",
+ "data_export.left.open": "닫히지 않은 바디: {what}"
 }

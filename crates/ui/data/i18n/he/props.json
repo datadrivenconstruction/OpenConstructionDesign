@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "מידה משלו {0} מ״מ; הטיפוס {1} מ״מ",
  "props.multi.title": {
   "one": "# אלמנט",
   "two": "# אלמנטים",

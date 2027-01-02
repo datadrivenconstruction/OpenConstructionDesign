@@ -73,6 +73,22 @@ fn a_dimension_check_measures_and_compares() {
     assert_eq!(m.strokes().len(), 3, "line and two ticks");
 }
 
+/// A check keeps the scale of its view through the file; one written without it is on bare paper.
+#[test]
+fn a_dimension_check_keeps_the_scale_of_its_view() {
+    let mut m = sheet(MarkupKind::DimCheck, &[[0.0, 0.0], [30.0, 0.0]]);
+    assert_eq!(m.real_unit(), None);
+    let bare = serde_json::to_string(&m).unwrap();
+    assert!(!bare.contains("scale"), "{bare}");
+    m.scale = Some(100.0);
+    let back: Markup = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+    assert!((back.real_unit().unwrap() * back.measured().unwrap() - 3.0).abs() < 1e-9);
+    assert_eq!(serde_json::from_str::<Markup>(&bare).unwrap().scale, None);
+    for bad in [0.0, -1.0, f64::NAN] {
+        assert!(Markup { scale: Some(bad), ..m.clone() }.checked().is_err());
+    }
+}
+
 #[test]
 fn bad_shapes_are_refused_with_the_reason() {
     let cases = [

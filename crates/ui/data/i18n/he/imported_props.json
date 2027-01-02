@@ -19,6 +19,6 @@
  "imported_props.done": "{key} נקבע ב-{n} אלמנטים",
  "imported_props.err.name": "שם המאפיין ריק: לא נכתב דבר",
  "imported_props.err.number": "“{text}” אינו מספר סופי: לא נכתב דבר",
- "imported_props.err.locked": "לא ניתן לערוך ערך זה כאן",
+ "imported_props.err.locked": "לא ניתן לערוך ערך זה כאן. שנו זאת בקובץ המקור.",
  "imported_props.err.failed": "המאפיין לא נכתב: {error}"
 }

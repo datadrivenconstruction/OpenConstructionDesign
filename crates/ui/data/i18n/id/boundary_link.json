@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Tidak dipindahkan, bukaan atau puncak yang digambar tidak akan muat: {walls}",
  "boundary_link.follow.columns": "Kolom yang dipindahkan bersama lantai: {n}",
  "boundary_link.follow.columns_kept": "Tidak dipindahkan, tidak akan tersisa tinggi kolom: {columns}",
- "boundary_link.follow.blocked": "Lantai {slab} tidak dapat mengikuti dinding {wall}: garis luarnya akan tidak valid"
+ "boundary_link.follow.blocked": "Lantai {slab} tidak dapat mengikuti dinding {wall}: garis luarnya akan tidak valid",
+ "boundary_link.follow.grouped": "Tidak dipindahkan, bagian dari grup: {items}"
 }

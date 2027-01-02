@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Nome CRS",
  "data_export.info.crs_vertical": "Datum verticale",
  "data_export.web.saved": "Scaricato: {file}",
- "data_export.web.desktop": "Non ancora disponibile nel browser: usa il programma desktop"
+ "data_export.web.desktop": "Non ancora disponibile nel browser: usa il programma desktop",
+ "data_export.links_left": "I modelli collegati non sono nel file: {names}",
+ "data_export.left.items": "Non scritto: {what}",
+ "data_export.left.rebar": "Insiemi di armatura non scritti: {n}",
+ "data_export.left.cut": "Taglio non scritto: {what}",
+ "data_export.left.open": "Corpo non chiuso: {what}"
 }

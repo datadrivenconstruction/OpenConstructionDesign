@@ -202,3 +202,27 @@ fn rolled_sections_reach_the_catalogues() {
     let w = cat.iter().find(|c| c.0 == "W12x26").unwrap();
     assert!(matches!(w.1, Shape::I { h, .. } if (h - 12.2 * 0.0254).abs() < 1e-12));
 }
+
+/// Members draw rolled sections as plates; their quantities are those of the table.
+#[test]
+fn the_fillet_factor_gives_the_table_area_to_catalog_members() {
+    let cat = catalog();
+    let shape = |n: &str| cat.iter().find(|c| c.0 == n).unwrap_or_else(|| panic!("{n}")).1.clone();
+    // kg/m: I, H, channel
+    for (name, kg) in [("IPE 300", 42.2), ("HEB 300", 117.0), ("UPN 200", 25.3)] {
+        let s = shape(name);
+        let mass = s.area() * rolled::fillet_factor(&s) * rolled::DENSITY;
+        assert!(rel(mass, rolled::find(name).unwrap().props.mass) < 1e-9, "{name}: {mass}");
+        assert!(rel(mass, kg) < 0.005, "{name}: {mass}");
+        // sloped channel flanges and their radii nearly make up for each other
+        assert_eq!(rolled::fillet_factor(&s) > 1.01, !name.starts_with("UPN"), "{name}");
+    }
+    // angle and hollow sections have no fillet table: their outline is the section
+    for (name, kg) in [("L 100x100x10", 14.9), ("SHS 200x200x10", 59.7), ("CHS 168.3x8", 31.6)] {
+        let s = shape(name);
+        assert_eq!(rolled::fillet_factor(&s), 1.0, "{name}");
+        assert!(rel(s.area() * rolled::DENSITY, kg) < 0.005, "{name}: {}", s.area() * rolled::DENSITY);
+    }
+    let own = Shape::I { h: 0.5, b: 0.2, tw: 0.01, tf: 0.02 };
+    assert_eq!(rolled::fillet_factor(&own), 1.0, "a section of one's own stays as drawn");
+}

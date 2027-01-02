@@ -604,7 +604,7 @@ pub fn areas(m: &Model, level: i64, want: &[String]) -> Result<Vec<Area>, String
 /// Door middles of a level, where furniture keeps the swing free.
 pub fn doors(m: &Model, level: i64) -> Vec<P> {
     let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width, COALESCE(w.bulge, 0) FROM opening o JOIN wall w ON w.id=o.wall \
-             WHERE o.kind='door' AND w.level=?1";
+             WHERE o.kind='door' AND w.level=?1 ORDER BY o.id";
     let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
     let rows = st.query_map([level], |r| {
         let (a, b) = (ddc_geom::v2(r.get(0)?, r.get(1)?), ddc_geom::v2(r.get(2)?, r.get(3)?));
@@ -905,7 +905,7 @@ const COLUMN_HALF: f64 = 0.25;
 
 impl Floor {
     fn of(m: &Model, level: i64) -> Floor {
-        let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width, o.kind FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1";
+        let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width, o.kind FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 ORDER BY w.id, o.id";
         let mut openings = vec![];
         if let Ok(mut st) = m.sql().prepare(q) {
             let rows = st.query_map([level], |r| {
@@ -1142,6 +1142,37 @@ mod tests {
 
     fn rect_area(w: f64, h: f64) -> Area {
         Area { room: None, name: String::new(), label: "r".into(), outer: vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], holes: vec![], area: w * h, height: None }
+    }
+
+    /// Furniture is placed against the openings in this order: no index may turn it.
+    #[test]
+    fn openings_keep_their_order_whatever_the_indexes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+        let walls: Vec<i64> = [0.0, 5.0]
+            .into_iter()
+            .map(|y| {
+                let (a, b) = ((0.0, y), (4.0, y));
+                m.add_wall(&ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap()
+            })
+            .collect();
+        for w in [walls[1], walls[0]] {
+            let door = ddc_model::OpeningSpec { along: 1.5, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+            m.add_opening(w, &door).unwrap();
+        }
+        for sql in [
+            "",
+            "CREATE INDEX IF NOT EXISTS wall_level ON wall(level)",
+            "PRAGMA reverse_unordered_selects=ON",
+        ] {
+            m.sql().execute_batch(sql).unwrap();
+            let by_opening: Vec<f64> = doors(&m, level).iter().map(|p| p.1).collect();
+            assert_eq!(by_opening, [5.0, 0.0], "{sql}");
+            let by_wall: Vec<f64> = Floor::of(&m, level).openings.iter().map(|o| o.a.1).collect();
+            assert_eq!(by_wall, [0.0, 5.0], "{sql}");
+        }
     }
 
     #[test]

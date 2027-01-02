@@ -6,5 +6,7 @@
  "ribbon.types.none": "Nog geen typen in dit project",
  "ribbon.types.wall": "Wandtypen",
  "ribbon.types.window": "Raamtypen",
- "ribbon.unpin": "Verwijderen uit werkbalk Snelle toegang"
+ "ribbon.unpin": "Verwijderen uit werkbalk Snelle toegang",
+ "ribbon.types.no_size": "Type {name} heeft nog geen maten: nieuwe elementen krijgen {size}",
+ "ribbon.types.gone": "Type {name} zit niet meer in het project: het gereedschap gebruikt nu {other}"
 }

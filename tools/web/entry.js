@@ -4,7 +4,7 @@
 // catalogs and fonts): models come through `read_file`, drafts go out through `save`, AI through
 // `ai_request`; the session token stays with the host.
 import init, { WebEditor } from "./ddc_web_editor.js";
-import { lookOnly, lookOnlyNote } from "./device.js";
+import { attachTouch, lookOnly, lookOnlyNote } from "./device.js";
 
 const BRIDGE = 1;
 const NAME = "design editor (browser)";
@@ -358,13 +358,7 @@ function workerBody() {
 }
 const WORKER_SRC = `${makeSha.toString()}\n(${workerBody.toString()})();`;
 
-// Touch: two fingers pinch and pan, a long press opens the context menu (the editor reads these as a
-// touchpad pinch, a two-finger scroll and a right click, so the page turns the fingers into those);
-// the properties and the remark of the selection are a sheet of the page, not of the canvas.
-const LONG_PRESS_PX = 10; // a finger that moves more is a drag, not a press
-const longPressMs = () => globalThis.__DDC_LONGPRESS_MS ?? 500;
 const TARGET_PX = 44;
-
 const TOUCH_TEXT = {
   ar: { count: "{n} محدد", show: "إظهار الخصائص", hide: "إخفاء الخصائص", close: "إغلاق وإلغاء التحديد", props: "الخصائص", none: "لا توجد خصائص مخزنة لهذا التحديد.", varies: "تختلف", locked: "لا يمكن تعديل هذه الخاصية", remark: "ملاحظة", remarkHint: "اكتب ملاحظة للعناصر المحددة", saveRemark: "حفظ الملاحظة", saved: "تم الحفظ", readOnly: "للقراءة فقط: هذا المشروع مفتوح للعرض." },
   de: { count: "{n} ausgewählt", show: "Eigenschaften zeigen", hide: "Eigenschaften ausblenden", close: "Schließen und Auswahl aufheben", props: "Eigenschaften", none: "Für diese Auswahl sind keine Eigenschaften gespeichert.", varies: "unterschiedlich", locked: "Diese Eigenschaft lässt sich nicht ändern", remark: "Bemerkung", remarkHint: "Bemerkung zu den gewählten Elementen schreiben", saveRemark: "Bemerkung speichern", saved: "Gespeichert", readOnly: "Nur lesen: Dieses Projekt ist zum Ansehen geöffnet." },
@@ -374,122 +368,6 @@ const TOUCH_TEXT = {
   ru: { count: "Выбрано: {n}", show: "Показать свойства", hide: "Скрыть свойства", close: "Закрыть и снять выбор", props: "Свойства", none: "Для этого выбора свойства не сохранены.", varies: "различаются", locked: "Это свойство нельзя изменить", remark: "Замечание", remarkHint: "Напишите замечание к выбранным элементам", saveRemark: "Сохранить замечание", saved: "Сохранено", readOnly: "Только чтение: проект открыт для просмотра." },
 };
 const touchText = (locale) => TOUCH_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || TOUCH_TEXT.en;
-
-/** Fingers on `target` (the editor's wrapper) for the canvas under it. One finger passes through
- * (tap selects, drag draws); a finger held still opens the context menu; two fingers become a
- * pinch and a pan that the editor reads as a touchpad (ctrl + wheel, pixel wheel), and the editor
- * itself sees neither finger. Returns the function that takes the listeners off. */
-function attachTouch(target, canvas) {
-  const fingers = new Map(); // pointerId -> {x, y}
-  let pressed = null; // the single finger that may become a long press: {id, x, y, timer}
-  let spent = false; // this touch became a long press or a two-finger gesture: the rest of it is ours
-  let last = null; // centroid and spread at the previous move of a gesture
-
-  const make = (Kind, type, init) => {
-    const ev = new (globalThis[Kind] || globalThis.MouseEvent)(type, { bubbles: true, cancelable: true, composed: true, ...init });
-    ev.ddcTouch = true; // ours: the listeners below let it pass
-    return ev;
-  };
-  const send = (Kind, type, init) => canvas.dispatchEvent(make(Kind, type, init));
-  const spread = () => {
-    const [a, b] = [...fingers.values()];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
-  };
-
-  function longPress() {
-    const p = pressed;
-    pressed = null;
-    if (!p || fingers.size !== 1) return;
-    spent = true;
-    const at = { clientX: p.x, clientY: p.y, screenX: p.x, screenY: p.y };
-    // the finger lifts as a tap (selects what is under it), then the secondary button clicks there
-    send("PointerEvent", "pointerup", { ...at, pointerId: p.id, pointerType: "touch", isPrimary: true, button: 0, buttons: 0 });
-    send("PointerEvent", "pointerdown", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 2 });
-    send("PointerEvent", "pointerup", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 0 });
-    send("MouseEvent", "contextmenu", { ...at, button: 2, buttons: 0 });
-    globalThis.navigator?.vibrate?.(15);
-  }
-
-  const ours = (e) => e.ddcTouch || e.pointerType !== "touch";
-  const take = (e) => {
-    e.stopImmediatePropagation();
-    e.preventDefault?.();
-  };
-
-  const down = (e) => {
-    if (ours(e)) return;
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size === 1) {
-      spent = false;
-      clearTimeout(pressed?.timer);
-      pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(longPress, longPressMs()) };
-      return;
-    }
-    // a second finger: the first one's press, already with the editor, is called off
-    if (fingers.size === 2) {
-      clearTimeout(pressed?.timer);
-      pressed = null;
-      if (!spent) {
-        const [id, f] = [...fingers.entries()][0];
-        send("PointerEvent", "pointercancel", { pointerId: id, pointerType: "touch", isPrimary: true, clientX: f.x, clientY: f.y });
-      }
-      spent = true;
-      last = spread();
-    }
-    take(e);
-  };
-  const move = (e) => {
-    if (ours(e) || !fingers.has(e.pointerId)) return;
-    const f = fingers.get(e.pointerId);
-    f.x = e.clientX;
-    f.y = e.clientY;
-    if (pressed && Math.hypot(f.x - pressed.x, f.y - pressed.y) > LONG_PRESS_PX) {
-      clearTimeout(pressed.timer);
-      pressed = null;
-    }
-    if (!spent) return;
-    take(e);
-    if (fingers.size !== 2 || !last) return;
-    const now = spread();
-    const at = { clientX: now.x, clientY: now.y, screenX: now.x, screenY: now.y, deltaMode: 0 };
-    // content follows the fingers: a pixel wheel the other way, and a pinch as ctrl + wheel (out is negative)
-    if (now.x !== last.x || now.y !== last.y) send("WheelEvent", "wheel", { ...at, deltaX: last.x - now.x, deltaY: last.y - now.y });
-    if (now.d !== last.d) send("WheelEvent", "wheel", { ...at, ctrlKey: true, deltaX: 0, deltaY: -200 * Math.log(now.d / last.d) });
-    last = now;
-  };
-  const up = (e) => {
-    if (ours(e) || !fingers.has(e.pointerId)) return;
-    fingers.delete(e.pointerId);
-    clearTimeout(pressed?.timer);
-    pressed = null;
-    const mine = spent;
-    if (fingers.size === 0) {
-      spent = false;
-      last = null;
-    }
-    if (mine) take(e);
-  };
-  // touch events of a gesture would reach the editor's own touch reading as well: not those either
-  const touch = (e) => {
-    if (!e.ddcTouch && (spent || fingers.size > 1)) take(e);
-  };
-  // Safari tells a pinch on a trackpad by gesture events and would zoom the page with it
-  let scale = 1;
-  const gesture = (e) => {
-    e.preventDefault?.();
-    if (e.type === "gesturechange" && fingers.size === 0 && e.scale > 0 && e.scale !== scale) {
-      send("WheelEvent", "wheel", { clientX: e.clientX, clientY: e.clientY, deltaMode: 0, ctrlKey: true, deltaX: 0, deltaY: -200 * Math.log(e.scale / scale) });
-    }
-    scale = e.type === "gesturechange" ? e.scale : 1;
-  };
-  const opts = { capture: true, passive: false };
-  const on = [["gesturestart", gesture], ["gesturechange", gesture], ["gestureend", gesture], ["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["touchstart", touch], ["touchmove", touch], ["touchend", touch], ["touchcancel", touch]];
-  for (const [t, f] of on) target.addEventListener(t, f, opts);
-  return () => {
-    clearTimeout(pressed?.timer);
-    for (const [t, f] of on) target.removeEventListener(t, f, opts);
-  };
-}
 
 let wasmReady = null;
 let seq = 0;

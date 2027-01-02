@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Co smí měnit AI asistent a agenti",
+ "ai.access.hint": "Číst smějí vždy vše. Druh bez zaškrtnutí nepřidají, nezmění ani nesmažou; vy ho můžete upravovat dál. Ukládá se v projektu.",
+ "ai.access.refused": "{what} zůstává beze změny: AI asistent a agenti nesmějí měnit tento druh ({kind}). Povolte ho v nastavení AI asistenta, stránka Projekt: {setting}"
+}

@@ -58,5 +58,10 @@
  "data_export.dwgpick.layer": "الطبقة {layer}: العناصر المحددة {n}",
  "data_export.info.doc_lang_ui": "مثل الواجهة",
  "data_export.info.doc_lang": "لغة الرسم",
- "data_export.info.length_unit": "وحدة الطول (IFC)"
+ "data_export.info.length_unit": "وحدة الطول (IFC)",
+ "data_export.links_left": "النماذج المرتبطة غير موجودة في الملف: {names}",
+ "data_export.left.items": "لم يُكتب: {what}",
+ "data_export.left.rebar": "مجموعات تسليح لم تُكتب: {n}",
+ "data_export.left.cut": "لم يُكتب القطع: {what}",
+ "data_export.left.open": "الجسم غير مغلق: {what}"
 }

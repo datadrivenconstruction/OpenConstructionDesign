@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "Dimensiune proprie {0} mm; tipul are {1} mm",
  "props.multi.title": {
   "one": "# element",
   "few": "# elemente",

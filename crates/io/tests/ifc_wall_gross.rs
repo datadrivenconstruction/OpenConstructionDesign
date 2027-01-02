@@ -23,6 +23,13 @@ fn volumes(m: &Model) -> (f64, f64) {
     all_volumes(m)[0]
 }
 
+/// Takeoff volume stated for a wall, where it is not the net volume.
+fn takeoff(m: &Model) -> Option<f64> {
+    let (t, _) = export_ifc_with(m, &IfcOptions::default()).unwrap();
+    let line = t.lines().find(|l| l.contains("IFCQUANTITYVOLUME('TakeoffVolume',"))?;
+    line.rsplit(',').nth(1)?.parse().ok()
+}
+
 /// A wall 6 m long drawn 3 m high, 0.3 m thick, with a window of 1.2 x 1.5 m.
 fn wall() -> (Model, i64) {
     let mut m = Model::open(":memory:").unwrap();
@@ -76,7 +83,8 @@ fn a_column_stays_in_the_gross_volume_of_a_plain_wall() {
     column_stays(m, w, 18.0);
 }
 
-/// A column in the wall, joined to it or not, lowers its net volume and never the gross one.
+/// A column joined to the wall cuts its body and lowers the net volume; one without a join lowers
+/// the takeoff volume stated beside it. The gross volume never changes.
 fn column_stays(mut m: Model, w: i64, face: f64) {
     let (net, gross) = volumes(&m);
     assert!((gross - face * 0.3).abs() < 1e-6, "{gross}");
@@ -99,8 +107,12 @@ fn column_stays(mut m: Model, w: i64, face: f64) {
         if joined {
             m.join_geometry(("col", c), ("wall", w)).unwrap();
         }
-        let (less, now) = volumes(&m);
+        let (stated, now) = volumes(&m);
+        let beside = takeoff(&m);
+        let less = if joined { stated } else { beside.expect("no takeoff volume") };
         assert!(less < net - 0.01, "joined {joined}: the column takes nothing out of the wall: {less}, {net}");
+        assert_eq!(beside.is_some(), !joined, "{beside:?}");
+        assert!(joined || (stated - net).abs() < 1e-6, "the body is not cut: {stated}, {net}");
         assert!((now - gross).abs() < 1e-6, "joined {joined}: gross {now} with the column, {gross} without");
     }
 }

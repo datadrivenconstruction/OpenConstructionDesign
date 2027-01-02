@@ -50,6 +50,7 @@
  "geom.top_reset": "Hoogte ingesteld: de hellende bovenkant is vlak geworden · Ctrl+Z herstelt die",
  "geom.mesh_not_prism": "Hoogte is niet bewerkbaar: uitrekken van deze vorm zou haar vervormen. Maak hem bewerkbaar of gebruik de meshgereedschappen.",
  "geom.make_editable": "Bewerkbaar maken",
+ "geom.from_shape": "Dit element is een kant-en-klare vorm zonder type- of laagmaten. Kies \"{cmd}\" om de maten te wijzigen.",
  "geom.make_editable_tip": "Voegt een native element toe wanneer het mesh met zekerheid wordt herkend; het mesh blijft bestaan tenzij in het conversievenster Meshes vervangen is gekozen. Ctrl+Z maakt ongedaan.",
  "geom.converted": "Omgezet naar een bewerkbaar element · Ctrl+Z maakt ongedaan",
  "geom.no_fit": "Geen zekere overeenkomst met een native element: er is niets gewijzigd. Bekijk het in het conversievenster.",

@@ -12,5 +12,6 @@
  "area_scheme.empty": "Na tym poziomie nie ma jeszcze obszarów. Narysuj pierwszy.",
  "hint.scheme_area.first": "Pierwszy punkt obrysu obszaru",
  "hint.scheme_area.pick": "Kliknij wewnątrz zamkniętego obrysu ścian, aby utworzyć obszar",
- "tool.scheme_area": "Obszar schematu"
+ "tool.scheme_area": "Obszar schematu",
+ "area_scheme.not_counted": "Nieliczone (dziedziniec, pustka)"
 }

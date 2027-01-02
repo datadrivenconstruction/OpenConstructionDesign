@@ -226,6 +226,7 @@ fn cut_away(i: VOut, px: f32, gx: vec2<f32>, gy: vec2<f32>) {
 
 @fragment
 fn fs_clip(i: VOut) {
+    whole_shadow = true;
     cut_away(i, length(dpdx(i.world)) + length(dpdy(i.world)), dpdx(i.uv), dpdy(i.uv));
 }
 
@@ -909,5 +910,11 @@ fn glass_pane(i: VOut, hdr: bool) -> vec4<f32> {
     // the pane darkens what is behind it a little, more where it reflects
     var a = clamp(0.30 + fres * 0.6 + spec, 0.0, 0.9);
     if (shell) { a = clamp(0.22 + fres * 0.35, 0.0, 0.7); }
+    // a material's own transparency (`tag_see`): 0.10 .. 0.94 face-on
+    if ((i.tag & 0xF0000000u) == 0x70000000u) {
+        let s = ((i.tag >> 14u) & 4u) | ((i.tag >> 7u) & 2u) | (i.tag & 1u);
+        let a0 = 0.1 + 0.12 * f32(s);
+        a = clamp(a0 + fres * (1.0 - a0) * 0.35 + spec * 0.3, 0.0, 0.97);
+    }
     return vec4<f32>(c, a * cat_cov(i.tag) * anim_alpha(i.elem));
 }

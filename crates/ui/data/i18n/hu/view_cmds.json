@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Még nincsenek szkriptek",
  "view_cmds.scripts.empty_hint": "A szkript szerkesztőfájl (JSON-boríték). Szkriptet a Szkript hozzáadása paranccsal vehet fel; ilyenkor átmásolódik ebbe a mappába.",
  "view_cmds.scripts.pick": "Válasszon egy szkriptet a listából",
- "view_cmds.scripts.blocked": "Ez a szkript nem olvasható",
+ "view_cmds.scripts.blocked": "Ez a szkript nem olvasható. Válasszon másik szkriptet.",
  "view_cmds.scripts.unreadable": "A szkript nem olvasható: {e}",
  "view_cmds.scripts.group": "{title}: {n} művelet",
  "view_cmds.scripts.counts": "létrehoz: {new}, módosít: {changed}, töröl: {deleted}",

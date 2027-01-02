@@ -21,10 +21,11 @@ pub const STATUS_NOT_GIVEN: &str = "DDC_Phasing.StatusNotGiven";
 /// so that a re-import tells a change in the file from a change made here.
 pub const FILE_STATED: &str = "DDC_Phasing.FileStated";
 
-/// Property the program keeps for itself (the import's notes, a ceiling's tile grid): not shown
+/// Property the program keeps for itself (the import's notes, a ceiling's tile grid, a column's room
+/// switch): not shown
 /// or edited as a property.
 pub fn is_import_note(key: &str) -> bool {
-    key == STATUS_NOT_GIVEN || key == FILE_STATED || key == crate::CEILING_GRID
+    key == STATUS_NOT_GIVEN || key == FILE_STATED || key == crate::CEILING_GRID || key == crate::COLUMN_LIMITS_ROOMS
 }
 
 /// Element tables that have phases.
@@ -272,7 +273,7 @@ pub enum ViewKey {
 }
 
 impl ViewKey {
-    pub(crate) fn parts(self) -> (&'static str, i64) {
+    pub fn parts(self) -> (&'static str, i64) {
         match self {
             ViewKey::Plan(l) => ("level", l),
             ViewKey::Section(v) => ("view_def", v),
@@ -294,6 +295,8 @@ pub struct Demolition {
 pub struct PhaseIndex {
     pub phases: Vec<Phase>,
     rows: HashMap<&'static str, HashMap<i64, ElemPhase>>,
+    /// The wall of each opening, where walls have phases of their own.
+    hosts: HashMap<i64, i64>,
 }
 
 impl PhaseIndex {
@@ -321,7 +324,15 @@ impl PhaseIndex {
                 );
             }
         }
-        Ok(Self { phases, rows })
+        let mut hosts = HashMap::new();
+        if rows.contains_key("wall") {
+            let mut st = db.prepare_cached("SELECT id, wall FROM opening")?;
+            for x in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+                let (o, w): (i64, i64) = x?;
+                hosts.insert(o, w);
+            }
+        }
+        Ok(Self { phases, rows, hosts })
     }
 
     pub(crate) fn rows(&self) -> impl Iterator<Item = (&'static str, &HashMap<i64, ElemPhase>)> {
@@ -355,7 +366,22 @@ impl PhaseIndex {
             })
     }
 
+    /// A door or a window is never there without its wall, whichever of them holds the phase.
     pub fn status(&self, kind: &str, id: i64, view_phase: i64) -> PhaseStatus {
+        use PhaseStatus as S;
+        let own = self.own_status(kind, id, view_phase);
+        let wall = match self.hosts.get(&id) {
+            Some(w) if kind == "opening" => self.own_status("wall", *w, view_phase),
+            _ => return own,
+        };
+        match (own, wall) {
+            (S::Future | S::Gone, _) => own,
+            (_, S::Future | S::Gone | S::Demolished) => wall,
+            _ => own,
+        }
+    }
+
+    fn own_status(&self, kind: &str, id: i64, view_phase: i64) -> PhaseStatus {
         let e = self.get(kind, id);
         let (Some(p), Some(c)) = (self.pos(view_phase), self.pos(e.created)) else {
             return PhaseStatus::Existing;
@@ -1053,6 +1079,7 @@ impl Model {
                 P::CurtainLine { curtain, .. } => show("curtain_wall", *curtain),
                 P::Edge { table: "comp", element, .. } | P::SectionCut { table: "comp", element, .. } => show_fill(*element),
                 P::Edge { table, element, .. } => show(table, *element),
+                P::Tag { tag } => show(tag.spec.host.table(), tag.spec.host.id()),
                 _ => PhaseShow::Normal,
             };
             match (at, p) {
@@ -1071,6 +1098,7 @@ impl Model {
                 }
                 (PhaseShow::Dashed, P::DoorSwing { .. }) => {}
                 (PhaseShow::Dashed, P::CurtainLine { curtain, a, b }) => out.push(dashed("curtain_wall", curtain, a, b)),
+                (PhaseShow::Dashed, p @ P::Edge { class: LineClass::Unbuilt, .. }) => out.push(p),
                 (PhaseShow::Dashed, P::Edge { table, element, a, b, .. }) => out.push(dashed(table, element, a, b)),
                 (_, p) => out.push(p),
             }
@@ -1181,10 +1209,10 @@ impl Model {
                 .position(|p| p.id == id)
                 .ok_or_else(|| bad(format!("no such phase {id}")))?;
             if ps.len() == 1 {
-                return Err(bad("the only phase cannot be deleted".into()));
+                return Err(bad("the only phase cannot be deleted. Add another phase first.".into()));
             }
             if into == Some(id) {
-                return Err(bad("phase cannot be merged into itself".into()));
+                return Err(bad("phase cannot be merged into itself. Pick another phase.".into()));
             }
             if let Some(t) = into {
                 if !ps.iter().any(|p| p.id == t) {
@@ -1515,7 +1543,7 @@ fn materialize(db: &Connection, phase: i64) -> Result<Inv, Error> {
     for t in PHASED {
         db.execute(
             &format!(
-                "INSERT INTO elem_phase(kind, ref, created, demolished) SELECT '{t}', id, ?1, NULL                  FROM {t} WHERE id NOT IN (SELECT ref FROM elem_phase WHERE kind='{t}')"
+                "INSERT INTO elem_phase(kind, ref, created, demolished) SELECT '{t}', id, ?1, NULL                  FROM {t} WHERE id NOT IN (SELECT ref FROM elem_phase WHERE kind='{t}') ORDER BY id"
             ),
             [phase],
         )?;
@@ -1571,6 +1599,27 @@ mod tests {
             )
             .unwrap();
         (m, lv, t)
+    }
+
+    /// The rows for elements without a phase are written by id, with an index by level too.
+    #[test]
+    fn phase_rows_are_written_by_id_whatever_the_indexes() {
+        let (mut m, l1, wall_type) = model();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        for (k, level) in [l2, l1, l2, l1].into_iter().enumerate() {
+            let y = 5.0 * k as f64;
+            m.add_wall(&WallSpec { a: (0.0, y), b: (4.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+                .unwrap();
+        }
+        let phase = m.current_phase().unwrap();
+        for index in ["", "CREATE INDEX IF NOT EXISTS wall_level ON wall(level)"] {
+            m.sql().execute_batch(index).unwrap();
+            m.sql().execute_batch("DELETE FROM elem_phase").unwrap();
+            materialize(&m.db, phase).unwrap();
+            let mut st = m.sql().prepare("SELECT ref FROM elem_phase WHERE kind='wall' ORDER BY rowid").unwrap();
+            let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+            assert!(ids.len() == 4 && ids.is_sorted(), "{index}: {ids:?}");
+        }
     }
 
     fn notes(m: &Model, kind: &str, id: i64) -> i64 {
@@ -1762,6 +1811,36 @@ mod tests {
         // a phase later it is gone
         m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: new, filter: PhaseFilter::Project }).unwrap();
         assert_eq!(drawn(&m), vec![]);
+    }
+
+    #[test]
+    fn a_door_gone_with_its_wall_leaves_no_tag_and_no_size() {
+        use crate::ViewPrim as P;
+        let (mut m, lv, t) = model();
+        let (ex, demo, new) = ids(&m);
+        m.set_current_phase(ex).unwrap();
+        let w = wall(&mut m, lv, t, 0.0);
+        wall(&mut m, lv, t, 4.0);
+        let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let o = m.add_opening(w, &door).unwrap();
+        m.tag_element(lv, crate::TagHost::Opening(o), false).unwrap();
+        let count = |m: &Model| {
+            let mut d = m.plan_view(&crate::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+            m.apply_plan_phases(lv, &mut d).unwrap();
+            (d.count(|p| matches!(p, P::Tag { .. })), d.count(|p| matches!(p, P::Dim { value, .. } if (value - 0.9).abs() < 1e-9)))
+        };
+        m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: new, filter: PhaseFilter::Project }).unwrap();
+        let before = count(&m);
+        assert!(before.0 == 1 && before.1 > 0, "{before:?}");
+        m.demolish(&[("wall", w)], demo).unwrap();
+        assert_eq!(count(&m), (0, 0));
+        m.undo().unwrap();
+        assert_eq!(count(&m), before);
+        // the phase set on the wall alone, as the properties do
+        m.set_element_phases(&[("wall", w)], None, Some(Some(demo))).unwrap();
+        assert_eq!(count(&m), (0, 0));
+        let shown = m.phase_index().unwrap();
+        assert_eq!((shown.status("opening", o, demo), shown.status("opening", o, new)), (PhaseStatus::Demolished, PhaseStatus::Gone));
     }
 
     #[test]

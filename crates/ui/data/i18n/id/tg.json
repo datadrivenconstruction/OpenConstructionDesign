@@ -3,7 +3,7 @@
  "cmd.ann.number": "Penomoran",
  "hint.distribute.pick": "Distribusikan: pilih pintu atau jendela · Esc — keluar",
  "hint.distribute.set": "Distribusikan: ketik jumlah, Enter — terapkan · Spasi — sama/langkah · Esc — bukaan lain",
- "hint.tag.first": "Tag: klik pintu, jendela, dinding, atau ruangan · seret tag · Delete — hapus · Esc — keluar",
+ "hint.tag.first": "Tag: klik pintu, jendela, dinding, furnitur, atau ruangan · seret tag · Delete — hapus · Esc — keluar",
  "hint.number.first": "Penomoran: klik elemen berurutan, nomor bertambah · Esc — keluar",
  "dt.equal": "Sama",
  "dt.step": "Langkah",

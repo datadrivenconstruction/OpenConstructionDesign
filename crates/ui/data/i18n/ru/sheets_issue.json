@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": основная надпись перекрывает вид при 1:{scale} на {paper}. В рамку помещается при: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": основная надпись перекрывает вид при 1:{scale} на {paper}. Не помещается ни в одном масштабе и формате из списка",
  "sheets.paper.warn_heavy": "«{title}»: модель слишком велика для одного вида; объекты не показаны или не закрывают то, что за ними: {n}",
+ "sheets.paper.warn_simpler": "«{title}»: очень большая модель; упрощённо начерчено компонентов: {n}",
  "sheets.paper.warn_revisions": "Не показано старых ревизий: {n}",
  "sheets.print.hint": "Поля: {number}, {name}",
  "sheets.print.progress": "{n} из {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Начните облако над видом, размещённым на листе",
  "sheets.redline.hint": "Пометка: щёлкайте точки на листе, Enter или двойной щелчок ставит её, Esc отменяет",
  "sheets.redline.few": "Этой пометке нужно больше точек",
- "sheets.redline.need_text": "Сначала введите текст пометки в окне замечаний"
+ "sheets.redline.need_text": "Сначала введите текст пометки в окне замечаний",
+ "sheets.paper.warn_overlap": "«{title}»: виды начерчены друг поверх друга"
 }

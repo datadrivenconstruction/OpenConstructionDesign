@@ -4,6 +4,7 @@
 //! compression run on a worker thread. The queue between them is short, so at most a couple of
 //! sheets are held in memory. A failed sheet does not stop the batch; a file appears whole or not at all.
 
+use crate::fault::Said as _;
 use ddc_model::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -31,6 +32,11 @@ const REPORT_LINES: usize = 12;
 pub(super) struct OutItem {
     id: i64,
     pos: usize,
+    of: usize,
+    /// The paper it is split over at 100 %; `None`: one page.
+    tiles: Option<(f64, f64)>,
+    ink: ddc_io::pdf::Ink,
+    markups: bool,
     label: String,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
@@ -51,6 +57,40 @@ pub(super) struct OutPlan {
     origin: Origin,
     /// The reference drawings of the project the issue was started for.
     under: OnSheets,
+    prepare: Option<Prepare>,
+}
+
+/// What a project on disk has its bookmarks and view references read from, off the window's thread.
+struct Prepare {
+    file: PathBuf,
+    ids: Vec<i64>,
+    revision: u64,
+}
+
+struct Preparing {
+    rx: Receiver<Result<(io::SetIndex, io::SheetRefs), String>>,
+    ids: Vec<i64>,
+    revision: u64,
+}
+
+impl Prepare {
+    fn start(self) -> Preparing {
+        let (tx, rx) = channel();
+        let (file, ids) = (self.file, self.ids.clone());
+        // a thread that dies or never starts drops the sender: the job then reads for itself
+        let _ = crate::jobs::spawn_guarded(
+            "sheet-plan",
+            move || {
+                let read = ddc_model::Model::open_work_snapshot(&file).map_err(|e| e.to_string()).and_then(|m| {
+                    let index = io::SetIndex::of(&m, &ids).map_err(|e| e.0)?;
+                    Ok((index, io::SheetRefs::load(&m).map_err(|e| e.0)?))
+                });
+                let _ = tx.send(read);
+            },
+            |_| {},
+        );
+        Preparing { rx, ids: self.ids, revision: self.revision }
+    }
 }
 
 pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -> OutPlan {
@@ -64,6 +104,8 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
     let mut used = std::collections::HashSet::new();
     let mut items = Vec::with_capacity(ids.len());
     let mut failures = vec![];
+    let all = ed.model.sheets().unwrap_or_default();
+    let tiles = p.tiles.then_some(p.paper.as_deref()).flatten().and_then(|s| io::paper_size(s, p.landscape).ok());
     for (k, id) in ids.iter().enumerate() {
         let def = match ed.model.sheet(*id) {
             Ok(d) => d,
@@ -76,22 +118,35 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
             let name = io::file_name(&p.pattern, &def.number, &def.name, ext);
             dir.join(io::unique_name(name, &mut used))
         };
+        let (pos, of) = super::print::stamp_index(p.range, &all, ids, k);
         items.push(OutItem {
             id: *id,
-            pos: k + 1,
+            pos,
+            of,
+            tiles,
+            ink: p.ink,
+            markups: p.markups,
             label: format!("{} {}", def.number, def.name),
             pdf: (p.pdf && p.separate).then(|| path("pdf")),
             svg: p.svg.then(|| path("svg")),
         });
     }
     let printed: Vec<i64> = items.iter().map(|i| i.id).collect();
-    let index = io::SetIndex::of(&ed.model, &printed).unwrap_or_else(|e| {
-        failures.push(e.0);
-        io::SetIndex::default()
-    });
+    let file = ed.model.sql().path().filter(|f| !f.is_empty() && !crate::web_files::in_browser()).map(PathBuf::from);
+    let (index, prepare) = match file {
+        Some(file) => (io::SetIndex::default(), Some(Prepare { file, ids: printed, revision: ed.revision })),
+        None => {
+            let index = io::SetIndex::of(&ed.model, &printed).unwrap_or_else(|e| {
+                failures.push(e.0);
+                io::SetIndex::default()
+            });
+            (index, None)
+        }
+    };
     OutPlan {
         items,
         index,
+        prepare,
         single: one_file.then(|| target.to_path_buf()),
         dir,
         total: ids.len(),
@@ -227,6 +282,8 @@ struct Work {
     label: String,
     drawing: io::SheetDrawing,
     under: Vec<crate::drawing::sheets::Placed>,
+    tiles: Option<(f64, f64)>,
+    ink: ddc_io::pdf::Ink,
     /// Open markups of the sheet, on their own layer of the page.
     marks: io::MarkupOverlay,
     pdf: Option<PathBuf>,
@@ -234,6 +291,8 @@ struct Work {
 }
 
 enum ToWorker {
+    /// The bookmarks, read after the job started; before the first sheet.
+    Index(Box<io::SetIndex>),
     Sheet(Box<Work>),
     Finish,
 }
@@ -296,7 +355,7 @@ impl Book {
         });
         if let Err(e) = closed {
             let _ = ddc_model::fs::remove_file(&tmp);
-            let _ = ev.send(Event::Failed(format!("{}: {e}", target.display())));
+            let _ = ev.send(Event::Failed(format!("{}: {e}", target.display(), e = e.in_words())));
             return;
         }
         let Err(first) = ddc_model::fs::rename(&tmp, &target) else {
@@ -319,7 +378,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
     let ok = std::cell::Cell::new(true);
     let fail = |e: String| {
         ok.set(false);
-        let _ = ev.send(Event::Failed(format!("{}: {e}", w.label)));
+        let _ = ev.send(Event::Failed(format!("{}: {e}", w.label, e = e.in_words())));
     };
     // sheet file: one held by a viewer goes under a free name next to it, a failure goes to the report
     let put = |path: &Path, bytes: &[u8]| match write_or_beside(path, bytes) {
@@ -338,6 +397,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
         let mut page = w.drawing.to_pdf_sheet();
         crate::drawing::sheets::add_to(&mut page, &w.under);
         w.marks.add_to(&mut page);
+        w.ink.apply(&mut page);
         if let Some(path) = &w.svg {
             let o = ddc_io::svg::Options {
                 title: w.label.clone(),
@@ -349,14 +409,19 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
             }
         }
         if let Some(path) = &w.pdf {
-            match io::to_pdf(std::slice::from_ref(&page)) {
+            let cut = w.tiles.map(|(pw, ph)| ddc_io::pdf::tiles(&page, pw, ph));
+            match io::to_pdf(cut.as_deref().unwrap_or(std::slice::from_ref(&page))) {
                 Ok(b) => put(path, &b),
                 Err(e) => fail(e.0),
             }
         }
         let mut broken = false;
         if let Some(b) = book.as_mut() {
-            if let Err(e) = b.index.add_page(&mut b.pdf, w.id, &page, &w.drawing.links) {
+            let added = match w.tiles {
+                None => b.index.add_page(&mut b.pdf, w.id, &page, &w.drawing.links),
+                Some(size) => b.index.add_tiles(&mut b.pdf, w.id, &page, &w.drawing.links, size),
+            };
+            if let Err(e) = added {
                 fail(e.to_string());
                 broken = b.pdf.is_broken();
             }
@@ -384,7 +449,7 @@ impl Writer {
             let shown = target.display().to_string();
             match Book::open(target, credit, index) {
                 Ok(b) => book = Some(b),
-                Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}")))),
+                Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}", e = e.in_words())))),
             }
         }
         Self { ev, cancel, book }
@@ -394,6 +459,12 @@ impl Writer {
     fn take(&mut self, m: Option<ToWorker>) -> bool {
         let cancelled = match m {
             Some(_) if self.cancel.load(Ordering::Relaxed) => true,
+            Some(ToWorker::Index(index)) => {
+                if let Some(b) = self.book.as_mut() {
+                    b.index = *index;
+                }
+                return false;
+            }
             Some(ToWorker::Sheet(w)) => {
                 write_sheet(&w, &mut self.book, &self.ev);
                 return false;
@@ -551,6 +622,7 @@ pub(super) struct PrintJob {
     count: usize,
     origin: Origin,
     under: OnSheets,
+    preparing: Option<Preparing>,
     /// The linked models of the schedules are read; until then [`linked::turn`] of the last look.
     linked: bool,
     looked: Option<u64>,
@@ -580,6 +652,7 @@ impl PrintJob {
             index,
             origin,
             under,
+            prepare,
         } = plan;
         let (tx, work) = sync_channel(QUEUE);
         let (ev, rx) = channel();
@@ -625,6 +698,7 @@ impl PrintJob {
             count: items.len(),
             origin,
             under,
+            preparing: prepare.map(Prepare::start),
             linked: false,
             looked: None,
             file: None,
@@ -763,8 +837,9 @@ impl PrintJob {
                 .map(|r| (ed.revision, r));
         }
         let refs = self.refs.as_ref().map(|r| &r.1);
-        let paper = self.paper.as_deref().map(|s| (s, self.landscape));
-        let index = Some((item.pos, self.total));
+        // a tiled sheet is composed at its own size
+        let paper = self.paper.as_deref().filter(|_| item.tiles.is_none()).map(|s| (s, self.landscape));
+        let index = Some((item.pos, item.of));
         let lang = crate::doc_lang::doc_lang(&ed.model);
         let composed = with_ctx_in(ed, lang, index, paper, refs, |ctx| {
             io::print_composed(&ed.model, item.id, ctx)
@@ -780,7 +855,10 @@ impl PrintJob {
                 self.out.warnings.extend(heavy);
                 let page = (c.drawing.width, c.drawing.height);
                 let marks = io::sheet_size(&ed.model, item.id)
-                    .and_then(|s| io::markup_overlay(&ed.model, item.id, s, page))
+                    .and_then(|s| match item.markups {
+                        true => io::markup_overlay(&ed.model, item.id, s, page, super::lu(ed.tool.units)),
+                        false => Ok(Default::default()),
+                    })
                     .unwrap_or_else(|e| {
                         self.out.warnings.push(format!("{}: {}", item.label, e.0));
                         io::MarkupOverlay::default()
@@ -788,6 +866,8 @@ impl PrintJob {
                 self.pending = Some(ToWorker::Sheet(Box::new(Work {
                     id: item.id,
                     label: item.label.clone(),
+                    tiles: item.tiles,
+                    ink: item.ink,
                     under: crate::drawing::sheets::place(&win, &self.under.list),
                     drawing: c.drawing,
                     marks,
@@ -802,6 +882,30 @@ impl PrintJob {
                 self.done += 1;
             }
         }
+    }
+
+    /// Takes what the plan's worker has read; false while it is still reading.
+    fn plan_ready(&mut self, ed: &Editor) -> bool {
+        let Some(p) = &self.preparing else { return true };
+        let read = match p.rx.try_recv() {
+            Err(TryRecvError::Empty) => {
+                self.current = msg(crate::ui_is_ru(), "job.stage.open", &[]);
+                return false;
+            }
+            got => got.ok().and_then(Result::ok),
+        };
+        let Some(p) = self.preparing.take() else { return true };
+        let index = match read {
+            Some((index, refs)) => {
+                self.refs = Some((p.revision, refs));
+                Some(index)
+            }
+            None => io::SetIndex::of(&ed.model, &p.ids)
+                .map_err(|e| self.out.failures.push(Failure::Text(e.0)))
+                .ok(),
+        };
+        self.pending = index.map(|i| ToWorker::Index(Box::new(i)));
+        true
     }
 
     /// One step per frame: at least one sheet if the queue is free, then more until `budget` runs out.
@@ -889,6 +993,7 @@ impl PrintJob {
                 ..self.origin
             },
             under: OnSheets::default(),
+            preparing: None,
             linked: false,
             looked: None,
             file: None,
@@ -942,6 +1047,9 @@ impl PrintJob {
         self.drain();
         if self.finished || self.is_cancelling() {
             return self.finished;
+        }
+        if !self.plan_ready(ed) {
+            return false;
         }
         let t0 = Instant::now();
         let mut composed = false;
@@ -1178,7 +1286,13 @@ mod tests {
             p.separate = true;
             p.svg = true;
             let mut job = PrintJob::start(plan_outputs(&ed, &p, &ids, &dir), None, true);
-            assert!(!job.step(&ed, Duration::ZERO) && job.next == 1);
+            // the plan of a project with a file is read off this thread first
+            let end = Instant::now() + Duration::from_secs(120);
+            while job.next == 0 {
+                assert!(!job.step(&ed, Duration::ZERO) && Instant::now() < end, "no first sheet");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(job.next, 1);
             if other {
                 ed.new_project().unwrap();
                 ed.underlays = Default::default();
@@ -1214,6 +1328,40 @@ mod tests {
         p.svg = true;
         print_to(&ed, true, &p, &[a], &dir.join("one.pdf")).unwrap();
         assert!(std::fs::read_to_string(dir.join("A-101 - a.svg")).unwrap().contains("<image"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_tiled_print_writes_every_page_at_full_size() {
+        let (mut ed, a, _) = two_sheets();
+        let mut d = ed.model.sheet(a).unwrap();
+        (d.paper, d.landscape) = ("A1".into(), true);
+        ed.model.update_sheet(a, &d).unwrap();
+        let dir = temp("tiled");
+        let mut p = Print::new(None);
+        (p.paper, p.tiles) = (Some("A3".into()), true);
+        print_to(&ed, false, &p, &[a], &dir.join("set.pdf")).unwrap();
+        let bytes = std::fs::read(dir.join("set.pdf")).unwrap();
+        assert_eq!(ddc_io::pdf::import::PdfFile::parse(&bytes).unwrap().page_count(), 9);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_reprinted_sheet_keeps_its_number_and_a_set_numbers_its_own() {
+        let (mut ed, _, b) = two_sheets();
+        let c = ed.model.add_sheet(&SheetDef::new("A-103", "c")).unwrap();
+        let set = ed.model.add_sheet_set("S", &[c, b]).unwrap();
+        let dir = temp("index");
+        let numbers = |p: &Print, ids: &[i64]| -> Vec<(usize, usize)> {
+            plan_outputs(&ed, p, ids, &dir).items.iter().map(|i| (i.pos, i.of)).collect()
+        };
+        let mut p = Print::new(Some(c));
+        assert_eq!(numbers(&p, &[c]), [(3, 3)], "the current sheet");
+        p.range = 2;
+        assert_eq!(numbers(&p, &[b, c]), [(2, 3), (3, 3)], "ticked sheets");
+        p.range = 3;
+        p.set = Some(set);
+        assert_eq!(numbers(&p, &[c, b]), [(1, 2), (2, 2)], "a set");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1508,6 +1656,7 @@ mod tests {
             "warn_hidden",
             "warn_clipped",
             "warn_heavy",
+            "warn_simpler",
             "warn_revisions",
             "sheet_list",
             "col_sheet",

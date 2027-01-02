@@ -7,5 +7,15 @@
  "sheets.dup.none": "เปิดแผ่นก่อนทำสำเนา",
  "sheets.dup.copy": "สำเนา",
  "cmd.view.sheet_duplicate.short": "ทำสำเนาพร้อมมุมมอง",
- "cmd.view.sheet_duplicate_title.short": "ทำสำเนาบล็อกชื่อเรื่อง"
+ "cmd.view.sheet_duplicate_title.short": "ทำสำเนาบล็อกชื่อเรื่อง",
+ "sheets.move.to": "ย้ายไปแผ่นงาน",
+ "sheets.move.done": "ย้ายไปแผ่นงาน {number} แล้ว",
+ "sheets.overlap": "แผ่นงาน {number}: ไม่มีที่ว่าง จึงซ้อนทับสิ่งที่มีอยู่",
+ "sheets.split.sheets": "ย้ายไปแผ่นงานใหม่",
+ "sheets.rev.also": "แผ่นงานอื่นที่มีรุ่นแก้ไขนี้และจะเปลี่ยนชื่อด้วย: {n}",
+ "sheets.rev.renamed": "เปลี่ยนชื่อรุ่นแก้ไขใน {n} แผ่นงานแล้ว ให้เลิกทำหากส่งออกไปแล้ว",
+ "sheets.rev.left": "ไม่เปลี่ยน เพราะมีรุ่นแก้ไขที่ใหม่กว่า: {sheets}",
+ "sheets.rev.shared": "เมฆบนมุมมองที่ใช้ร่วมกับ {sheets} คงเครื่องหมายเดิม: แผ่นนั้นมีการแก้ไขของตัวเองภายใต้เครื่องหมายนี้",
+ "sheets.print.markups": "หมายเหตุที่ยังเปิดอยู่",
+ "sheets.print.levels_missing": "ไม่มีแผ่นงานที่มีผังของ: {levels}"
 }

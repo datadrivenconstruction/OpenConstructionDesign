@@ -53,7 +53,7 @@
  "issues.issue.created": "Sag oprettet: {title}",
  "issues.issue.open": "Åben",
  "issues.issue.exists": "Dette er allerede oprettet som sag #{id}.",
- "issues.issue.elems_gone": "Ingen af de tilknyttede elementer findes i denne model.",
+ "issues.issue.elems_gone": "Ingen af de tilknyttede elementer findes i denne model. Kontrollér, at det er det rigtige projekt.",
  "issues.bcf.import_title": "Importér BCF",
  "issues.bcf.export_title": "Eksportér BCF",
  "issues.bcf.imported": "Importerede {n} sager ({created} nye, {updated} opdateret). Elementer matchet: {matched}, ikke fundet: {unmatched}.",

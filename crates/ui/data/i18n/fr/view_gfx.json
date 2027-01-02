@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Plafonds",
  "view_gfx.cat.stair": "Escaliers",
  "view_gfx.cat.railing": "Garde-corps",
- "view_gfx.cat.mep_run": "Réseaux MEP",
+ "view_gfx.cat.mep_run": "Tronçons MEP",
  "view_gfx.cat.comp": "Composants",
  "view_gfx.cat.shaft": "Gaines",
  "view_gfx.cat.mass": "Masses",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "Un gabarit contrôle certaines propriétés : elles s'affichent comme « (gabarit) » et se modifient dans le gabarit",
  "view_props.by_template": "{value} (gabarit)",
  "view_props.refused": "Propriétés de la vue inchangées : {why}",
- "view_gfx.cat.group": "Groupes"
+ "view_gfx.cat.group": "Groupes",
+ "view_gfx.tpl.save_first": "Enregistrez d’abord le gabarit : il a des modifications non enregistrées.",
+ "view_gfx.tpl.applied_locked": "Appliqué. Vues ayant conservé des réglages verrouillés par un gabarit lié : {n}."
 }

@@ -185,5 +185,7 @@
  "sch.group_fold": "折叠分组",
  "sch.group_unfold": "展开分组",
  "sch.partial_tip": "部分合计：{m} 行中只有 {n} 行有值。无值：{rows}",
- "sch.partial_total": "{total}（{m} 中 {n}）"
+ "sch.partial_total": "{total}（{m} 中 {n}）",
+ "sch.f.empty_zero": "按零计算，以下列无值：{cols}",
+ "sch.f.empty_note": "将空值按零计算的单元格：{n}"
 }

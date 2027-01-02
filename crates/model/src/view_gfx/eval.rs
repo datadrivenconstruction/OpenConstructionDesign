@@ -22,8 +22,9 @@ use crate::{Error, Model, ParamDef, ParamType};
 const CACHE_VIEWS: usize = 64;
 
 /// A write to any of these tables changes the values of many elements: the view is recomputed.
-const CONFIG: [&str; 15] = [
+const CONFIG: [&str; 16] = [
     "view_gfx",
+    "view_hidden",
     "view_template",
     "view_filter",
     "object_style",
@@ -621,6 +622,7 @@ pub(super) fn full(m: &Model, v: ViewKey) -> Result<ViewPaint, Error> {
     let g = state(&m.db, v)?.effective;
     let mut elems = Elems::new();
     eval(m, &g, None, &mut elems)?;
+    crate::view_hidden::mark(&m.db, v, None, &mut elems)?;
     if elems.iter().any(|(k, e)| k.0 == "wall" && e.hidden) {
         let walls: Elems = elems
             .iter()
@@ -698,6 +700,7 @@ fn patched(
     let g = state(&m.db, v)?.effective;
     let mut patch = Elems::new();
     eval(m, &g, Some(dirty), &mut patch)?;
+    crate::view_hidden::mark(&m.db, v, Some(dirty), &mut patch)?;
     if let Some(ops) = dirty.get("opening") {
         let wall_hidden = |w: i64| {
             let fresh = dirty.get("wall").is_some_and(|d| d.contains(&w));

@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "поле \"{key}\" не можна змінити для вибраних елементів",
+ "query.err.cannot_change": "поле \"{key}\" не можна змінити для вибраних елементів. Виберіть інше поле.",
  "query.err.div0": "ділення на нуль",
  "query.err.empty_cond": "порожня умова",
  "query.err.expect_assign": "очікується \"поле=значення\"",
@@ -37,7 +37,7 @@
  "query.pal.query": "Запит",
  "query.pal.plan": "План",
  "query.pal.level": "рівень",
- "query.pal.view": "вигляд",
+ "query.pal.view": "вид",
  "query.pal.save_filter": "Зберегти запит як фільтр проєкту",
  "query.pal.head": "Елементи, види, фільтри",
  "query.bulk.tip": "Enter: застосувати до всіх вибраних (один крок скасування)",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# кімната",
   "other": "# кімнат"
- }
+ },
+ "query.err.no_material": "Немає матеріалу «{name}»: його перейменовано або видалено."
 }

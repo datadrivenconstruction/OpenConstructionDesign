@@ -41,7 +41,7 @@
  "deliver.done.print": "{n} archivos escritos",
  "deliver.done.ifc_skipped": "{n} filas no se escribieron: todavía no tienen forma IFC.",
  "deliver.err.folder": "No se puede crear la carpeta {dir}:",
- "deliver.err.no_sheets": "El proyecto no tiene planos para imprimir. Active el juego de planos y vuelva a intentarlo.",
+ "deliver.err.no_sheets": "El proyecto no tiene hojas para imprimir. Active el juego de planos y vuelva a intentarlo.",
  "deliver.err.empty_over_full": "No se guardó nada: el modelo está vacío y el archivo ya contiene datos. El archivo no se ha modificado.",
  "deliver.toast.done": "Los archivos están listos en {dir}",
  "deliver.toast.failed": "Algunos archivos no se escribieron",

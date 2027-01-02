@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Havolalarni qayta yuklash",
  "links.title": "Bog'langan modellar",
  "links.readonly": "Faqat o'qish: havola elementlarini tahrirlab bo'lmaydi va modelga hech qachon yozilmaydi.",
+ "links.not_here": "Bu element bog‘langan faylda va bu yerda o‘zgarmaydi. Uni o‘sha faylda o‘zgartiring, saqlang, keyin “{cmd}” ni tanlang.",
  "links.format_bad": "Qo'llab-quvvatlanmaydigan format: .rvt yoki .ifc fayldan foydalaning",
  "links.empty": "Hozircha bog'langan modellar yo'q",
  "links.empty_hint": "Havola bu ko'rinishda boshqa .rvt yoki .ifc faylni faqat o'qish uchun ko'rsatadi.",

@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Række {row}: der findes ingen tegningsdel {part}",
  "dwg_layers.err.value": "{part}: navnet, farven eller stregtykkelsen kan ikke læses",
  "cmd.view.dwg_layers": "DWG-lag…",
- "cmd.view.dwg_layers.desc": "Angiver lagnavn og stregtykkelse for hver del af en DWG-tegning."
+ "cmd.view.dwg_layers.desc": "Angiver lagnavn og stregtykkelse for hver del af en DWG-tegning.",
+ "dwg_layers.by_category": "Efter kategori",
+ "dwg_layers.by_category_note": "Et tomt navn beholder laget for tegningsdelen. Grå udfyldninger beholder deres nuance her.",
+ "dwg_layers.col.category": "Kategori",
+ "dwg_layers.band.cut": "{category}, i snit",
+ "dwg_layers.band.view": "{category}, i visning",
+ "dwg_layers.presets": "Færdige tabeller:",
+ "dwg_layers.preset.category": "Efter kategori",
+ "dwg_layers.preset.weight": "Efter stregtykkelse",
+ "dwg_layers.links_left": "Linkede modeller skrives ikke til DWG, hverken som geometri eller som referencer: {names}"
 }

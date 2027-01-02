@@ -1,5 +1,5 @@
 {
- "note": "How rooms count in an area schedule. A class lists the room kinds of the pack vocabulary and the name words (lower case, any language) that put a room in it. A method lists the classes whose net area it counts in full; spaces outside the walls count by the pack factor `area.factor.<class>` and not at all when the pack has none. Geometry methods (gross, gross_internal) are measured on the wall footprints, not from the rooms.",
+ "note": "How rooms count in an area schedule. A class lists the room kinds of the pack vocabulary and the name words (lower case, any language) that put a room in it. A method lists the classes whose net area it counts in full; spaces outside the walls count by the pack factor `area.factor.<class>` and not at all when the pack has none. Geometry methods (gross, gross_internal) are measured on the wall footprints, not from the rooms. A room of the class `open` (courtyard, void) is no floor: it is in no area and is taken out of the gross ones.",
  "classes": {
   "living": {"kinds": ["living", "bedroom"], "words": ["living", "bedroom", "жилая", "спальня", "гостиная", "wohnzimmer", "schlafzimmer", "salon", "chambre", "habitacion", "dormitorio"]},
   "service": {"kinds": ["kitchen", "bath", "wc", "storage"], "words": ["kitchen", "bath", "toilet", "wc", "laundry", "pantry", "utility", "кухня", "ванная", "санузел", "кладовая", "küche", "bad", "cuisine", "cocina"]},
@@ -8,7 +8,8 @@
   "technical": {"kinds": ["technical"], "words": ["technical", "plant", "boiler", "mechanical", "shaft", "техническ", "венткамера", "электрощит", "technikraum", "technique"]},
   "balcony": {"kinds": [], "words": ["balcony", "балкон", "balkon", "balcon"]},
   "loggia": {"kinds": [], "words": ["loggia", "лоджия", "loggia"]},
-  "terrace": {"kinds": [], "words": ["terrace", "терраса", "terrasse", "terraza"]}
+  "terrace": {"kinds": [], "words": ["terrace", "терраса", "terrasse", "terraza"]},
+  "open": {"kinds": [], "words": ["courtyard", "light well", "open to below", "open to sky", "void", "двор", "световой колодец", "второй свет", "innenhof", "lichthof", "luftraum", "cour intérieure", "patio interior"]}
  },
  "external": ["balcony", "loggia", "terrace"],
  "other": "other",

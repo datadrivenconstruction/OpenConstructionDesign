@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Point chain",
  "measure.orphan": "Lost reference",
  "measure.not_planar": "Faces are not parallel",
- "measure.unsupported": "Cannot measure this",
+ "measure.unsupported": "Cannot measure this. Pick another element.",
  "cmd.ann.measure_distance": "Measure distance",
  "cmd.ann.measure_gap": "Measure gap between faces",
  "cmd.ann.measure_angle": "Measure angle",

@@ -132,12 +132,6 @@ pub(crate) fn regenerate(
     let pad = 4.0 * Tol::default().length;
     let roofs = &crate::room_roof::RoofLids::read(db)?;
     for (level, elev, base_polys, faces) in levels {
-        if scoped {
-            db.execute(
-                "DELETE FROM room_qty WHERE room IN (SELECT id FROM room WHERE level=?1)",
-                [level],
-            )?;
-        }
         let rooms: Vec<(i64, f64, f64, f64)> = {
             let mut st =
                 db.prepare("SELECT id, px, py, height FROM room WHERE level=?1 ORDER BY id")?;
@@ -147,13 +141,25 @@ pub(crate) fn regenerate(
             rows.collect::<Result<_, _>>()?
         };
         let mut open_rooms = vec![];
+        // rooms that got no quantities this time: their old rows go
+        let mut bare = vec![];
         if rooms.is_empty() {
             continue;
         }
         // leaning walls bound rooms by their section at the room cut height; read after the
         // room check, since it scans every wall of the level
         let cut = crate::walls::leaning_section(db, *level, *elev)?;
-        let polys = cut.as_ref().unwrap_or(base_polys);
+        let walls = cut.as_ref().unwrap_or(base_polys);
+        let (rising, rising_faces) = crate::walls::rising_walls(db, *level, *elev)?;
+        let faces: std::borrow::Cow<[_]> = match rising_faces.is_empty() {
+            true => faces.as_slice().into(),
+            false => [faces.as_slice(), rising_faces.as_slice()].concat().into(),
+        };
+        let cols = crate::structure::room_columns(db, *elev + crate::walls::ROOM_CUT)?;
+        let polys: std::borrow::Cow<[Vec<V2>]> = match cols.is_empty() && rising.is_empty() {
+            true => walls.as_slice().into(),
+            false => [walls.as_slice(), rising.as_slice(), cols.as_slice()].concat().into(),
+        };
         let lines = level_lines(db, *level)?;
         let boxes: Vec<Bbox> = polys
             .iter()
@@ -210,7 +216,10 @@ pub(crate) fn regenerate(
                 let finder = RegionFinder::new(&rooms);
                 (rooms, finder)
             });
-            let Some(gi) = finder.first(regions, v2(x, y)) else {
+            let at = finder.first(regions, v2(x, y)).or_else(|| {
+                beside_column(&cols, v2(x, y)).into_iter().find_map(|q| finder.first(regions, q))
+            });
+            let Some(gi) = at else {
                 open_rooms.push((id, h));
                 continue;
             };
@@ -220,37 +229,45 @@ pub(crate) fn regenerate(
             let new_region = held.insert((key, gi));
             if !(held_rings.insert(rings.clone()) && new_region) {
                 // a duplicate: same outline, zero quantities (see `room_duplicates`)
-                db.execute(
-                    "INSERT INTO room_qty(room, area, perimeter, volume, rings) VALUES (?1,0,0,0,?2)",
-                    params![id, rings],
-                )?;
+                put_qty(db, id, 0.0, 0.0, 0.0, &rings)?;
                 continue;
             }
-            let (da, dp) = ddc_geom::arc::arc_correction(g, faces);
+            let (da, dp) = ddc_geom::arc::arc_correction(g, &faces);
             let (area, perimeter) = (g.area + da, g.perimeter + dp);
             let h = roofs.over(db, &ring_pts, *elev, h).map_or(h, |u| u.mean_height());
-            db.execute(
-                "INSERT INTO room_qty(room, area, perimeter, volume, rings) VALUES (?1,?2,?3,?4,?5)",
-                params![id, area, perimeter, area * h, rings],
-            )?;
+            put_qty(db, id, area, perimeter, area * h, &rings)?;
         }
         for (id, h) in open_rooms {
-            outline_qty(db, id, *elev, h, roofs)?;
+            if !outline_qty(db, id, *elev, h, roofs)? {
+                bare.push(id);
+            }
+        }
+        for id in bare {
+            db.execute("DELETE FROM room_qty WHERE room=?1", [id])?;
         }
     }
     Ok(())
 }
 
+/// Points just outside the column that covers `p`: the room label may stand where a column was set.
+fn beside_column(cols: &[Vec<V2>], p: V2) -> Vec<V2> {
+    let Some(ring) = cols.iter().find(|r| ddc_geom::predicates::point_in_ring(p, r) >= 0) else {
+        return vec![];
+    };
+    let c = ring.iter().fold(v2(0.0, 0.0), |a, &b| a + b) * (1.0 / ring.len() as f64);
+    ring.iter().map(|&q| q + (q - c) * (0.01 / (q - c).len().max(1e-9))).collect()
+}
+
 /// Room not closed by walls: quantities from its imported outline, if any.
-fn outline_qty(db: &Connection, id: i64, elev: f64, h: f64, roofs: &crate::room_roof::RoofLids) -> Result<(), Error> {
+fn outline_qty(db: &Connection, id: i64, elev: f64, h: f64, roofs: &crate::room_roof::RoofLids) -> Result<bool, Error> {
     let s: Option<String> =
         db.query_row("SELECT outline FROM room WHERE id=?1", [id], |r| r.get(0))?;
     let Some(ring) = s.and_then(|s| serde_json::from_str::<Vec<(f64, f64)>>(&s).ok()) else {
-        return Ok(());
+        return Ok(false);
     };
     let n = ring.len();
     if n < 3 || ring.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) {
-        return Ok(());
+        return Ok(false);
     }
     let (mut a2, mut per) = (0.0, 0.0);
     for i in 0..n {
@@ -260,14 +277,23 @@ fn outline_qty(db: &Connection, id: i64, elev: f64, h: f64, roofs: &crate::room_
     }
     let area = 0.5 * a2.abs();
     if area <= Tol::default().length.powi(2) {
-        return Ok(());
+        return Ok(false);
     }
     let rings = vec![ring];
     let h = roofs.over(db, &rings, elev, h).map_or(h, |u| u.mean_height());
-    db.execute(
-        "INSERT INTO room_qty(room, area, perimeter, volume, rings) VALUES (?1,?2,?3,?4,?5)",
-        params![id, area, per, area * h, serde_json::to_string(&rings)?],
-    )?;
+    put_qty(db, id, area, per, area * h, &serde_json::to_string(&rings)?)?;
+    Ok(true)
+}
+
+/// Writes the quantities of a room only where they differ: a row written again unchanged would
+/// have every view of its level drawn again.
+fn put_qty(db: &Connection, id: i64, area: f64, perimeter: f64, volume: f64, rings: &str) -> Result<(), Error> {
+    db.prepare_cached(
+        "INSERT INTO room_qty(room, area, perimeter, volume, rings) VALUES (?1,?2,?3,?4,?5) \
+         ON CONFLICT(room) DO UPDATE SET area=?2, perimeter=?3, volume=?4, rings=?5 \
+         WHERE area IS NOT ?2 OR perimeter IS NOT ?3 OR volume IS NOT ?4 OR rings IS NOT ?5",
+    )?
+    .execute(params![id, area, perimeter, volume, rings])?;
     Ok(())
 }
 
@@ -505,12 +531,17 @@ fn level_lines(db: &Connection, level: i64) -> Result<Vec<(V2, V2)>, Error> {
     Ok(out)
 }
 
-/// Curtain-wall axes of a level (an arc is 16 chords).
+/// Curtain-wall axes bounding the rooms of a level (an arc is 16 chords).
 fn curtain_lines(db: &Connection, level: i64) -> Result<Vec<(V2, V2)>, Error> {
     let mut out: Vec<(V2, V2)> = vec![];
-    let mut st = db.prepare("SELECT id FROM curtain_wall WHERE level=?1 ORDER BY id")?;
+    // its own, and those of other levels that stand across the room cut
+    let mut st = db.prepare(
+        "SELECT c.id FROM curtain_wall c JOIN level l ON l.id=c.level JOIN level t ON t.id=?1 \
+         WHERE c.level=t.id OR (l.elevation+c.base_offset<t.elevation+?2 AND l.elevation+c.base_offset+c.height>t.elevation+?2) \
+         ORDER BY c.id",
+    )?;
     let ids: Vec<i64> = st
-        .query_map([level], |r| r.get(0))?
+        .query_map(rusqlite::params![level, crate::walls::ROOM_CUT], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for id in ids {
         let Ok(ax) = crate::curtain::read(db, id).and_then(|s| crate::curtain::axis(&s)) else {
@@ -936,6 +967,39 @@ impl Model {
         Ok(arrangement(&self.db, level)?.rooms)
     }
 
+    /// Area of each room of a level with the columns it has taken off counted in; only the
+    /// rooms where that differs from the stored area.
+    pub fn room_gross_areas(&self, level: i64) -> Result<std::collections::BTreeMap<i64, f64>, Error> {
+        let mut out = std::collections::BTreeMap::new();
+        let elev: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))?;
+        let cols = crate::structure::room_columns(&self.db, elev + crate::walls::ROOM_CUT)?;
+        if cols.is_empty() {
+            return Ok(out);
+        }
+        let whole = arrangement(&self.db, level)?.rooms;
+        let mut finder = RegionFinder::new(&whole);
+        let mut st = self.db.prepare("SELECT id, px, py FROM room WHERE level=?1 ORDER BY id")?;
+        let rooms: Vec<(i64, f64, f64)> =
+            st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+        for (id, x, y) in rooms {
+            let at = finder.first(&whole, v2(x, y)).or_else(|| {
+                beside_column(&cols, v2(x, y)).into_iter().find_map(|q| finder.first(&whole, q))
+            });
+            let (Some(at), Some(q)) = (at, self.room_quantities(id)?) else { continue };
+            // the difference of the two outlines, so that the arcs cancel
+            let ring = |r: &Vec<(f64, f64)>| {
+                let twice: f64 = (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+                twice.abs() / 2.0
+            };
+            let net: f64 = q.rings.iter().enumerate().map(|(k, r)| if k == 0 { ring(r) } else { -ring(r) }).sum();
+            let off = whole[at].area - net;
+            if q.area > 0.0 && off > 1e-9 {
+                out.insert(id, q.area + off);
+            }
+        }
+        Ok(out)
+    }
+
     /// Enclosed wall outlines of a level, ignoring room separators.
     pub fn wall_regions(&self, level: i64) -> Result<Vec<Region>, Error> {
         Ok(wall_arrangement(&self.db, level)?.rooms)
@@ -1021,6 +1085,267 @@ mod tests {
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-9, "{a} != {b}");
+    }
+
+    #[test]
+    fn a_wall_through_two_storeys_bounds_the_rooms_above() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (l1, w) = plan(&mut m, &R64, &[], 0.2);
+        let l2 = second_level(&mut m);
+        let at = |m: &Model, id| m.room_quantities(id).unwrap().map(|q| q.area);
+        let up = room(&mut m, l2, (3.0, 2.0));
+        let full = at(&m, up).unwrap();
+        // the upper south wall goes: the room is open
+        let south = m
+            .db
+            .query_row("SELECT id FROM wall WHERE level=?1 AND ay=0 AND by=0", [l2], |r| r.get::<_, i64>(0))
+            .unwrap();
+        m.delete_wall(south).unwrap();
+        assert_eq!(at(&m, up), None);
+        // a lower one over both storeys closes it with the same area
+        let wt: i64 = m.db.query_row("SELECT id FROM wall_type", [], |r| r.get(0)).unwrap();
+        let tall = WallSpec { a: R64[0], b: R64[1], level: l1, base_offset: 0.0, height: 6.0, wall_type: wt, offset0: None };
+        m.delete_wall(w[0]).unwrap();
+        assert_eq!(at(&m, up), None);
+        let t = m.add_wall(&tall).unwrap();
+        assert!((at(&m, up).unwrap() - full).abs() < 1e-6, "{:?}", at(&m, up));
+        m.delete_wall(t).unwrap();
+        assert_eq!(at(&m, up), None);
+        m.undo().unwrap();
+        assert!((at(&m, up).unwrap() - full).abs() < 1e-6);
+        // one storey high by its row, two by an attached or drawn top
+        m.delete_wall(t).unwrap();
+        let low = m.add_wall(&WallSpec { height: 3.0, ..tall }).unwrap();
+        assert_eq!(at(&m, up), None);
+        m.set_wall_top_profile(low, Some(&[(0.0, 6.0), (6.0, 6.0)])).unwrap();
+        assert!((at(&m, up).unwrap() - full).abs() < 1e-6, "{:?}", at(&m, up));
+        m.set_wall_top_profile(low, None).unwrap();
+        assert_eq!(at(&m, up), None);
+    }
+
+    #[test]
+    fn a_separating_line_is_no_wall_to_finish() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &R64, &[], 0.2);
+        m.add_room_sep(&SepSpec { level: lv, a: (3.0, 0.0), b: (3.0, 4.0) }).unwrap();
+        let id = room(&mut m, lv, (1.5, 2.0));
+        let f = m.project_room_finishes(lv).unwrap().into_iter().find(|f| f.room == id).unwrap();
+        // 2.9 x 3.8: one long side is the line
+        near(m.room_quantities(id).unwrap().unwrap().perimeter, 13.4);
+        near(f.walls_perimeter, 9.6);
+        near(f.wall_area, 28.8);
+    }
+
+    #[test]
+    fn a_window_in_a_leaning_wall_is_taken_off_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, w) = plan(&mut m, &R64, &[], 0.2);
+        // at the room cut the face stands 6 cm off the base face
+        m.set_wall_lean(w[0], ddc_geom::wall_lean::Lean { angle: 0.05, top_scale: 1.0 }).unwrap();
+        m.add_opening(w[0], &OpeningSpec { along: 2.0, width: 1.5, sill: 0.9, height: 1.5, kind: "window".into() }).unwrap();
+        let id = room(&mut m, lv, (3.0, 2.0));
+        let f = m.project_room_finishes(lv).unwrap().into_iter().find(|f| f.room == id).unwrap();
+        near(f.openings_area, 2.25);
+    }
+
+    #[test]
+    fn a_high_room_loses_the_window_of_the_wall_above_its_own() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &R64, &[], 0.2);
+        let up = second_level(&mut m);
+        let id = room(&mut m, lv, (3.0, 2.0));
+        m.db.execute("UPDATE room SET height=6 WHERE id=?1", [id]).unwrap();
+        let south: i64 = m
+            .db
+            .query_row("SELECT id FROM wall WHERE level=?1 AND ay=0 AND by=0", [up], |r| r.get(0))
+            .unwrap();
+        m.add_opening(south, &OpeningSpec { along: 2.0, width: 1.5, sill: 0.5, height: 1.5, kind: "window".into() }).unwrap();
+        let f = m.project_room_finishes(lv).unwrap().into_iter().find(|f| f.room == id).unwrap();
+        near(f.openings_area, 2.25);
+    }
+
+    #[test]
+    fn a_finish_row_takes_the_openings_off_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, walls) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
+        room(&mut m, lv, (3.0, 2.0));
+        let opening = |along, width, sill, height, kind: &str| crate::OpeningSpec { along, width, sill, height, kind: kind.into() };
+        m.add_opening(walls[0], &opening(1.0, 0.9, 0.0, 2.1, "door")).unwrap();
+        m.add_opening(walls[1], &opening(1.0, 1.5, 0.9, 1.5, "window")).unwrap();
+        let (name, shape, material) = crate::standard_member_type();
+        let ty = m.add_member_type(name, &shape, material).unwrap();
+        m.add_room_columns(&[crate::ColumnSpec {
+            level: lv,
+            top_level: None,
+            member_type: ty,
+            structural: true,
+            at: (1.5, 1.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        }])
+        .unwrap();
+        let f = m.project_room_finishes(lv).unwrap().remove(0);
+        // 5.8 x 3.8 x 3 m, a 0.4 m column, a 0.9 x 2.1 door and a 1.5 x 1.5 window
+        assert!((f.floor_area - 21.88).abs() < 1e-6, "{}", f.floor_area);
+        assert!((f.wall_area - 62.4).abs() < 1e-6, "{}", f.wall_area);
+        assert!((f.openings_area - 4.14).abs() < 1e-6, "{}", f.openings_area);
+        let gross = m.room_gross_areas(lv).unwrap();
+        assert!((gross[&f.room] - 22.04).abs() < 1e-6, "{gross:?}");
+    }
+
+    #[test]
+    fn a_window_in_a_curved_wall_is_taken_off_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &[], &[((0.0, 0.0), (6.0, 0.0))], 0.2);
+        let wall_type: i64 = m.db.query_row("SELECT id FROM wall_type", [], |r| r.get(0)).unwrap();
+        let arc = WallSpec { a: (6.0, 0.0), b: (0.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let curved = m.add_arc_wall(&arc, 1.0).unwrap();
+        room(&mut m, lv, (3.0, 1.5));
+        let window = crate::OpeningSpec { along: 4.0, width: 1.5, sill: 0.9, height: 1.5, kind: "window".into() };
+        m.add_opening(curved, &window).unwrap();
+        let f = m.project_room_finishes(lv).unwrap().remove(0);
+        // the hole has parallel sides: it takes this much of the inner face, radius 2.9
+        let want = 2.0 * 2.9 * (0.75f64 / 2.9).asin() * 1.5;
+        assert!((f.openings_area - want).abs() < 0.02, "{} != {want}", f.openings_area);
+    }
+
+    #[test]
+    fn an_opening_of_a_wall_from_the_level_below_counts_as_far_as_it_is_in_the_room() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, walls) = plan(&mut m, &R64, &[], 0.2);
+        let up = second_level(&mut m);
+        // the upper south wall gives way to the lower one, raised to two storeys
+        let south: i64 =
+            m.db.query_row("SELECT min(id) FROM wall WHERE level=?1", [up], |r| r.get(0)).unwrap();
+        m.delete_wall(south).unwrap();
+        m.db.execute("UPDATE wall SET height=6 WHERE id=?1", [walls[0]]).unwrap();
+        m.add_room_sep(&SepSpec { level: up, a: (0.0, 0.1), b: (6.0, 0.1) }).unwrap();
+        room(&mut m, up, (3.0, 2.0));
+        // 0.5 m of the window is below the upper floor
+        let window = crate::OpeningSpec { along: 1.0, width: 1.5, sill: 2.5, height: 1.5, kind: "window".into() };
+        m.add_opening(walls[0], &window).unwrap();
+        let f = m.project_room_finishes(up).unwrap().remove(0);
+        assert!((f.openings_area - 1.5).abs() < 1e-6, "{}", f.openings_area);
+        assert!(m.project_room_finishes(lv).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_column_edit_takes_anew_only_the_rooms_of_the_storeys_it_stands_in() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &R64, &[], 0.2);
+        let up = second_level(&mut m);
+        let (low, high) = (room(&mut m, lv, (3.0, 2.0)), room(&mut m, up, (3.0, 2.0)));
+        let (name, shape, material) = crate::standard_member_type();
+        let ty = m.add_member_type(name, &shape, material).unwrap();
+        let at = |x: f64, top: f64| crate::ColumnSpec {
+            level: lv,
+            top_level: None,
+            member_type: ty,
+            structural: true,
+            at: (x, 1.0),
+            base_offset: 0.0,
+            top_offset: top,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let c = m.add_room_columns(&[at(1.5, 3.0)]).unwrap()[0];
+        let area = |m: &Model, r| m.room_quantities(r).unwrap().unwrap().area;
+        let full = area(&m, high);
+        let cut = full - 0.16;
+        let taken = |m: &mut Model, s: crate::ColumnSpec| {
+            let before = crate::regen::room_levels_redone();
+            m.update_column(c, &s).unwrap();
+            crate::regen::room_levels_redone() - before
+        };
+        assert_eq!(taken(&mut m, at(4.0, 3.0)), 1, "a column of the lower storey");
+        near(area(&m, low), cut);
+        near(area(&m, high), full);
+        assert_eq!(taken(&mut m, at(4.0, 6.0)), 2, "raised through the upper floor");
+        near(area(&m, high), cut);
+        assert_eq!(taken(&mut m, at(4.0, 3.0)), 2, "lowered again: where it stood counts");
+        near(area(&m, high), full);
+        let before = crate::regen::room_levels_redone();
+        m.delete_column(c).unwrap();
+        assert_eq!(crate::regen::room_levels_redone() - before, 1);
+        near(area(&m, low), full);
+    }
+
+    #[test]
+    fn a_niche_in_a_wall_from_the_level_below_is_off_the_upper_rooms_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (_, walls) = plan(&mut m, &R64, &[], 0.2);
+        let up = second_level(&mut m);
+        let south: i64 =
+            m.db.query_row("SELECT min(id) FROM wall WHERE level=?1", [up], |r| r.get(0)).unwrap();
+        m.delete_wall(south).unwrap();
+        m.db.execute("UPDATE wall SET height=6 WHERE id=?1", [walls[0]]).unwrap();
+        room(&mut m, up, (3.0, 2.0));
+        let area = |m: &Model| m.project_room_finishes(up).unwrap().remove(0).wall_area;
+        let whole = area(&m);
+        // 2 m deep from the start of the wall, 0.1 m of it in the wall at the corner
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0), (0.0, 4.5), (2.0, 4.5), (2.0, 3.5), (0.0, 3.5)];
+        m.set_wall_profile(walls[0], Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+        near(area(&m), whole - 1.9);
+    }
+
+    #[test]
+    fn a_column_takes_its_section_off_the_room_when_its_switch_is_on() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
+        let r = room(&mut m, lv, (3.0, 2.0));
+        let (name, shape, material) = crate::standard_member_type();
+        let ty = m.add_member_type(name, &shape, material).unwrap();
+        let at = |at: (f64, f64)| crate::ColumnSpec {
+            level: lv,
+            top_level: None,
+            member_type: ty,
+            structural: true,
+            at,
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let qty = |m: &Model, area: f64, perimeter: f64| {
+            let q = m.room_quantities(r).unwrap().unwrap();
+            assert!((q.area - area).abs() < 1e-6, "area {} != {area}", q.area);
+            assert!((q.perimeter - perimeter).abs() < 1e-6, "perimeter {} != {perimeter}", q.perimeter);
+            assert!((q.volume - area * 3.0).abs() < 1e-6, "volume {}", q.volume);
+        };
+        // inner faces: 5.8 x 3.8
+        let (a, p) = (22.04, 19.2);
+        // without the switch the figures of earlier releases stay
+        let old = m.add_column(&at((3.0, 2.0))).unwrap();
+        qty(&m, a, p);
+        m.set_column_limits_rooms(old, true).unwrap();
+        // on the room's label point: the room stays
+        qty(&m, a - 0.16, p + 1.6);
+        m.undo().unwrap();
+        qty(&m, a, p);
+        m.delete_column(old).unwrap();
+        let c = m.add_room_columns(&[at((1.5, 1.0))]).unwrap()[0];
+        assert!(m.column_limits_rooms(c).unwrap());
+        qty(&m, a - 0.16, p + 1.6);
+        // flush against the wall face, half in the wall, on the wall axis
+        for (x, da, dp) in [(0.3, 0.16, 0.8), (0.2, 0.12, 0.6), (0.0, 0.04, 0.2)] {
+            m.update_column(c, &at((x, 2.0))).unwrap();
+            qty(&m, a - da, p + dp);
+        }
+        m.delete_column(c).unwrap();
+        qty(&m, a, p);
+        m.undo().unwrap();
+        qty(&m, a - 0.04, p + 0.2);
+        // a column placed without the switch may get the number of a deleted one
+        m.delete_column(c).unwrap();
+        let d = m.add_column(&at((1.5, 1.0))).unwrap();
+        assert!(!m.column_limits_rooms(d).unwrap());
+        qty(&m, a, p);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert!(m.column_limits_rooms(c).unwrap());
+        qty(&m, a - 0.04, p + 0.2);
     }
 
     /// Walls along the axis polygon `p` (+ extra segments), thickness `th`, height 3.

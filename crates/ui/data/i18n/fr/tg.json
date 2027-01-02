@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numérotation",
  "hint.distribute.pick": "Répartir : choisissez une porte ou une fenêtre · Échap — quitter",
  "hint.distribute.set": "Répartir : saisissez un nombre, Entrée — appliquer · Espace — égal/pas · Échap — autre ouverture",
- "hint.tag.first": "Étiquette : cliquez une porte, une fenêtre, un mur ou une pièce · faites glisser une étiquette · Suppr — retirer · Échap — quitter",
+ "hint.tag.first": "Étiquette : cliquez une porte, une fenêtre, un mur, un meuble ou une pièce · faites glisser une étiquette · Suppr — retirer · Échap — quitter",
  "hint.number.first": "Numérotation : cliquez les éléments dans l'ordre, le numéro augmente · Échap — quitter",
  "dt.equal": "Égal",
  "dt.step": "Pas",

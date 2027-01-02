@@ -7,7 +7,7 @@
 //! locks: there every page leaves a time stamp while it is open, and copies of one that fell silent
 //! without being closed are offered but not deleted for a day, a sleeping tab may still own them.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use js_sys::{Array, Function, Promise, Reflect, Uint8Array};
@@ -15,15 +15,15 @@ use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{IdbDatabase, IdbKeyRange, IdbObjectStore, IdbTransactionMode as Mode};
 
-use super::{Event, Head, Store, Why, GENERATIONS, MAX_AGE_MS, VERSION};
+use super::{headless, readable, room, session_of, sift, spans, time_of, Event, Head, Listed, Sifted, Store, Stored, Why};
+use super::{GENERATIONS, GOT, LEFT, MAX_AGE_MS, NEWER, NO, TOLD, VERSION};
 
 const DB: &str = "ddc-editor-work";
 const HEADS: &str = "heads";
 const PARTS: &str = "parts";
 const PART: usize = 1 << 20;
-/// Local storage: when the page of a session was last seen open, and when its work was discarded.
+/// Local storage: when the page of a session was last seen open.
 const BEAT: &str = "ddc-editor-work:seen:";
-const NO: &str = "ddc-editor-work:no:";
 const BEAT_MS: i32 = 15_000;
 /// Longer than a tab in the background waits between two stamps (browsers slow it to one a minute).
 const LIVE_MS: f64 = 180_000.0;
@@ -31,8 +31,23 @@ const DAY_MS: f64 = 86_400_000.0;
 
 type Js<T> = Result<T, JsValue>;
 
+/// What the storage holds of pages that are gone.
+#[derive(Default)]
+struct Earlier {
+    all: Sifted,
+    /// Time until a page that may have crashed counts as gone.
+    later: Option<f64>,
+}
+
 struct Inner {
     session: String,
+    /// The session the copies of the project now open go to.
+    own: RefCell<String>,
+    /// Sessions of projects this page has put away, and those it opened a copy of.
+    parted: RefCell<Vec<String>>,
+    opened: RefCell<Vec<String>>,
+    /// Numbers and keys of the last copies.
+    written: RefCell<Vec<(u64, String)>>,
     events: RefCell<Vec<Event>>,
     ctx: egui::Context,
 }
@@ -42,17 +57,67 @@ impl Inner {
         self.events.borrow_mut().push(e);
         self.ctx.request_repaint();
     }
+
+    fn found(&self, e: Sifted) {
+        // the question says that a newer page opens it: that one must not find its time over
+        e.bad.iter().filter(|(s, asked)| !asked && e.aged.contains(&s.key)).for_each(|(s, _)| stamp(NEWER, &s.key));
+        self.say(Event::Aged(e.aged));
+        self.say(Event::Unreadable(e.bad));
+        self.say(Event::Found(e.found));
+        if !e.newer.is_empty() {
+            e.newer.iter().for_each(|k| stamp(NEWER, k));
+            self.say(Event::Newer);
+        }
+    }
+
+    /// Drops copies as [`room`] says; `false`: there was none to drop.
+    async fn clear(&self, need: u64, session: &str) -> bool {
+        let held = live().await;
+        let Ok(all) = heads().await else { return false };
+        let (parted, opened) = (self.parted.borrow().clone(), self.opened.borrow().clone());
+        let free = |s: &str| parted.iter().any(|p| p == s) || may_drop(s, held.as_deref());
+        let (mut any, mut gone, mut last) = (false, vec![], false);
+        for (h, told) in room(&all.own, need, session, &opened, &free, &|what, key| seen(what, key).is_some()) {
+            if drop_keys(&h.key()).await.is_err() {
+                continue;
+            }
+            any = true;
+            if told {
+                last |= h.session == *self.own.borrow();
+                gone.push(Stored { when: day_and_clock(h.at, &h.when), ..h.into() });
+            }
+        }
+        if !gone.is_empty() {
+            self.say(Event::Gone(gone, last));
+        }
+        any
+    }
 }
 
 pub struct Idb(Rc<Inner>);
 
 impl Idb {
     pub fn new(ctx: egui::Context) -> Self {
-        let session = format!("{:.0}-{:.0}", js_sys::Date::now(), js_sys::Math::random() * 1e9);
-        hold(&session);
-        let _ = beats(&session);
-        Idb(Rc::new(Inner { session, events: RefCell::default(), ctx }))
+        let session = begin();
+        let own = RefCell::new(session.clone());
+        Idb(Rc::new(Inner {
+            session,
+            own,
+            parted: RefCell::default(),
+            opened: RefCell::default(),
+            written: RefCell::default(),
+            events: RefCell::default(),
+            ctx,
+        }))
     }
+}
+
+/// A new session, marked as open for as long as this page is.
+fn begin() -> String {
+    let session = format!("{:.0}-{:.0}", js_sys::Date::now(), js_sys::Math::random() * 1e9);
+    hold(&session);
+    let _ = beats(&session);
+    session
 }
 
 impl Store for Idb {
@@ -64,28 +129,28 @@ impl Store for Idb {
                 pause(3000.0).await;
                 r = earlier(&s.session).await;
             }
-            let (found, later) = r.unwrap_or_else(|e| {
+            let e = r.unwrap_or_else(|e| {
                 web_sys::console::warn_2(&"earlier work was not looked up, it stays stored:".into(), &e);
                 Default::default()
             });
-            s.say(Event::Found(found));
+            s.found(e.all);
             // a browser that crashed a moment ago left a fresh stamp: look again once it is old
-            if let Some(ms) = later {
+            if let Some(ms) = e.later {
                 pause(ms).await;
-                if let Ok((found, _)) = earlier(&s.session).await {
-                    s.say(Event::Found(found));
+                if let Ok(e) = earlier(&s.session).await {
+                    s.found(e.all);
                 }
             }
         });
     }
 
-    fn keep(&self, rev: u64, name: Option<String>, bytes: &[u8]) {
+    fn keep(&self, id: u64, name: Option<String>, bytes: &[u8]) {
         // copied out of the wasm memory now: the model may change before the last part is written
         let parts: Vec<Uint8Array> = bytes.chunks(PART).map(Uint8Array::from).collect();
         let at = js_sys::Date::now();
         let head = Head {
             v: VERSION,
-            session: self.0.session.clone(),
+            session: self.0.own.borrow().clone(),
             at,
             parts: parts.len() as u32,
             bytes: bytes.len() as u64,
@@ -93,12 +158,22 @@ impl Store for Idb {
             name,
         };
         let s = self.0.clone();
+        let mut last = s.written.borrow_mut();
+        last.push((id, head.key()));
+        if last.len() > 8 {
+            last.remove(0);
+        }
+        drop(last);
         spawn_local(async move {
-            let mut r = write(&head, &parts, GENERATIONS).await;
-            if r.as_ref().is_err_and(is_full) {
-                // room for one copy more: the older one goes first, the newest complete one stays
-                let _ = prune(&s.session, 1).await;
-                r = write(&head, &parts, GENERATIONS).await;
+            let fits = Cell::new(0);
+            let mut r = write(&head, &parts, &fits).await;
+            // browsers count the space roughly: what was enough by our sum may not be
+            for _ in 0..3 {
+                let need = head.bytes.saturating_sub(fits.get()).max(1);
+                if !r.as_ref().is_err_and(is_full) || !s.clear(need, &head.session).await {
+                    break;
+                }
+                r = write(&head, &parts, &fits).await;
             }
             let r = match r {
                 Ok(()) => Ok(head.when),
@@ -108,26 +183,59 @@ impl Store for Idb {
                     Err(if is_full(&e) { Why::Full } else { Why::Refused })
                 }
             };
-            s.say(Event::Kept(rev, r));
+            s.say(Event::Kept(id, r));
         });
     }
 
     fn open(&self, h: &Head) {
         let (s, h) = (self.0.clone(), h.clone());
-        spawn_local(async move { s.say(Event::Opened(read(&h).await.ok().flatten())) });
+        spawn_local(async move {
+            // the copy counts as this page's own: no other tab offers it or drops it
+            if may_drop(&h.session, live().await.as_deref()) {
+                hold(&h.session);
+                let _ = beats(&h.session);
+                s.opened.borrow_mut().push(h.session.clone());
+            }
+            s.say(Event::Opened(read(&h).await.ok().flatten()));
+        });
+    }
+
+    fn part(&self) {
+        let old = self.0.own.replace(begin());
+        self.0.parted.borrow_mut().push(old);
     }
 
     fn forget(&self, prefix: Option<&str>) {
-        let own = format!("{}/", self.0.session);
+        let own = format!("{}/", self.0.own.borrow());
         let p = prefix.map_or_else(|| own.clone(), str::to_owned);
+        let mine = p.starts_with(&own) || self.0.opened.borrow().iter().any(|s| s == session_of(&p));
         spawn_local(async move {
             let session = session_of(&p);
-            if p.starts_with(&own) || may_drop(session, live().await.as_deref()) {
+            if mine || may_drop(session, live().await.as_deref()) {
                 let _ = drop_keys(&p).await;
             } else {
                 stamp(NO, session);
             }
         });
+    }
+
+    fn raw(&self, key: &str) {
+        let (s, key) = (self.0.clone(), key.to_owned());
+        spawn_local(async move { s.say(Event::Raw(raw(&key).await.ok())) });
+    }
+
+    fn told(&self, key: &str) {
+        stamp(TOLD, key);
+    }
+
+    fn left(&self, key: &str) {
+        stamp(LEFT, key);
+    }
+
+    fn handed(&self, id: u64) {
+        if let Some((_, key)) = self.0.written.borrow().iter().find(|w| w.0 == id) {
+            stamp(GOT, key);
+        }
     }
 
     fn events(&self) -> Vec<Event> {
@@ -139,13 +247,13 @@ fn is_full(e: &JsValue) -> bool {
     Reflect::get(e, &"name".into()).ok().and_then(|n| n.as_string()).is_some_and(|n| n.contains("Quota"))
 }
 
-/// With the date when the copy is not of today.
-fn day_and_clock(h: &Head) -> String {
+/// `clock` of the time `at`, with the date when that is not today.
+fn day_and_clock(at: f64, clock: &str) -> String {
     let day = |at: f64| js_sys::Date::new(&at.into()).to_date_string();
-    if day(h.at) == day(js_sys::Date::now()) {
-        return h.when.clone();
+    if day(at) == day(js_sys::Date::now()) {
+        return clock.to_owned();
     }
-    local(h.at, "toLocaleString", &JsValue::UNDEFINED).unwrap_or_else(|| h.when.clone())
+    local(at, "toLocaleString", &JsValue::UNDEFINED).unwrap_or_else(|| clock.to_owned())
 }
 
 /// Local hour and minute as the person reads them.
@@ -221,11 +329,14 @@ fn part_key(h: &Head, i: usize) -> JsValue {
     format!("{}/{i:06}", h.key()).into()
 }
 
-async fn write(h: &Head, parts: &[Uint8Array], keep: usize) -> Js<()> {
+/// `fits`: the bytes the storage took, also when it did not take all.
+async fn write(h: &Head, parts: &[Uint8Array], fits: &Cell<u64>) -> Js<()> {
+    fits.set(0);
     let db = open().await?;
     let r = async {
         for (i, p) in parts.iter().enumerate() {
             tx(&db, PARTS, Mode::Readwrite, |s| s.put_with_key(p, &part_key(h, i)).map(drop)).await?;
+            fits.set(fits.get() + u64::from(p.length()));
         }
         let json = serde_json::to_string(h).map_err(|e| JsValue::from_str(&e.to_string()))?;
         tx(&db, HEADS, Mode::Readwrite, |s| s.put_with_key(&json.into(), &h.key().into()).map(drop)).await
@@ -233,73 +344,100 @@ async fn write(h: &Head, parts: &[Uint8Array], keep: usize) -> Js<()> {
     .await;
     db.close();
     r?;
-    let _ = prune(&h.session, keep).await;
+    let _ = prune(&h.session).await;
     Ok(())
 }
 
-/// Drops the copies of `session` beyond the newest `keep`.
-async fn prune(session: &str, keep: usize) -> Js<()> {
-    let mut own: Vec<Head> = heads().await?.into_iter().filter(|h| h.session == session).collect();
+/// Drops the copies of `session` beyond the newest [`GENERATIONS`].
+async fn prune(session: &str) -> Js<()> {
+    let mut own: Vec<Head> = heads().await?.own.into_iter().filter(|h| h.session == session).collect();
     own.sort_by(|a, b| b.at.total_cmp(&a.at));
-    for h in own.iter().skip(keep) {
+    for h in own.iter().skip(GENERATIONS) {
         drop_keys(&h.key()).await?;
     }
     Ok(())
 }
 
-async fn heads() -> Js<Vec<Head>> {
+async fn heads() -> Js<Listed> {
     let db = open().await?;
-    let all = get(&db, HEADS, IdbObjectStore::get_all).await;
+    let r = async {
+        // both lists of one moment: they are matched by their place
+        let t = db.transaction_with_str_and_mode(HEADS, Mode::Readonly)?;
+        let s = t.object_store(HEADS)?;
+        let (keys, texts) = (s.get_all_keys()?, s.get_all()?);
+        done(&t, "complete", &["error", "abort"], || JsValue::UNDEFINED).await?;
+        let list = |v: JsValue| -> Vec<String> { Array::from(&v).iter().map(|v| v.as_string().unwrap_or_default()).collect() };
+        Js::Ok((list(keys.result()?), list(texts.result()?)))
+    }
+    .await;
     db.close();
-    Ok(Array::from(&all?)
-        .iter()
-        .filter_map(|v| serde_json::from_str::<Head>(&v.as_string()?).ok())
-        .filter(|h| h.v == VERSION)
-        .collect())
+    let (keys, texts) = r?;
+    // deleting by an empty key would take every copy
+    let pairs = keys.iter().map(String::as_str).zip(texts.iter().map(String::as_str));
+    Ok(readable(pairs.filter(|(k, _)| !k.is_empty())))
 }
 
-/// Complete copies of pages that are gone, newest first; what is too old or was cut short goes.
-/// The second value: the time until a page that may have crashed counts as gone.
-async fn earlier(own: &str) -> Js<(Vec<Head>, Option<f64>)> {
+/// Everything stored under `key`: its parts in their order, or its head where there are none.
+async fn raw(key: &str) -> Js<Vec<u8>> {
+    let db = open().await?;
+    let r = async {
+        let range = IdbKeyRange::bound(&format!("{key}/").into(), &format!("{key}/\u{ffff}").into())?;
+        let parts = get(&db, PARTS, |s| s.get_all_with_key(&range)).await?;
+        let mut out = vec![];
+        for p in Array::from(&parts).iter() {
+            if let Ok(a) = p.dyn_into::<Uint8Array>() {
+                out.extend(a.to_vec());
+            }
+        }
+        if out.is_empty() {
+            let head = get(&db, HEADS, |s| s.get(&key.into())).await?;
+            out = head.as_string().unwrap_or_default().into_bytes();
+        }
+        Js::Ok(out)
+    }
+    .await;
+    db.close();
+    r
+}
+
+/// Looks through the copies of other pages; what is too old or was cut short goes.
+async fn earlier(own: &str) -> Js<Earlier> {
     let held = live().await;
     let held = held.as_deref();
-    let now = js_sys::Date::now();
-    let (mut out, mut later) = (vec![], None::<f64>);
-    old_stamps();
-    let all = heads().await?;
-    for h in &all {
-        if h.session == own {
-            continue;
-        }
-        if is_live(&h.session, held) {
-            if held.is_none() {
-                let left = LIVE_MS - silent(&h.session) + 1000.0;
-                later = Some(later.map_or(left, |l| l.min(left)));
-            }
-            continue;
-        }
-        if now - h.at > MAX_AGE_MS {
-            drop_keys(&h.key()).await?;
-        } else if seen(NO, &h.session).is_none_or(|no| h.at > no) {
-            out.push(Head { when: day_and_clock(h), ..h.clone() });
+    let listed = heads().await?;
+    let mut later = None::<f64>;
+    if held.is_none() {
+        for h in listed.own.iter().filter(|h| h.session != own && is_live(&h.session, held)) {
+            let left = LIVE_MS - silent(&h.session) + 1000.0;
+            later = Some(later.map_or(left, |l| l.min(left)));
         }
     }
+    let mut all = sift(&listed, &|s| s != own && !is_live(s, held), &seen, js_sys::Date::now());
+    for k in &all.drop {
+        drop_keys(k).await?;
+    }
+    for h in &mut all.found {
+        h.when = day_and_clock(h.at, &h.when);
+    }
+    for (s, _) in &mut all.bad {
+        let clock = |at| if s.when.is_empty() { clock(at) } else { s.when.clone() };
+        s.when = time_of(&s.key).map_or_else(|| s.key.clone(), |at| day_and_clock(at, &clock(at)));
+    }
+    // only now: until here a stamp says that the time of its copy is over
+    old_stamps();
     // parts whose copy never got its head: the page was closed while writing
     let db = open().await?;
-    let keys = get(&db, PARTS, IdbObjectStore::get_all_keys).await;
+    let parts = get(&db, PARTS, IdbObjectStore::get_all_keys).await;
+    let with_head = get(&db, HEADS, IdbObjectStore::get_all_keys).await;
     db.close();
-    let mut cut: Vec<String> = Array::from(&keys?)
-        .iter()
-        .filter_map(|k| Some(k.as_string()?.rsplit_once('/')?.0.to_owned()))
-        .filter(|k| !all.iter().any(|h| h.key() == *k))
-        .filter(|k| session_of(k) != own && may_drop(session_of(k), held))
-        .collect();
-    cut.dedup();
-    for k in cut {
-        drop_keys(&k).await?;
+    let list = |keys: JsValue| -> Vec<String> { Array::from(&keys).iter().filter_map(|k| k.as_string()).collect() };
+    let (parts, with_head) = (list(parts?), list(with_head?));
+    for k in headless(parts.iter().map(String::as_str), &with_head) {
+        if session_of(&k) != own && may_drop(session_of(&k), held) {
+            drop_keys(&k).await?;
+        }
     }
-    out.sort_by(|a, b| b.at.total_cmp(&a.at));
-    Ok((out, later))
+    Ok(Earlier { all, later })
 }
 
 async fn read(h: &Head) -> Js<Option<Vec<u8>>> {
@@ -317,12 +455,12 @@ async fn read(h: &Head) -> Js<Option<Vec<u8>>> {
     Ok((out.len() as u64 == h.bytes).then_some(out))
 }
 
-/// Drops every head and part whose key starts with `prefix`; the head first.
+/// Drops the heads and parts of `prefix`, as [`spans`] says; the head first.
 async fn drop_keys(prefix: &str) -> Js<()> {
-    let range = IdbKeyRange::bound(&prefix.into(), &format!("{prefix}\u{ffff}").into())?;
     let db = open().await?;
     let mut r = Ok(());
-    for name in [HEADS, PARTS] {
+    for (name, (from, to)) in [HEADS, PARTS].into_iter().zip(spans(prefix)) {
+        let range = IdbKeyRange::bound(&from.into(), &to.into())?;
         r = r.and(tx(&db, name, Mode::Readwrite, |s| s.delete(&range).map(drop)).await);
     }
     db.close();
@@ -363,10 +501,6 @@ async fn live() -> Option<Vec<String>> {
     )
 }
 
-fn session_of(key: &str) -> &str {
-    key.split('/').next().unwrap_or(key)
-}
-
 /// `held`: what [`live`] answered; without an answer the stamps decide.
 fn is_live(session: &str, held: Option<&[String]>) -> bool {
     held.map_or_else(|| silent(session) < LIVE_MS, |v| v.iter().any(|s| s == session))
@@ -400,7 +534,7 @@ fn stamp(what: &str, session: &str) {
 fn old_stamps() {
     let Some(s) = local_store() else { return };
     let keys: Vec<String> = (0..s.length().unwrap_or(0)).filter_map(|i| s.key(i).ok()?).collect();
-    for k in keys.iter().filter(|k| k.starts_with(BEAT) || k.starts_with(NO)) {
+    for k in keys.iter().filter(|k| [BEAT, NO, TOLD, NEWER, GOT, LEFT].iter().any(|p| k.starts_with(p))) {
         let at: Option<f64> = s.get_item(k).ok().flatten().and_then(|v| v.parse().ok());
         if at.is_none_or(|at| js_sys::Date::now() - at > MAX_AGE_MS) {
             let _ = s.remove_item(k);

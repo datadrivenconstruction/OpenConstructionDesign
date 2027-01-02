@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "الفتحة {0} مم، ونوعها {1} مم",
  "ai.check.more": "توجد {0} ملاحظات أخرى من هذه القاعدة غير مدرجة",
  "ai.check.integrity": "بيانات تالفة في {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "لم تُفحص الحركة: {a}؛ صيغته لا تحدّ مسار الحركة",
  "ai.check.motion_blocked": "الحركة معاقة: {a} × {b}",
  "ai.check.room_above_storey": "ارتفاع الغرفة {0} م في طابق ارتفاعه {1} م",
+ "ai.check.stair_headroom_blocked": "الدَّرج مغطّى بـ {0} دون فتحة: ارتفاع الرأس غير كافٍ",
  "ai.check.stair_no_arrival": "يصل الدرج إلى موضع بلا أرضية: أقرب أرضية على بعد {0} م",
  "ai.check.wall_in_opening": "جدار ينتهي داخل {0}",
  "ai.check.grid_clear": "المحور {0} لا يمر بأي جدار أو عمود",

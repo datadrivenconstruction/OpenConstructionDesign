@@ -14,6 +14,8 @@ pub const ROW_H: f32 = 32.0;
 pub const FIELD_H: f32 = 40.0;
 pub const VISIBLE_ROWS: usize = 9;
 const PAD: f32 = 8.0;
+/// Narrower rows drop the place on the ribbon and keep the name and the keys.
+const PATH_MIN_W: f32 = 440.0;
 
 /// Height of the scroll area that shows at most `VISIBLE_ROWS` rows.
 pub fn list_max_h() -> f32 {
@@ -322,11 +324,11 @@ impl Palette {
                     .stroke(outline)
                     .show(ui, |ui| {
                         // the frame's outline takes layout room too: WIDTH is the outer edge
-                        ui.set_width(WIDTH - 2.0 * (PAD + outline.width));
+                        ui.set_width(WIDTH.min(ctx.screen_rect().width() - 2.0 * PAD) - 2.0 * (PAD + outline.width));
                         ui.with_layout(egui::Layout::top_down(side), |ui| {
                         let before = self.query.clone();
                         let te = egui::TextEdit::singleline(&mut self.query)
-                            .hint_text(cat.t("palette.placeholder"))
+                            .hint_text(crate::rtl::display(&cat.t("palette.placeholder")).into_owned())
                             .font(th.font(crate::theme::Role::Title))
                             .frame(false)
                             .margin(egui::Margin::symmetric(8, 0))
@@ -369,7 +371,7 @@ impl Palette {
                         }
                         let moved = up || down;
                         egui::ScrollArea::vertical()
-                            .max_height(list_max_h())
+                            .max_height(list_max_h().min(ctx.screen_rect().height() - TOP - FIELD_H - 2.0 * ROW_H).max(2.0 * ROW_H))
                             .auto_shrink([false, true])
                             .show(ui, |ui| {
                         for (i, it) in rows.iter().enumerate() {
@@ -456,7 +458,7 @@ impl Palette {
                                         super::paint_keycaps(p, th, place(caps).right_center(), k);
                                         kw
                                     };
-                                    let pw = if path.is_empty() {
+                                    let pw = if path.is_empty() || w < PATH_MIN_W {
                                         0.0
                                     } else {
                                         let end = right.x - kw - if kw > 0.0 { d.gap * 2.0 } else { 0.0 };
@@ -501,6 +503,32 @@ impl Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The command search stands whole in a window narrower and lower than its usual size.
+    #[test]
+    fn the_palette_fits_a_small_window() {
+        use crate::theme::{Density, Mode};
+        let reg = Registry::builtin();
+        for lang in [crate::Lang::En, crate::Lang::De, crate::Lang::Ar] {
+            for size in [Vec2::new(320.0, 480.0), Vec2::new(640.0, 400.0), Vec2::new(1280.0, 800.0)] {
+                let ctx = crate::theme::headless_ctx();
+                let th = Theme::new(Mode::Light, Density::Comfortable);
+                let cat = Catalog::new(lang);
+                let mut icons = IconCache::default();
+                let mut p = Palette::default();
+                p.open = true;
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+                for _ in 0..4 {
+                    let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                    let _ = ctx.run(raw, |c| {
+                        p.show(c, &th, &cat, &reg, &mut icons);
+                    });
+                }
+                let r = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.palette"))).expect("the palette is drawn");
+                assert!(screen.expand(1.0).contains_rect(r), "{lang:?}: {r:?} leaves {screen:?}");
+            }
+        }
+    }
 
     /// Enter runs a close match; a loose one ("Bemalen" only shares letters with
     /// "Bemaßungskette") is offered as "Did you mean..." and Enter runs it only after an arrow.

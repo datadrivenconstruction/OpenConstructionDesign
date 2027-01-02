@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "نقطوں کی زنجیر",
  "measure.orphan": "حوالہ کھو گیا",
  "measure.not_planar": "رخ متوازی نہیں",
- "measure.unsupported": "اسے ناپا نہیں جا سکتا",
+ "measure.unsupported": "اسے ناپا نہیں جا سکتا۔ کوئی دوسرا عنصر منتخب کریں۔",
  "cmd.ann.measure_distance": "فاصلہ ناپیں",
  "cmd.ann.measure_gap": "رخوں کے درمیان خلا ناپیں",
  "cmd.ann.measure_angle": "زاویہ ناپیں",

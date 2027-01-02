@@ -17,5 +17,5 @@
  "match_type.done_skipped": "टाइप लागू किया गया: {n}, छोड़े गए (पिन या कर्टन): {skipped}",
  "match_type.failed": "टाइप नहीं बदला: {err}",
  "match_type.kind.comp": "घटक",
- "match_type.refuse.family": "अन्य परिवार: घटक केवल अपने परिवार का प्रकार ले सकता है"
+ "match_type.refuse.family": "अन्य फ़ैमिली: घटक केवल अपनी फ़ैमिली का प्रकार ले सकता है"
 }

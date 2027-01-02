@@ -120,6 +120,10 @@
  "ids.unknown": "Nicht geprüft (unbekannte Facetten): {what}",
  "ids.unnamed": "Spezifikation ohne Namen",
  "ids.why.missing": "fehlt: {facet}",
+ "ids.why.on_parts": "{facet}: nur an den Teilen des Elements angegeben ({found})",
+ "ids.why.unread": "{facet}: nicht geprüft, das Element ließ sich nicht nach IFC exportieren",
+ "ids.unread": "Mengen nicht geprüft, diese Teile ließen sich nicht nach IFC exportieren: {what}",
+ "ids.page_waits": "Während dieses Schritts steht die Seite still und läuft danach von selbst weiter.",
  "ids.why.prohibited": "nicht erlaubt: {facet} (gefunden: {found})",
  "ids.why.wrong": "{facet} erwartet, gefunden: {found}"
 }

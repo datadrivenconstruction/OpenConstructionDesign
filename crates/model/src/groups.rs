@@ -6,9 +6,9 @@
 //! attached to an instance survive. Pinning uses temporary triggers: they catch every edit path
 //! (grips, 3D, tools) and never end up in the model file.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use rusqlite::{params, types::Value, Connection};
+use rusqlite::{params, types::Value, Connection, OptionalExtension as _};
 
 use crate::clip::{self, Clip, ClipInst, IdSet, PasteOpts, Paster, PlaceLevel, SnapOpts};
 use crate::integrity::Issue;
@@ -21,7 +21,7 @@ pub(crate) const PINNED_MSG: &str = "element is pinned";
 /// Element position: when these columns change, a pinned element rejects the edit.
 /// Heights that regeneration or a host may adjust are left out; heights only a hand edits are held.
 /// `frot` is the real turn of a footing.
-const PIN_TABLES: &[(&str, &[&str])] = &[
+pub(crate) const PIN_TABLES: &[(&str, &[&str])] = &[
     ("wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
     ("curtain_wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
     ("room_sep", &["ax", "ay", "bx", "by", "level"]),
@@ -74,7 +74,7 @@ const PIN_FOLLOWS: &[(&str, &str, &str)] = &[
 /// trigger holds the place too. Not for runs: the merge of an import decides about their place.
 const PIN_FREE_REWRITE: &str = "mep_run";
 /// Contours: (vertices, parent column, parent table).
-const PIN_VERTICES: &[(&str, &str, &str)] = &[
+pub(crate) const PIN_VERTICES: &[(&str, &str, &str)] = &[
     ("slab_vertex", "slab", "slab"),
     ("ceiling_vertex", "ceiling", "ceiling"),
     ("roof_vertex", "roof", "roof"),
@@ -137,7 +137,7 @@ pub(crate) fn migrate_locks(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
-fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
     let n: i64 = db.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
         [t],
@@ -146,7 +146,7 @@ fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
     Ok(n > 0)
 }
 
-fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
+pub(crate) fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
     let mut st = db.prepare(&format!("PRAGMA table_info({t})"))?;
     let v = st
         .query_map([], |r| r.get::<_, String>(1))?
@@ -491,27 +491,78 @@ pub(crate) fn whole_instances(
     }
     insts.sort_unstable();
     for i in &insts {
-        for (k, r, _) in members_of(db, *i)? {
-            // a door or component on a wall of the selection goes along with the wall
-            let host: Option<i64> = match k.as_str() {
-                "opening" => db
-                    .query_row("SELECT wall FROM opening WHERE id=?1", [r], |x| x.get(0))
-                    .ok(),
-                "comp" => db
-                    .query_row("SELECT host_wall FROM comp WHERE id=?1", [r], |x| x.get(0))
-                    .ok()
-                    .flatten(),
-                _ => None,
-            };
-            let rides = host.is_some_and(|h| picked.contains(&("wall", h)));
-            if !picked.contains(&(k.as_str(), r)) && !rides {
-                return invalid(
-                    "group members cannot be rotated or mirrored alone: select the whole group or ungroup first",
-                );
-            }
+        let left: Vec<(String, i64, i64)> = members_of(db, *i)?
+            .into_iter()
+            .filter(|(k, r, _)| !picked.contains(&(k.as_str(), *r)) && !rides(db, &picked, k, *r))
+            .collect();
+        if left.iter().any(|(k, r, _)| crate::modify::target_in(k, *r).is_some()) {
+            return invalid(
+                "group members cannot be rotated or mirrored alone: select the whole group or ungroup first",
+            );
+        }
+        // it cannot be selected either: selecting the whole group would not help
+        if let Some((k, r, _)) = left.first() {
+            return invalid(&format!("group: {k} {r} stands on an element outside the group and cannot go along: ungroup first"));
         }
     }
     Ok(insts)
+}
+
+/// What stands on an element of the selection goes along with it: a door, a component, a gutter or
+/// skirting on all its hosts, a soffit, a skylight, insulation with its drains, a railing.
+pub(crate) fn rides(db: &Connection, picked: &HashSet<(&str, i64)>, kind: &str, id: i64) -> bool {
+    let (on, sql) = match kind {
+        "opening" => ("wall", "SELECT wall FROM opening WHERE id=?1"),
+        "comp" => ("wall", "SELECT host_wall FROM comp WHERE id=?1"),
+        "soffit" => ("roof", "SELECT roof FROM soffit WHERE id=?1"),
+        "skylight" => ("roof", "SELECT roof FROM skylight WHERE id=?1"),
+        "roof_taper" => ("slab", "SELECT slab FROM roof_taper WHERE id=?1"),
+        "roof_drain" => ("slab", "SELECT t.slab FROM roof_drain d JOIN roof_taper t ON t.id=d.taper WHERE d.id=?1"),
+        "railing" => return matches!(crate::edge_host::host_of(db, id), Ok(Some(h)) if picked.contains(&h)),
+        "sweep" => {
+            let row = db.query_row("SELECT host_kind,hosts FROM sweep WHERE id=?1", [id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            });
+            let Ok((on, hosts)) = row else { return false };
+            let hosts: Vec<i64> = serde_json::from_str(&hosts).unwrap_or_default();
+            return !hosts.is_empty() && hosts.iter().all(|h| picked.contains(&(on.as_str(), *h)));
+        }
+        _ => return false,
+    };
+    let host = db.query_row(sql, [id], |x| x.get::<_, Option<i64>>(0)).ok().flatten();
+    host.is_some_and(|h| picked.contains(&(on, h)))
+}
+
+/// Instances that `ts` move as a whole. What cannot be chosen by itself follows its host.
+fn carried_whole(db: &Connection, ts: &[Target]) -> Result<Vec<i64>, Error> {
+    if !has_table(db, "group_member")? {
+        return Ok(vec![]);
+    }
+    let picked: HashSet<(&str, i64)> = ts.iter().map(|t| crate::modify::table_of(*t)).collect();
+    let mut st = db.prepare_cached("SELECT inst FROM group_member WHERE kind=?1 AND ref=?2")?;
+    let mut insts = std::collections::BTreeSet::new();
+    for (k, id) in &picked {
+        insts.extend(st.query_row(params![k, id], |r| r.get::<_, i64>(0)).optional()?);
+    }
+    let mut out = vec![];
+    for i in insts {
+        let stays = members_of(db, i)?.into_iter().any(|(k, r, _)| {
+            !picked.contains(&(k.as_str(), r)) && !rides(db, &picked, &k, r) && crate::modify::target_in(&k, r).is_some()
+        });
+        if !stays {
+            out.push(i);
+        }
+    }
+    Ok(out)
+}
+
+/// The anchors of the instances that `ts` move as a whole go along by `by`.
+pub(crate) fn note_move(db: &Connection, s: &mut Snapshots, ts: &[Target], by: P) -> Result<(), Error> {
+    for i in carried_whole(db, ts)? {
+        s.save(db, "group_inst", "id", i)?;
+        db.execute("UPDATE group_inst SET x=x+?2,y=y+?3 WHERE id=?1", params![i, by.0, by.1])?;
+    }
+    Ok(())
 }
 
 /// Records a turn applied to whole instances: the anchor moves and the turn composes.
@@ -550,6 +601,141 @@ pub(crate) fn note_turn(
     Ok(())
 }
 
+/// A copy of a whole instance is an instance of the same group. `pairs` are (table, original,
+/// copy) of everything just copied by `xf`.
+pub(crate) fn copied(db: &Connection, s: &mut Snapshots, pairs: &[(&str, i64, i64)], xf: &Xf) -> Result<(), Error> {
+    if !has_table(db, "group_member")? {
+        return Ok(());
+    }
+    let twin: HashMap<(&str, i64), i64> = pairs.iter().map(|p| ((p.0, p.1), p.2)).collect();
+    let mut find = db.prepare_cached("SELECT inst FROM group_member WHERE kind=?1 AND ref=?2")?;
+    let mut insts = std::collections::BTreeSet::new();
+    for (k, old, _) in pairs {
+        let found = find.query_row(params![k, old], |r| r.get::<_, i64>(0));
+        if let Ok(i) = found {
+            insts.insert(i);
+        }
+    }
+    for inst in insts {
+        let ms = members_of(db, inst)?;
+        let twin_of = |k: &str, id: i64| twin.get(&(k, id)).copied();
+        let mut all: Vec<(&str, i64, i64)> = vec![];
+        let mut part = false;
+        for (k, id, key) in &ms {
+            let n = match twin_of(k.as_str(), *id) {
+                Some(n) => Some(n),
+                None => clip::twin_child(db, k, *id, &twin_of)?,
+            };
+            // an element that could have been chosen was not: this is a copy of elements, not of a group
+            part |= n.is_none() && crate::modify::target_in(k, *id).is_some();
+            all.extend(n.map(|n| (k.as_str(), n, *key)));
+        }
+        if all.len() < ms.len() {
+            if !part {
+                note_loose(db, inst)?;
+            }
+            continue;
+        }
+        for t in ["group_inst", "group_member", "group_load_base", "pparam_val"] {
+            if has_table(db, t)? {
+                s.watermark(db, t)?;
+            }
+        }
+        db.execute(
+            "INSERT INTO group_inst(grp,level,x,y,rot,mirror) SELECT grp,level,x,y,rot,mirror FROM group_inst WHERE id=?1",
+            [inst],
+        )?;
+        let new = db.last_insert_rowid();
+        for (k, r, key) in all {
+            db.execute(
+                "INSERT OR IGNORE INTO group_member(inst,kind,ref,key) VALUES (?1,?2,?3,?4)",
+                params![new, k, r, key],
+            )?;
+        }
+        db.execute(
+            "INSERT OR IGNORE INTO group_load_base(inst,loads) SELECT ?2,loads FROM group_load_base WHERE inst=?1",
+            [inst, new],
+        )?;
+        if has_table(db, "pparam_val")? {
+            db.execute(
+                "INSERT OR IGNORE INTO pparam_val(param,kind,ref,value) \
+                 SELECT param,kind,?2,value FROM pparam_val WHERE kind='group_inst' AND ref=?1",
+                [inst, new],
+            )?;
+        }
+        note_turn(db, s, &[new], xf)?;
+    }
+    Ok(())
+}
+
+/// Notes a copied instance that stays loose elements, for [`Model::take_loose_groups`].
+fn note_loose(db: &Connection, inst: i64) -> Result<(), Error> {
+    note_name(db, "ddc_loose_group", inst)
+}
+
+/// Notes the name of the group of `inst` in the temporary table `t`.
+fn note_name(db: &Connection, t: &str, inst: i64) -> Result<(), Error> {
+    db.execute_batch(&format!("CREATE TEMP TABLE IF NOT EXISTS {t}(name TEXT PRIMARY KEY)"))?;
+    db.execute(
+        &format!(
+            "INSERT OR IGNORE INTO temp.{t}(name) \
+             SELECT g.name FROM group_inst i JOIN el_group g ON g.id=i.grp WHERE i.id=?1"
+        ),
+        [inst],
+    )?;
+    Ok(())
+}
+
+/// A copy `new` made beside the group member `of`: a member as well while its instance `open` is
+/// edited (its key is that of `of`, negative, as in [`parts_join`]), else noted for
+/// [`Model::take_loose_copies`].
+pub(crate) fn copy_joins(
+    db: &Connection,
+    s: &mut Snapshots,
+    open: Option<i64>,
+    of: (&str, i64),
+    new: (&str, i64),
+) -> Result<(), Error> {
+    if !has_table(db, "group_member")? {
+        return Ok(());
+    }
+    let sql = "SELECT inst,key FROM group_member WHERE kind=?1 AND ref=?2";
+    let row: Option<(i64, i64)> = db.query_row(sql, params![of.0, of.1], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let Some((inst, key)) = row else { return Ok(()) };
+    if open != Some(inst) {
+        return note_name(db, "ddc_loose_copy", inst);
+    }
+    s.watermark(db, "group_member")?;
+    db.execute(
+        "INSERT OR IGNORE INTO group_member(inst,kind,ref,key) VALUES (?1,?2,?3,?4)",
+        params![inst, new.0, new.1, -key.abs()],
+    )?;
+    Ok(())
+}
+
+/// The groups [`note_loose`] noted in the operation just written; the notes go with it.
+pub(crate) fn drain_loose(db: &Connection) -> Vec<String> {
+    drain_names(db, "ddc_loose_group")
+}
+
+/// The groups [`copy_joins`] noted in the operation just written; the notes go with it.
+pub(crate) fn drain_loose_copies(db: &Connection) -> Vec<String> {
+    drain_names(db, "ddc_loose_copy")
+}
+
+fn drain_names(db: &Connection, t: &str) -> Vec<String> {
+    let read = || -> rusqlite::Result<Vec<String>> {
+        let mut st = db.prepare(&format!("SELECT name FROM temp.{t} ORDER BY name"))?;
+        let names = st.query_map([], |r| r.get(0))?.collect();
+        names
+    };
+    let names = read().unwrap_or_default();
+    if !names.is_empty() {
+        let _ = db.execute(&format!("DELETE FROM temp.{t}"), []);
+    }
+    names
+}
+
 /// Turns the members of an instance by `xf` (kinds that cannot turn refuse).
 fn turn_instance(db: &Connection, s: &mut Snapshots, inst: i64, xf: &Xf) -> Result<(), Error> {
     let ms: Vec<(String, i64)> = members_of(db, inst)?
@@ -577,6 +763,43 @@ fn drop_values(db: &Connection, inst: i64, inv: Inv) -> Result<Inv, Error> {
 fn receive_source(db: &Connection, s: &mut Snapshots, inst: i64) -> Result<(), Error> {
     let members: Vec<(String, i64)> = members_of(db, inst)?.into_iter().map(|m| (m.0, m.1)).collect();
     crate::floor_loads::receive(db, s, inst, &members)
+}
+
+/// Parts cut off element `of` while its instance `open` is edited are members of it: finishing the
+/// edit gives them to every instance. Until then a part has no row in the definition: its key is
+/// that of `of`, negative.
+pub(crate) fn parts_join(
+    db: &Connection,
+    s: &mut Snapshots,
+    open: Option<i64>,
+    (kind, of): (&str, i64),
+    parts: &[i64],
+) -> Result<(), Error> {
+    if !has_table(db, "group_member")? {
+        return Ok(());
+    }
+    // only with all its parts does a cut member still show where its instance stands
+    let sql = "SELECT inst,key FROM group_member WHERE kind=?1 AND ref=?2";
+    let row: Option<(i64, i64)> = db.query_row(sql, params![kind, of], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    if let Some((i, key)) = row {
+        let cut: Vec<(String, i64, i64)> = parts.iter().map(|p| (kind.to_string(), *p, -key.abs())).collect();
+        if let Some((at, level)) = settled(db, i, &cut)? {
+            s.save(db, "group_inst", "id", i)?;
+            write_stand(db, i, at, level)?;
+        }
+    }
+    let Some(inst) = open else { return Ok(()) };
+    let sql = "SELECT key FROM group_member WHERE inst=?1 AND kind=?2 AND ref=?3";
+    let key: Option<i64> = db.query_row(sql, params![inst, kind, of], |r| r.get(0)).optional()?;
+    let Some(key) = key else { return Ok(()) };
+    s.watermark(db, "group_member")?;
+    for p in parts {
+        db.execute(
+            "INSERT OR IGNORE INTO group_member(inst,kind,ref,key) VALUES (?1,?2,?3,?4)",
+            params![inst, kind, p, -key.abs()],
+        )?;
+    }
+    Ok(())
 }
 
 fn members_of(db: &Connection, inst: i64) -> Result<Vec<(String, i64, i64)>, Error> {
@@ -715,38 +938,232 @@ fn ensure_group(db: &Connection, name: &str, def: &str) -> Result<i64, Error> {
     }
 }
 
-/// Offset of a live instance from the definition: by majority over member points, so a
-/// one-off edit of a single member does not shift the whole instance.
-fn offset_from_def(db: &Connection, inst: i64, def: &Clip) -> Result<(f64, f64), Error> {
-    let members = members_of(db, inst)?;
-    let items: Vec<(&str, i64)> = members.iter().map(|m| (m.0.as_str(), m.1)).collect();
-    let live = clip::snapshot(db, &items, SnapOpts { relations: false })?;
-    let (now, was) = (clip::points(&live), clip::points(def));
-    let mut votes: HashMap<(i64, i64), (usize, (f64, f64))> = HashMap::new();
-    for (k, r, key) in &members {
-        if let (Some(a), Some(b)) = (now.get(&(k.clone(), *r)), was.get(&(k.clone(), *key))) {
-            let d = (a.0 - b.0, a.1 - b.1);
-            let e = votes
-                .entry(((d.0 * 1e6).round() as i64, (d.1 * 1e6).round() as i64))
-                .or_insert((0, d));
-            e.0 += 1;
-        }
+type P = (f64, f64);
+
+/// The offset most of `all` name; of equal ones `anchor`, then `first`.
+fn most_named(all: impl Iterator<Item = P>, anchor: P, first: P) -> Option<P> {
+    let slot = |d: P| ((d.0 * 1e6).round() as i64, (d.1 * 1e6).round() as i64);
+    let mut votes: HashMap<(i64, i64), (usize, P)> = HashMap::new();
+    for d in all {
+        votes.entry(slot(d)).or_insert((0, d)).0 += 1;
     }
-    if let Some(best) = votes
-        .iter()
-        .max_by(|a, b| a.1 .0.cmp(&b.1 .0).then(b.0.cmp(a.0)))
-    {
-        return Ok(best.1 .1);
-    }
-    let (x, y): (f64, f64) =
-        db.query_row("SELECT x,y FROM group_inst WHERE id=?1", [inst], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?;
-    let c = def.center();
-    Ok((x - c.0, y - c.1))
+    let (anchor, first) = (slot(anchor), slot(first));
+    votes
+        .into_iter()
+        .max_by_key(|(k, (n, _))| (*n, *k == anchor, *k == first, std::cmp::Reverse(*k)))
+        .map(|(_, (_, d))| d)
 }
 
-fn save_members(db: &Connection, s: &mut Snapshots, inst: i64) -> Result<(), Error> {
+/// The offset more of `all` name than any other; of equal ones only `anchor`.
+fn agreed(all: impl Iterator<Item = P>, anchor: P) -> Option<P> {
+    let slot = |d: P| ((d.0 * 1e6).round() as i64, (d.1 * 1e6).round() as i64);
+    let mut votes: HashMap<(i64, i64), (usize, P)> = HashMap::new();
+    for d in all {
+        votes.entry(slot(d)).or_insert((0, d)).0 += 1;
+    }
+    let most = votes.values().map(|v| v.0).max()?;
+    if votes.get(&slot(anchor)).is_some_and(|v| v.0 == most) {
+        return Some(anchor);
+    }
+    let mut first = votes.into_values().filter(|v| v.0 == most).map(|v| v.1);
+    first.next().filter(|_| first.next().is_none())
+}
+
+fn bounds(ps: &[P]) -> Option<(P, P)> {
+    let first = *ps.first()?;
+    Some(ps.iter().fold((first, first), |(a, b), p| ((a.0.min(p.0), a.1.min(p.1)), (b.0.max(p.0), b.1.max(p.1)))))
+}
+
+/// How far a member of the size of its row `was` in the definition stands from it.
+fn same_size(all: &[P], was: &[P]) -> Option<P> {
+    let ((a0, a1), (b0, b1)) = (bounds(all)?, bounds(was)?);
+    let near = |x: f64, y: f64| (x - y).abs() < 1e-6;
+    (near(a1.0 - a0.0, b1.0 - b0.0) && near(a1.1 - a0.1, b1.1 - b0.1)).then_some((a0.0 - b0.0, a0.1 - b0.1))
+}
+
+/// How far a member stands from its row `was` in the definition. `all`: its points with those of
+/// the parts cut off it. An outline of another size is matched by the corners it kept: its first
+/// one may be new.
+fn member_offset(own: Option<&[P]>, all: &[P], was: &[P], anchor: P) -> Option<P> {
+    if let Some(d) = same_size(all, was) {
+        return Some(d);
+    }
+    let own = own?;
+    let (p, q) = (own.first()?, was.first()?);
+    let first = (p.0 - q.0, p.1 - q.1);
+    if own.len() * was.len() > 250_000 {
+        return Some(first);
+    }
+    most_named(own.iter().flat_map(|p| was.iter().map(move |q| (p.0 - q.0, p.1 - q.1))), anchor, first)
+}
+
+type Outlines = HashMap<(String, i64), Vec<P>>;
+
+/// The members by definition row: the member itself and its points with those of its parts.
+fn by_row<'a>(members: &'a [(String, i64, i64)], now: &'a Outlines) -> BTreeMap<(String, i64), (Option<&'a [P]>, Vec<P>)> {
+    let mut rows: BTreeMap<(String, i64), (Option<&[P]>, Vec<P>)> = BTreeMap::new();
+    for (k, r, key) in members {
+        let Some(ps) = now.get(&(k.clone(), *r)) else { continue };
+        let e = rows.entry((k.clone(), key.abs())).or_default();
+        if *key > 0 {
+            e.0 = Some(ps.as_slice());
+        }
+        e.1.extend(ps);
+    }
+    rows
+}
+
+fn live_members(db: &Connection, members: &[(String, i64, i64)]) -> Result<Clip, Error> {
+    let items: Vec<(&str, i64)> = members.iter().map(|m| (m.0.as_str(), m.1)).collect();
+    clip::snapshot(db, &items, SnapOpts { relations: false })
+}
+
+/// Offset of a live instance from the definition: by majority over its members, so a
+/// one-off edit of a single member does not shift the whole instance. `at`: its anchor.
+fn offset_from_def(db: &Connection, inst: i64, def: &Clip, at: P) -> Result<P, Error> {
+    let members = members_of(db, inst)?;
+    let (now, was) = (clip::outlines(&live_members(db, &members)?), clip::outlines(def));
+    let c = def.center();
+    let anchor = (at.0 - c.0, at.1 - c.1);
+    let rows = by_row(&members, &now);
+    let found =
+        rows.iter().filter_map(|(row, (own, all))| member_offset(*own, all, was.get(row)?, anchor));
+    Ok(most_named(found, anchor, anchor).unwrap_or(anchor))
+}
+
+/// Where the members that kept their size say the instance stands, turned as its row says, and the
+/// level most of them went to. None: they do not agree.
+fn standing(db: &Connection, t: &Turned, def: &Clip, members: &[(String, i64, i64)]) -> Result<(Option<P>, Option<i64>), Error> {
+    let live = live_members(db, members)?;
+    let (mut now, was) = (clip::outlines(&live), clip::outlines(def));
+    let turned = t.rot != 0.0 || t.mirror;
+    if turned {
+        let back = t.xf().inv();
+        now.values_mut().flatten().for_each(|p| *p = back.p(*p));
+    }
+    let c = def.center();
+    let anchor = (t.anchor.0 - c.0, t.anchor.1 - c.1);
+    let rows = by_row(members, &now);
+    let d = agreed(rows.iter().filter_map(|(row, (_, all))| same_size(all, was.get(row)?)), anchor);
+    let at = d.map(|d| if d == anchor { t.anchor } else { t.xf().p((c.0 + d.0, c.1 + d.1)) });
+    let (floors, base) = (clip::floors(&live), clip::floors(def));
+    let mut votes: BTreeMap<i64, usize> = BTreeMap::new();
+    for (k, r, key) in members {
+        if def.base_level.is_some() && base.get(&(k.clone(), *key)).copied() == def.base_level {
+            if let Some(l) = floors.get(&(k.clone(), *r)) {
+                *votes.entry(*l).or_default() += 1;
+            }
+        }
+    }
+    let most = votes.values().copied().max();
+    let mut top = votes.iter().filter(|v| Some(*v.1) == most).map(|v| *v.0);
+    let level = top.next().filter(|_| top.next().is_none());
+    Ok((at, level))
+}
+
+/// The anchor and level to write for instance `inst` when its members, with `cut` parts of them
+/// that are no members, stand elsewhere than its row says.
+fn settled(db: &Connection, inst: i64, cut: &[(String, i64, i64)]) -> Result<Option<(P, i64)>, Error> {
+    let sql = "SELECT g.def,i.level FROM group_inst i JOIN el_group g ON g.id=i.grp WHERE i.id=?1";
+    let row: Option<(String, i64)> = db.query_row(sql, [inst], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let Some((text, level)) = row else { return Ok(None) };
+    let Some(def) = Clip::from_text(&text) else { return Ok(None) };
+    let t = turned_row(db, inst)?;
+    let mut members = members_of(db, inst)?;
+    for c in cut {
+        if !members.iter().any(|m| m.0 == c.0 && m.1 == c.1) {
+            members.push(c.clone());
+        }
+    }
+    let (at, on) = standing(db, &t, &def, &members)?;
+    let (at, on) = (at.unwrap_or(t.anchor), on.unwrap_or(level));
+    let off = (at.0 - t.anchor.0).hypot(at.1 - t.anchor.1) > 1e-6;
+    Ok((off || on != level).then_some((if off { at } else { t.anchor }, on)))
+}
+
+fn write_stand(db: &Connection, inst: i64, at: P, level: i64) -> Result<(), Error> {
+    db.execute("UPDATE group_inst SET x=?2,y=?3,level=?4 WHERE id=?1", params![inst, at.0, at.1, level])?;
+    Ok(())
+}
+
+/// The level the members of `inst` stand on; None when they do not say.
+pub(crate) fn level_of_members(db: &Connection, inst: i64) -> Result<Option<i64>, Error> {
+    let sql = "SELECT g.def FROM group_inst i JOIN el_group g ON g.id=i.grp WHERE i.id=?1";
+    let Some(def) = Clip::from_text(&db.query_row(sql, [inst], |r| r.get::<_, String>(0))?) else { return Ok(None) };
+    Ok(standing(db, &turned_row(db, inst)?, &def, &members_of(db, inst)?)?.1)
+}
+
+/// Tables whose rows place the members of instances; empty without an instance.
+pub(crate) fn placed_tables(db: &Connection) -> Result<Vec<String>, Error> {
+    let mut st = db.prepare_cached("SELECT DISTINCT kind FROM group_member")?;
+    let mut out: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for (v, _, parent) in PIN_VERTICES {
+        if out.iter().any(|k| k == parent) {
+            out.push(v.to_string());
+        }
+    }
+    Ok(out)
+}
+
+/// Up to this many members the anchor is looked at after every change of one of them.
+const SMALL: usize = 200;
+
+/// After an operation that wrote `wrote`: an instance whose members now stand elsewhere, by
+/// whichever command, has its anchor and level there. While a group edit is being finished its
+/// turned instances stand unturned, so that operation writes the anchors itself.
+pub(crate) fn anchors_follow(
+    db: &Connection,
+    kind: &str,
+    wrote: &HashMap<String, HashSet<i64>>,
+    inv: Inv,
+) -> Result<Inv, Error> {
+    if kind == "wall_group_edit" || wrote.is_empty() {
+        return Ok(inv);
+    }
+    let mut touched: BTreeMap<i64, HashSet<(&str, i64)>> = BTreeMap::new();
+    let mut find = db.prepare_cached("SELECT inst FROM group_member WHERE kind=?1 AND ref=?2")?;
+    for (table, ids) in wrote {
+        let vertex = PIN_VERTICES.iter().find(|v| v.0 == table);
+        let parent = vertex.map_or(table.as_str(), |v| v.2);
+        for id in ids {
+            let own = match vertex {
+                Some((v, owner, _)) => db
+                    .prepare_cached(&format!("SELECT {owner} FROM {v} WHERE rowid=?1"))?
+                    .query_row([id], |r| r.get::<_, i64>(0))
+                    .optional()?,
+                None => Some(*id),
+            };
+            let Some(own) = own else { continue };
+            if let Some(i) = find.query_row(params![parent, own], |r| r.get::<_, i64>(0)).optional()? {
+                touched.entry(i).or_default().insert((parent, own));
+            }
+        }
+    }
+    let mut mine = Inv::default();
+    for (inst, rows) in touched {
+        let n = members_of(db, inst)?.len();
+        if n > SMALL && rows.len() * 2 < n {
+            continue;
+        }
+        if let Some((at, level)) = settled(db, inst, &[])? {
+            mine = mine.restore(db, "group_inst", "id", inst)?;
+            write_stand(db, inst, at, level)?;
+        }
+    }
+    Ok(mine.then(inv))
+}
+
+/// The anchor in the row of `inst` and the one its members show, when they differ.
+pub(crate) fn shown_anchor(db: &Connection, inst: i64) -> Result<Option<(P, P)>, Error> {
+    if !has_table(db, "group_inst")? {
+        return Ok(None);
+    }
+    let Some((at, _)) = settled(db, inst, &[])? else { return Ok(None) };
+    let row = turned_row(db, inst)?.anchor;
+    Ok((row != at).then_some((row, at)))
+}
+
+pub(crate) fn save_members(db: &Connection, s: &mut Snapshots, inst: i64) -> Result<(), Error> {
     s.save(db, "group_member", "inst", inst)?;
     s.push_front(
         "DELETE FROM group_member WHERE inst=?1",
@@ -757,6 +1174,18 @@ fn save_members(db: &Connection, s: &mut Snapshots, inst: i64) -> Result<(), Err
 }
 
 impl Model {
+    /// Groups copied whole since the last call whose copy is loose elements: a part kept beside
+    /// them, such as a moulding that also runs over other walls, has no copy.
+    pub fn take_loose_groups(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.loose_groups)
+    }
+
+    /// Groups beside whose members the last distribution put new doors, windows or components
+    /// that are no members themselves; reading takes the list.
+    pub fn take_loose_copies(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.loose_copies)
+    }
+
     /// New group from the selection; the selected elements become its first instance.
     pub fn group_create(&mut self, name: &str, items: &[(&str, i64)]) -> Result<(i64, i64), Error> {
         let name = name.trim();
@@ -837,6 +1266,16 @@ impl Model {
         if !x.is_finite() || !y.is_finite() || !rot.is_finite() {
             return invalid("group: bad position");
         }
+        if let Some(only) = self.lone_instance(group)? {
+            return self.compound("wall_group_place", |m| {
+                m.define_by(only)?;
+                m.place_turned(group, level, x, y, rot, mirror)
+            });
+        }
+        self.place_turned(group, level, x, y, rot, mirror)
+    }
+
+    fn place_turned(&mut self, group: i64, level: i64, x: f64, y: f64, rot: f64, mirror: bool) -> Result<i64, Error> {
         let text: String =
             self.db
                 .query_row("SELECT def FROM el_group WHERE id=?1", [group], |r| {
@@ -928,9 +1367,12 @@ impl Model {
         let group: i64 =
             self.db
                 .query_row("SELECT grp FROM group_inst WHERE id=?1", [inst], |r| r.get(0))?;
-        let turned = turned_of(&self.db, group)?;
+        let mut turned = turned_of(&self.db, group)?;
         if turned.is_empty() {
             return self.finish_edit_in(inst, add, remove, &[]);
+        }
+        for t in &mut turned {
+            t.anchor = self.anchor_of(t.inst)?;
         }
         // turned instances are edited in the definition frame: turn them back, edit, turn again
         self.compound("wall_group_edit", |m| {
@@ -955,6 +1397,16 @@ impl Model {
             })?;
             m.finish_edit_in(inst, add, remove, &turned)
         })
+    }
+
+    /// Where instance `inst` stands: as its members show, else as they showed when its edit began,
+    /// else as its row says. Files hold rows that did not go along with their members.
+    fn anchor_of(&self, inst: i64) -> Result<P, Error> {
+        if let Some((_, at)) = shown_anchor(&self.db, inst)? {
+            return Ok(at);
+        }
+        let row = turned_row(&self.db, inst)?.anchor;
+        Ok(self.group_guard.shown.get(&inst).filter(|s| s.0 == row).map_or(row, |s| s.1))
     }
 
     /// The edit itself; `turned` instances are already back in the definition frame and are
@@ -1015,9 +1467,10 @@ impl Model {
                 return invalid("group: an element already belongs to a group");
             }
         }
-        // old definition key -> new key (id of the edited instance's member)
+        // old definition key -> new key (id of the edited instance's member); a part cut off in this
+        // edit (key below zero) has no old one and is new to the other instances
         let rekey: HashMap<(String, i64), i64> =
-            own.iter().map(|m| ((m.0.clone(), m.2), m.1)).collect();
+            own.iter().filter(|m| m.2 > 0).map(|m| ((m.0.clone(), m.2), m.1)).collect();
         let c = def.center();
         let c_old = old_def.center();
         let base = def.base_level;
@@ -1026,7 +1479,8 @@ impl Model {
         let turn_of = |i: i64| turned.iter().find(|t| t.inst == i);
         let own_items: Vec<(String, i64)> = items.iter().map(|i| (i.0.to_string(), i.1)).collect();
         // the new definition is captured at the edited instance's live position, not the old one
-        let e = offset_from_def(&self.db, inst, &old_def)?;
+        let stands = |i: i64| turn_of(i).map_or_else(|| self.anchor_of(i), |t| Ok(t.anchor));
+        let e = offset_from_def(&self.db, inst, &old_def, stands(inst)?)?;
         let others: Vec<(i64, i64)> = {
             let mut st = self
                 .db
@@ -1039,7 +1493,7 @@ impl Model {
         let mut plans = vec![];
         let mut removed: Vec<(String, i64)> = vec![];
         for (other, level) in others {
-            let d = offset_from_def(&self.db, other, &old_def)?;
+            let d = offset_from_def(&self.db, other, &old_def, stands(other)?)?;
             // anchor of a turned instance: its elements sit in the definition frame at `d`, shifted
             // by the turn about the stored anchor; with no turn the anchor is the centre plus `d`
             let t = turn_of(other);
@@ -1094,7 +1548,13 @@ impl Model {
                     })
                     .collect(),
             };
-            plans.push((other, level, d, keep, omit, base));
+            let mut own_vals = vec![];
+            for (k, nk, r) in &keep {
+                if let Some(was) = own.iter().find(|m| &m.0 == k && m.1 == *nk).map(|m| m.2) {
+                    own_vals.push(crate::group_diff::own_values(&self.db, &old_def, &def, e, (k.as_str(), was, *nk, *r))?);
+                }
+            }
+            plans.push((other, level, d, keep, omit, base, own_vals));
         }
         let tables = clip::write_tables(&self.db)?;
         let mut sync = crate::floor_loads::LoadSync::default();
@@ -1123,7 +1583,7 @@ impl Model {
                     let own: Vec<(String, i64)> = own_items.clone();
                     crate::modify::turn_members(db, s, &own, &t.xf())?;
                 }
-                for (other, level, d, keep, omit, base) in &plans {
+                for (other, level, d, keep, omit, base, own_vals) in &plans {
                     let o = PasteOpts {
                         dx: d.0,
                         dy: d.1,
@@ -1137,6 +1597,9 @@ impl Model {
                         p.omit(k, *key);
                     }
                     p.run(s)?;
+                    for v in own_vals {
+                        crate::group_diff::restore(db, s, v)?;
+                    }
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
                     let members: Vec<crate::floor_loads::SyncMember> = members_of(db, *other)?

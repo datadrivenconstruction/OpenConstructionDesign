@@ -6,5 +6,7 @@
  "ribbon.types.wall": "Wandtypen",
  "ribbon.types.door": "Türtypen",
  "ribbon.types.window": "Fenstertypen",
- "ribbon.types.none": "In diesem Projekt gibt es noch keine Typen"
+ "ribbon.types.none": "In diesem Projekt gibt es noch keine Typen",
+ "ribbon.types.no_size": "Der Typ {name} hat noch keine Maße: neue Elemente erhalten {size}",
+ "ribbon.types.gone": "Der Typ {name} ist nicht mehr im Projekt: das Werkzeug verwendet jetzt {other}"
 }

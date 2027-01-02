@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "جابه‌جا شد: {n}",
  "opening_grips.flip.none": "برای جابه‌جایی یک در یا پنجره را انتخاب کنید",
  "opening_grips.flip.fail": "جابه‌جا نشد: {why}",
- "opening_grips.overlap": "با بازشوی دیگری هم‌پوشانی پیدا می‌کند"
+ "opening_grips.overlap": "با بازشوی دیگری هم‌پوشانی پیدا می‌کند",
+ "opening_grips.space": "توزیع یکنواخت",
+ "opening_grips.space.no": "سه در یا پنجره یا بیشتر از یک دیوار را انتخاب کنید که بین دو مورد کناری جا شوند",
+ "opening_grips.flip.hint": "فاصله: سمت باز شدن · F: سمت لولا",
+ "opening_grips.butts": "دیوار {wall} در محل بازشو به این دیوار می‌رسد"
 }

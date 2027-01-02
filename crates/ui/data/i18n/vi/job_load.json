@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Đang phân tích tệp",
  "job.stage.check": "Đang kiểm tra dự án",
+ "job.stage.requant": "Đang tính lại khối lượng",
  "job.stage.done": "Xong",
  "job.kind.wall": "Tường",
  "job.kind.opening": "Cửa đi và cửa sổ",

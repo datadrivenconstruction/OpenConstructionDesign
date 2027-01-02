@@ -6,5 +6,7 @@
  "ribbon.types.none": "Încă nu există tipuri în acest proiect",
  "ribbon.types.wall": "Tipuri de pereți",
  "ribbon.types.window": "Tipuri de ferestre",
- "ribbon.unpin": "Elimină din bara de acces rapid"
+ "ribbon.unpin": "Elimină din bara de acces rapid",
+ "ribbon.types.no_size": "Tipul {name} nu are încă dimensiuni: elementele noi primesc {size}",
+ "ribbon.types.gone": "Tipul {name} nu mai este în proiect: instrumentul folosește acum {other}"
 }

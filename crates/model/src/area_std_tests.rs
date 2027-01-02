@@ -104,3 +104,79 @@ fn plan_room_tags_carry_the_floor_finish() {
         .collect();
     assert_eq!(f, [Some("carpet_tile".to_string())]);
 }
+
+/// A 12 x 10 ring of 0.2 walls around a 4 x 4 courtyard (wall faces 4 x 4 clear): by hand, gross
+/// is 120 - 16 = 104, inside the outer and courtyard walls 104 - (8.64 + 3.36) walls.
+#[test]
+fn a_courtyard_is_in_no_area() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let wt = m.add_wall_type("W", &[crate::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let wall = |a, b| crate::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: Some(0.0) };
+    // both loops turn so that the walls grow away from the faces named: outer inward, inner outward
+    let outer = [(0.0, 0.0), (12.0, 0.0), (12.0, 10.0), (0.0, 10.0)];
+    let yard = [(4.0, 3.0), (4.0, 7.0), (8.0, 7.0), (8.0, 3.0)];
+    let specs: Vec<_> = (0..4)
+        .map(|k| wall(outer[k], outer[(k + 1) % 4]))
+        .chain((0..4).map(|k| wall(yard[k], yard[(k + 1) % 4])))
+        .collect();
+    m.add_walls(&specs).unwrap();
+    let room = |name: &str, number: &str, point| crate::RoomSpec { level: lv, name: name.into(), number: number.into(), point, height: 3.0 };
+    m.add_room(&room("Office", "1", (2.0, 5.0))).unwrap();
+    m.add_room(&room("Courtyard", "2", (6.0, 5.0))).unwrap();
+    let r = m.area_report(&pack("generic")).unwrap();
+    let s = &r.storeys[0];
+    // the office: 11.6 x 9.6 inside, less the courtyard with its walls 4.4 x 4.4
+    let net = 11.6 * 9.6 - 4.4 * 4.4;
+    assert!((s.net - net).abs() < 1e-6, "{}", s.net);
+    assert!((s.gross.unwrap() - 104.0).abs() < 1e-6, "{:?}", s.gross);
+    assert!((s.gross_internal.unwrap() - net).abs() < 1e-6, "{:?}", s.gross_internal);
+    assert_eq!(r.rooms.len(), 1);
+    let d = m.area_plan_report().unwrap();
+    assert!((d.total.bgf.unwrap() - 104.0).abs() < 1e-6 && (d.total.nrf() - net).abs() < 1e-6);
+    assert_eq!((d.total.rooms, d.total.uncounted), (1, 0));
+}
+
+/// A name takes a room out only when it is the word itself, and every room taken out is listed.
+#[test]
+fn a_room_is_left_out_by_a_whole_word_and_listed() {
+    assert_eq!(class_by_words(" Void B"), OPEN);
+    assert_eq!(class_by_words("Courtyard 2"), OPEN);
+    for name in ["Courtyard office", "Courtyard cafe", "Balcony over courtyard", "Voids", "Дворовый вход", "Дворецкая"] {
+        assert_ne!(class_by_words(name), OPEN, "{name}");
+    }
+    let (m, _) = room_6x4(&[("Brick", 0.2)]);
+    assert!(m.rooms_not_counted().unwrap().is_empty());
+    m.sql().execute("UPDATE room SET name='Void'", []).unwrap();
+    let out = m.rooms_not_counted().unwrap();
+    assert_eq!(out.len(), 1);
+    assert!(out[0].name == "Void" && (out[0].area - 5.6 * 3.6).abs() < 1e-6, "{out:?}");
+}
+
+#[test]
+fn walls_that_pass_a_storey_bound_its_rooms_and_leave_its_gross_area() {
+    let mut m = Model::open(":memory:").unwrap();
+    let low = m.add_level("L0", 0.0).unwrap();
+    let wt = m.add_wall_type("W", &[crate::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let p = [(0.0, 0.0), (12.0, 0.0), (12.0, 10.0), (0.0, 10.0)];
+    let wall = |k: usize| crate::WallSpec {
+        a: p[k], b: p[(k + 1) % 4], level: low, base_offset: 0.0, height: 6.0, wall_type: wt, offset0: Some(0.0),
+    };
+    m.add_walls(&(0..4).map(wall).collect::<Vec<_>>()).unwrap();
+    let up = m.add_level("L1", 3.0).unwrap();
+    // (level, gross) of every storey and the gross of the building, in both reports
+    let gross = |m: &Model| {
+        let mm = |v: Option<f64>| v.map(|v| (v * 1e6).round() as i64);
+        let (r, d) = (m.area_report(&pack("us")).unwrap(), m.area_plan_report().unwrap());
+        let list: Vec<_> = r.storeys.iter().map(|s| (s.level, mm(s.gross))).collect();
+        assert_eq!(list, d.levels.iter().map(|l| (l.level, mm(l.bgf))).collect::<Vec<_>>());
+        (list, mm(r.gross), mm(d.total.bgf))
+    };
+    let all = Some(120_000_000);
+    assert_eq!(gross(&m), (vec![(low, all)], all, all), "the hall is counted once");
+    assert!(m.storey_outlines(up).unwrap().is_empty() && m.wall_shapes(up).unwrap().is_empty());
+    let spec = crate::RoomSpec { level: up, name: "Office".into(), number: "1".into(), point: (6.0, 5.0), height: 3.0 };
+    let room = m.add_room(&spec).unwrap();
+    assert!((m.room_quantities(room).unwrap().unwrap().area - 11.6 * 9.6).abs() < 1e-6);
+    assert_eq!(gross(&m).0, [(low, all), (up, None)]);
+}

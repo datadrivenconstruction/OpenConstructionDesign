@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: denne kategori er skjult i visningen, så nye elementer vises ikke. Slå den til i visningens synlighedsindstillinger.",
  "cmd_noeffect.isolated": "{name}: visningen viser kun isolerede elementer, så nye elementer vises ikke. Nulstil først den midlertidige skjulning.",
  "cmd_noeffect.filtered": "Ikke markeret: markeringsfilteret springer denne kategori over. Skift filteret på statuslinjen.",
- "cmd_noeffect.skip_pinned": "Ikke markeret: elementet er fastgjort. Tillad markering af fastgjorte elementer på statuslinjen."
+ "cmd_noeffect.skip_pinned": "Ikke markeret: elementet er fastgjort. Tillad markering af fastgjorte elementer på statuslinjen.",
+ "cmd_noeffect.wall_of_level": "Denne væg hører til etagen {level}: klik på den igen for at åbne etagen"
 }

@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Nog geen scripts",
  "view_cmds.scripts.empty_hint": "Een script is een bewerkingsbestand (JSON-envelop). Voeg er een toe met Script toevoegen; het wordt naar deze map gekopieerd.",
  "view_cmds.scripts.pick": "Kies een script in de lijst",
- "view_cmds.scripts.blocked": "Dit script kan niet worden gelezen",
+ "view_cmds.scripts.blocked": "Dit script kan niet worden gelezen. Kies een ander script.",
  "view_cmds.scripts.unreadable": "Script niet gelezen: {e}",
  "view_cmds.scripts.group": "{title}: {n} bewerkingen",
  "view_cmds.scripts.counts": "maakt {new}, wijzigt {changed}, verwijdert {deleted}",

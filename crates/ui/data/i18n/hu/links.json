@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Hivatkozások újratöltése",
  "links.title": "Hivatkozott modellek",
  "links.readonly": "Csak olvasható: a hivatkozott elemek nem szerkeszthetők, és soha nem íródnak a modellbe.",
+ "links.not_here": "Ez az elem csatolt fájlban van, itt nem módosítható. Módosítsa abban a fájlban, mentse, majd válassza ezt: „{cmd}”.",
  "links.format_bad": "Nem támogatott formátum: .rvt vagy .ifc fájlt használjon",
  "links.empty": "Még nincs hivatkozott modell",
  "links.empty_hint": "A hivatkozás egy másik .rvt vagy .ifc fájlt jelenít meg ebben a nézetben, csak olvasható referenciaként.",

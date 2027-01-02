@@ -27,6 +27,8 @@ type Slot = Arc<Mutex<Option<(Model, Write<'static>)>>>;
 pub struct Handle {
     rx: Receiver<Msg>,
     slot: Slot,
+    /// The outcome [`Handle::wait`] heard, for the next poll.
+    early: Option<Box<(Model, Write<'static>, Written)>>,
     /// Parts heard so far, in order.
     pub parts: Vec<Part>,
     /// Rows written of the rows the card counted, as the task card shows them; its cancel stops
@@ -122,6 +124,7 @@ fn spawn_with(ed: &mut Editor, w: Write<'static>, rows: usize, ticks: bool) -> R
     Ok(Handle {
         rx,
         slot,
+        early: None,
         parts: vec![],
         watch: crate::jobs::Watch::new("ai.apply.starting", ctl),
     })
@@ -138,6 +141,11 @@ pub fn away() -> bool {
 }
 
 #[cfg(test)]
+pub(crate) fn set_away_for_test(on: bool) {
+    AWAY.with(|a| a.set(on));
+}
+
+#[cfg(test)]
 thread_local! {
     /// Test-only: the next worker of this thread waits for a message before it writes.
     pub static HOLD: RefCell<Option<Receiver<()>>> = const { RefCell::new(None) };
@@ -149,6 +157,11 @@ impl Handle {
     /// The parts heard since the last poll go to `parts`; once the write is done the model is
     /// back in `ed` and the write and its outcome are returned.
     pub fn poll(&mut self, ed: &mut Editor) -> Option<(Write<'static>, Written)> {
+        if let Some(b) = self.early.take() {
+            let (m, w, done) = *b;
+            put_back(ed, m);
+            return Some((w, done));
+        }
         loop {
             match self.rx.try_recv() {
                 Ok(Msg::Part(p)) => self.parts.push(p),
@@ -168,6 +181,23 @@ impl Handle {
         }
     }
 
+    /// Blocks for up to `d` for the write to end: one that ends in time shows no card.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn wait(&mut self, d: std::time::Duration) {
+        let t = std::time::Instant::now();
+        while self.early.is_none() {
+            match self.rx.recv_timeout(d.saturating_sub(t.elapsed())) {
+                Ok(Msg::Part(p)) => self.parts.push(p),
+                Ok(Msg::Done(b)) => self.early = Some(b),
+                Err(_) => return,
+            }
+        }
+    }
+
+    /// The browser's only thread is never blocked: the next poll takes what has ended.
+    #[cfg(target_arch = "wasm32")]
+    fn wait(&mut self, _: std::time::Duration) {}
+
     /// The last part heard: rows written so far, in which step.
     pub fn last(&self) -> Option<Part> {
         self.parts.last().copied()
@@ -185,6 +215,10 @@ thread_local! {
     static OP: RefCell<Option<RunningOp>> = const { RefCell::new(None) };
     /// The card revision an Apply was asked for, until the next frame starts it.
     static ASKED: Cell<Option<u64>> = const { Cell::new(None) };
+    /// A long operation asked for, until the next frame starts it.
+    static WAITING: RefCell<Option<Queued>> = const { RefCell::new(None) };
+    /// The command running now may take the model to the worker.
+    static OFFLOAD: Cell<bool> = const { Cell::new(false) };
     static AWAY: Cell<bool> = const { Cell::new(false) };
     /// The window was asked to close meanwhile: it is closed once the model is back.
     static CLOSE: Cell<bool> = const { Cell::new(false) };
@@ -194,15 +228,81 @@ thread_local! {
 /// Asks for the Apply of card revision `rev`: it starts at the top of the next frame.
 pub fn request(rev: u64) {
     ASKED.with(|a| a.set(Some(rev)));
+    next_frame();
+}
+
+fn next_frame() {
     let ctx = CTX.with(|c| c.borrow().clone());
     if let Some(c) = ctx {
         c.request_repaint();
     }
 }
 
+/// How long a step runs before its card comes up.
+const GRACE: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Runs `f` with the step it takes allowed onto the worker ([`take_offload`]).
+pub(crate) fn offload<R>(f: impl FnOnce() -> R) -> R {
+    OFFLOAD.with(|o| o.set(true));
+    let r = f();
+    OFFLOAD.with(|o| o.set(false));
+    r
+}
+
+/// Whether the step asked for now goes to the worker. Once: a step taken in a loop stays here.
+pub(crate) fn take_offload() -> bool {
+    cfg!(not(target_arch = "wasm32")) && OFFLOAD.with(|o| o.replace(false))
+}
+
+/// An operation asked for in this frame, started by the next: its title, write, reply, whether it
+/// is its own undo record, whether it is never left half done, and the change head it was asked at.
+type Queued = (&'static str, OpFn, Then, bool, bool, u64);
+
+/// What is asked for and not yet started belongs to the model it was asked of: a replaced model
+/// drops it unanswered, so nothing of the old project is written or put back into the new one.
+pub(crate) fn drop_queued() -> bool {
+    let asked = ASKED.with(Cell::take).is_some();
+    let waiting = WAITING.with(|w| w.borrow_mut().take());
+    asked || waiting.is_some()
+}
+
 /// Whether an Apply is asked for or running.
 pub fn busy() -> bool {
-    running() || ASKED.with(Cell::get).is_some()
+    running() || ASKED.with(Cell::get).is_some() || WAITING.with(|w| w.borrow().is_some())
+}
+
+/// Elements an edit makes from which it runs behind the task card. A guess until it is measured.
+pub(crate) const LONG_EDIT: usize = 200;
+
+/// Whether an edit that makes `made` elements goes to the worker.
+pub(crate) fn long(ed: &Editor, made: usize) -> bool {
+    ed.bg && made >= LONG_EDIT
+}
+
+/// [`start_op`] at the top of the next frame: the rest of this one still draws the model.
+pub(crate) fn request_op(ed: &mut Editor, title: &'static str, op: OpFn, then: Then) {
+    ask(ed, title, op, then, false, false);
+}
+
+/// [`request_op`] for a step that keeps its own history (undo, redo, delete): `run` is written as
+/// it is, and `then` does the reload and the bookkeeping.
+pub(crate) fn request_job(ed: &mut Editor, title: &'static str, run: OpFn, then: Then) {
+    ask(ed, title, run, then, true, false);
+}
+
+/// As [`request_job`], for a write that is not left half done: its card offers no Cancel.
+pub(crate) fn request_job_whole(ed: &mut Editor, title: &'static str, run: OpFn, then: Then) {
+    ask(ed, title, run, then, true, true);
+}
+
+fn ask(ed: &mut Editor, title: &'static str, op: OpFn, then: Then, bare: bool, whole: bool) {
+    if busy() {
+        then(ed, Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[]))));
+        return;
+    }
+    let head = ed.model.change_head();
+    WAITING.with(|w| *w.borrow_mut() = Some((title, op, then, bare, whole, head)));
+    next_frame();
 }
 
 /// Whether an Apply has the model on a worker now.
@@ -239,28 +339,35 @@ pub type Then = Box<dyn FnOnce(&mut Editor, Result<(), ddc_model::Error>)>;
 
 /// A long operation of the app's own on the worker.
 struct RunningOp {
-    before: OpBefore,
+    /// None: a bare write ([`request_job`]).
+    before: Option<OpBefore>,
     op: OpFn,
     handle: Handle,
     then: Then,
+    whole: bool,
 }
 
 /// Runs `op` on a worker behind the task card titled `title`, with the count the model tells and
 /// Cancel; one undo step. Without threads or when no worker can start it runs here.
 pub fn start_op(ed: &mut Editor, title: &'static str, op: OpFn, then: Then) {
+    start_write(ed, title, op, then, false, false);
+}
+
+fn start_write(ed: &mut Editor, title: &'static str, op: OpFn, then: Then, bare: bool, whole: bool) {
     if away() {
         then(ed, Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[]))));
         return;
     }
     if cfg!(not(target_arch = "wasm32")) {
-        let before = ed.op_before();
-        if let Ok(mut handle) = spawn_with(ed, Write::plain(op.clone()), 0, true) {
+        let before = (!bare).then(|| ed.op_before());
+        let write = if bare { Write::bare(op.clone()) } else { Write::plain(op.clone()) };
+        if let Ok(mut handle) = spawn_with(ed, write, 0, true) {
             handle.watch.title = title;
-            OP.with(|r| *r.borrow_mut() = Some(RunningOp { before, op, handle, then }));
+            OP.with(|r| *r.borrow_mut() = Some(RunningOp { before, op, handle, then, whole }));
             return;
         }
     }
-    let done = ed.run_op(op);
+    let done = if bare { (op.0)(&mut ed.model) } else { ed.run_op(op) };
     then(ed, done);
 }
 
@@ -272,8 +379,19 @@ fn step_op(app: &mut crate::shell::EditorApp) {
         Some((g.take()?, written))
     });
     if let Some((RunningOp { before, op, then, .. }, written)) = done {
-        let r = app.ed.op_done(before, op, written.into_op());
+        let mut cancelled = false;
+        let written = written.into_op();
+        let r = match before {
+            Some(before) => app.ed.op_done(before, op, written),
+            None => written.wrote.map(|_| ()),
+        }
+        .map_err(crate::told)
+        .inspect_err(|e| cancelled = matches!(e, ddc_model::Error::Cancelled));
         then(&mut app.ed, r);
+        if cancelled {
+            app.ed.status = Some(crate::tr("job.cancelled", &[]));
+        }
+        crate::view_gfx_ui::prune_if_asked(app);
     }
 }
 
@@ -283,10 +401,29 @@ pub fn step(app: &mut crate::shell::EditorApp) -> Option<Option<Part>> {
     if let Some(rev) = ASKED.with(Cell::take) {
         super::ui::apply_asked(app, rev);
     }
+    if let Some((title, op, then, bare, whole, head)) = WAITING.with(|w| w.borrow_mut().take()) {
+        // another write came between: an undo asked for would now take that one back
+        if !away() && app.ed.model.change_head() != head {
+            then(&mut app.ed, Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[]))));
+        } else {
+            start_write(&mut app.ed, title, op, then, bare, whole);
+        }
+        OP.with(|r| {
+            if let Some(x) = r.borrow_mut().as_mut() {
+                x.handle.wait(GRACE);
+                crate::shell::slow_step::waited(x.handle.early.is_none());
+            }
+        });
+    }
     step_op(app);
+    let long = OP.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.title));
+    let long = long.or_else(|| running().then_some("ai.apply.starting"));
+    super::mcp_bridge::note_long(long.map(|t| crate::tr(t, &[])));
     if OP.with(|r| r.borrow().is_some()) {
         return Some(None);
     }
+    // asked by a write that ran without a worker: nothing else would take it
+    crate::view_gfx_ui::prune_if_asked(app);
     let done = RUNNING.with(|r| {
         let mut g = r.borrow_mut();
         let (w, written) = g.as_mut()?.handle.poll(&mut app.ed)?;
@@ -317,14 +454,20 @@ pub fn cancel() {
 
 /// The running Apply as the task card shows it.
 pub fn view() -> Option<crate::jobs::JobView> {
-    OP.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)))
-        .or_else(|| RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None))))
+    OP.with(|r| {
+        r.borrow().as_ref().map(|x| {
+            let mut v = x.handle.watch.view(STAGES, None);
+            v.cancellable &= !x.whole;
+            v
+        })
+    })
+    .or_else(|| RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None))))
 }
 
 /// Before the app ends outside a frame (a crash, a lost graphics device): waits for a running
 /// Apply and finishes it, so what is saved is the model and not its stand-in.
 pub fn settle(app: &mut crate::shell::EditorApp) {
-    while running() {
+    while running() || WAITING.with(|w| w.borrow().is_some()) {
         step(app);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -334,6 +477,12 @@ pub fn settle(app: &mut crate::shell::EditorApp) {
 /// (true: the frame is drawn). The frame the Apply ends in finishes it and draws as usual.
 pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) -> bool {
     CTX.with(|c| *c.borrow_mut() = Some(ctx.clone()));
+    // a repeated pass (a window found its size) is not the next frame: what this frame asked for
+    // waits, so no part of it sees the model away
+    if ctx.current_pass_index() > 0 && !away() && busy() {
+        ctx.request_repaint();
+        return false;
+    }
     if step(app).is_none() {
         if CLOSE.with(|c| c.replace(false)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -353,3 +502,7 @@ pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) -> bool {
     ctx.request_repaint_after(std::time::Duration::from_millis(100));
     true
 }
+
+#[cfg(test)]
+#[path = "apply_job_queue_tests.rs"]
+mod queue_tests;

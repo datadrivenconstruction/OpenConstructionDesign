@@ -725,6 +725,31 @@ fn f3_toggles_both_views() {
     assert_eq!(a.view.e3.snaps_off, on);
 }
 
+/// The button of the settings opens them, the switch says which way it went.
+#[test]
+fn snap_settings_open_and_the_snap_switch_speaks() {
+    let mut a = app();
+    let was = a.ed.tool.snap_state.off;
+    assert!(a.run("mgr.snaps"));
+    assert!(a.settings_open && a.ed.tool.snap_state.off == was, "the settings, not the switch");
+    // on screen: the row with its explanation, and nothing of the other pages
+    let (ctx, mut th) = crate::layout_contract::driven_ctx();
+    let id = egui::Id::new(("ddc.dialog", "settings"));
+    let mut text = vec![];
+    for _ in 0..4 {
+        text = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut |ctx| a.settings_window(ctx)).text;
+    }
+    let row = a.sh.cat.t("snap_refine.settings.snap_px_desc");
+    assert!(text.contains(&row), "{text:?}");
+    assert!(!text.contains(&a.sh.cat.t("snap_refine.settings.angle_step_desc")), "{text:?}");
+    a.ed.tool.snap_state.off = false;
+    for key in ["status.snaps.off", "status.snaps.on"] {
+        a.ed.status = None;
+        assert!(a.run("view.snap_toggle"));
+        assert_eq!(a.ed.status.as_deref(), Some(crate::tr(key, &[]).as_str()));
+    }
+}
+
 /// The 3D editor sees the plan tool's family profile after a sync.
 #[test]
 fn profile_reaches_3d() {
@@ -876,4 +901,31 @@ fn a_click_on_the_problems_status_opens_the_warning_list() {
     assert!(matches!(ai_act(Some(&Status::Problems(4)), none), Act::Run("view.warnings")));
     assert!(matches!(ai_act(Some(&Status::Waiting), none), Act::ShowAi));
     assert!(matches!(ai_act(None, none), Act::ShowAi));
+}
+
+/// Status line and hint card name the step of the running 3D tool, not the idle selection.
+#[test]
+fn a_running_3d_tool_is_named_in_the_status_line_and_on_the_card() {
+    let ids = [
+        "e3d.box", "e3d.measure", "e3d.wall", "e3d.floor", "e3d.column", "e3d.beam", "e3d.roof", "e3d.duct", "e3d.pipe",
+        "e3d.tray", "e3d.attach_top", "e3d.attach_base", "e3d.join", "e3d.unjoin", "e3d.cut", "e3d.wp_face", "e3d.wp_pick",
+    ];
+    for lang in [Lang::En, Lang::De] {
+        for id in ids {
+            let mut a = app();
+            a.set_lang(lang);
+            assert!(a.run(id), "{id}");
+            let idle = a.sh.cat.t("hint.select.idle");
+            let want = a.view.e3.step_key().map(|k| a.sh.cat.t(&k));
+            assert!(want.is_some(), "{id}: the tool has no step");
+            let line = gather(&mut a, 0.0).hint;
+            let card = crate::ix_card::step_line(&a);
+            assert_eq!(line, card, "{lang:?} {id}: the two lines differ");
+            assert_ne!(card.as_ref(), Some(&idle), "{lang:?} {id}");
+            assert_eq!(card, want, "{lang:?} {id}");
+            // left on, it does not speak in the plan
+            a.view3d = false;
+            assert_eq!(gather(&mut a, 0.0).hint, Some(idle), "{lang:?} {id}");
+        }
+    }
 }

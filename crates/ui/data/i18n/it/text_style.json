@@ -11,5 +11,6 @@
  "text_style.bad_number": "Inserisci un numero da {min} a {max}",
  "text_style.tip.next_ring": "Chiudi questo contorno e inizia un altro nella stessa regione",
  "text_style.tip.edit_text": "Modifica il testo sul posto",
- "text_style.tip.add_leader": "Aggiungi una linea di riferimento a questo testo"
+ "text_style.tip.add_leader": "Aggiungi una linea di riferimento a questo testo",
+ "text_style.tip.drop_leader": "Rimuovi una linea di riferimento da questo testo"
 }

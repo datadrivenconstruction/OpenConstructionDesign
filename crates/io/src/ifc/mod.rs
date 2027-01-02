@@ -28,6 +28,9 @@ mod step;
 mod steel_frame_tests;
 mod validate;
 mod wall_body;
+
+/// Tag of the parts of one door or window written cell by cell.
+const MERGED_TAG: &str = "ocd-merged:";
 mod zip;
 
 pub use big::{commit_plan, commit_plan_ctl, commit_plan_with, gone_by, import_ifc_path_ctl, plan_file, Gone};
@@ -49,6 +52,9 @@ pub use export::{
 pub use export::{
     export_ifc, export_ifc_draft, export_ifc_with, export_ifc_with_warnings, finish_ifc_draft, IfcDraft, write_ifc_file, IfcOptions, IfcSchema, LengthUnit,
 };
+pub(crate) use export::{export_with_rows, RowGuids, RowsFile};
+#[cfg(test)]
+pub(crate) use export::parts::fail as fail_part;
 pub use validate::{validate_ifc, IfcIssue, IfcReport, RULES};
 pub use import::{
     import_ifc, import_ifc_file, import_ifc_file_with, import_ifc_path, import_ifc_path_as, import_plan, plan,
@@ -59,5 +65,7 @@ pub use reader::{Args, OpenError, StepError, StepErrorKind, StepFile, StreamOpti
 pub use source_ids::{export_ifc_source_guids, is_global_id, write_ifc_source_guids};
 pub use ids_schema::{schema_attr_names, schema_attr_names_for, schema_in_ifc2x3, schema_is_a};
 pub use step::{check_step, check_step_file, real_checked, step_problem};
+/// Property set of the site that holds the survey points of the project.
+pub(crate) const SURVEY_SET: &str = "DDC_SurveyPoints";
 pub use import::{type_drafts, weights_unit_note, TypeDraft};
 pub(crate) use import::{item_parts, item_parts_with};

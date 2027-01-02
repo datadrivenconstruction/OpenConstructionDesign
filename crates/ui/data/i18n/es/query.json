@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "el campo “{key}” no se puede modificar en los elementos seleccionados",
+ "query.err.cannot_change": "el campo “{key}” no se puede modificar en los elementos seleccionados. Elija otro campo.",
  "query.err.div0": "división por cero",
  "query.err.empty_cond": "condición vacía",
  "query.err.expect_assign": "se esperaba “campo=valor”",
@@ -51,5 +51,6 @@
  "query.n.opening": {"one": "# hueco", "other": "# huecos"},
  "query.n.curtain": {"one": "# muro cortina", "other": "# muros cortina"},
  "query.n.floor": {"one": "# suelo", "other": "# suelos"},
- "query.n.room": {"one": "# habitación", "other": "# habitaciones"}
+ "query.n.room": {"one": "# habitación", "other": "# habitaciones"},
+ "query.err.no_material": "No hay ningún material «{name}»: se renombró o se eliminó."
 }

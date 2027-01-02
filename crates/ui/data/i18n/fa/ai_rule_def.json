@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "بازشو {0} میلی‌متر و نوع آن {1} میلی‌متر است",
  "ai.check.more": "{0} یافتهٔ بیشتر از این قاعده فهرست نشده است",
  "ai.check.integrity": "داده‌های خراب در {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "حرکت بررسی نشده است: {a}؛ فرمول آن مسیر حرکت را محدود نمی‌کند",
  "ai.check.motion_blocked": "حرکت مسدود است: {a} × {b}",
  "ai.check.room_above_storey": "ارتفاع اتاق {0} متر در طبقه‌ای به ارتفاع {1} متر است",
+ "ai.check.stair_headroom_blocked": "{0} پله را بدون بازشو پوشانده است: ارتفاع بالاسری کافی نیست",
  "ai.check.stair_no_arrival": "پله به جایی بدون کف می‌رسد: نزدیک‌ترین کف {0} متر فاصله دارد",
  "ai.check.wall_in_opening": "یک دیوار درون {0} تمام می‌شود",
  "ai.check.grid_clear": "محور {0} از هیچ دیوار یا ستونی نمی‌گذرد",

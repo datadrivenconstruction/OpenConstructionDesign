@@ -12,5 +12,6 @@
  "area_scheme.empty": "이 레벨에는 아직 영역이 없습니다. 첫 영역을 그리세요.",
  "hint.scheme_area.first": "영역 윤곽의 첫 점",
  "hint.scheme_area.pick": "닫힌 벽 안쪽을 클릭하여 영역 만들기",
- "tool.scheme_area": "계획의 영역"
+ "tool.scheme_area": "계획의 영역",
+ "area_scheme.not_counted": "제외 (중정, 보이드)"
 }

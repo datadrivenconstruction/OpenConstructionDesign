@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "A ler o ficheiro",
  "job.stage.check": "A verificar o projeto",
+ "job.stage.requant": "Recalculando quantidades",
  "job.stage.done": "Concluído",
  "job.kind.wall": "Paredes",
  "job.kind.opening": "Portas e janelas",

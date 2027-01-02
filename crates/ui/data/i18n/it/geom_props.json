@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Facciate continue",
  "geom_props.kind.stair": "Scale",
  "geom_props.kind.railing": "Parapetti",
- "geom_props.kind.mep_run": "Tracciati MEP",
+ "geom_props.kind.mep_run": "Tratte MEP",
  "geom_props.kind.room": "Locali",
  "geom_props.kind.mesh": "Elementi importati",
  "geom_props.kind.mass": "Masse",

@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "En attente derrière la tâche en cours : {n}",
- "import_queue.queue_full": "La file d’attente est pleine, {n} fichiers n’ont pas été ajoutés",
+ "import_queue.queue_full": "La file d’attente est pleine, {n} fichiers n’ont pas été ajoutés. Ajoutez le reste une fois ceux-ci importés.",
  "import_queue.changed": "{name} a été modifié après la création de ce projet. Le projet précédent a été ouvert.",
  "import_queue.import_again": "Réimporter",
  "import_queue.kept": "L’import terminé est conservé",

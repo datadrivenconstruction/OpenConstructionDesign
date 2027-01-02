@@ -216,6 +216,34 @@ fn join_matches_the_join_tool_and_switch_and_unjoin_follow_it() {
     assert_eq!(live_hash(&ed.model), before);
 }
 
+#[test]
+fn one_wall_makes_the_pieces_of_a_divided_wall_one() {
+    let (mut ed, [a, _, c]) = fixture();
+    ed.model.split_wall_at(c, (1.0, 10.0)).unwrap();
+    let pieces: Vec<i64> = {
+        let mut q = ed.model.sql().prepare("SELECT id FROM wall WHERE ay=10 AND by=10 ORDER BY ax").unwrap();
+        let ids = q.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+        ids
+    };
+    assert_eq!(pieces.len(), 2);
+    let call = |ids: &[i64]| {
+        tool("join_elements", json!({"title": "One", "target": target(ids), "action": "one_wall"}))
+    };
+    let (_s, provider) = run(&mut ed, vec![call(&[a, pieces[1]])]);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "walls of two lines: {}", results[0].0);
+    let (mut s, provider) = run(&mut ed, vec![call(&pieces)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    let ends: Vec<[f64; 2]> = {
+        let mut q = ed.model.sql().prepare("SELECT ax, bx FROM wall WHERE ay=10 AND by=10").unwrap();
+        let rows = q.query_map([], |r| Ok([r.get(0)?, r.get(1)?])).unwrap().map(|x| x.unwrap()).collect();
+        rows
+    };
+    assert_eq!(ends, [[0.0, 4.0]]);
+}
+
 fn code_of(text: &str) -> ErrorCode {
     assert!(text.starts_with("{\"untrusted\":\"data\""), "{text}");
     registry::error_of(&ToolOutcome::error(text)).expect("an error").code

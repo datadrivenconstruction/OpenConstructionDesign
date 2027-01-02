@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Raporu dışa aktar…",
  "req.exported": "Rapor kaydedildi",
- "req.failed": "Denetim çalıştırılamadı.",
+ "req.failed": "Denetim çalıştırılamadı. Yeniden deneyin; yinelenirse Yardım menüsünden bildirin.",
  "req.fix": "Düzeltme taslağı oluştur ({n})",
  "req.fix_prompt": "{n} değer bilgi gereksinimlerini karşılamıyor ve otomatik düzeltmesi var. check_requirements aracını çalıştır, düzeltilebilir bulgular için apply_fix taslağı hazırla, geri kalanları elle yapılacak iş olarak listele. Elemanlar: {els}",
  "req.fix_tip": "Yapay zeka asistanı otomatik düzeltmeleri taslak olarak hazırlar; kartı uygulayana kadar hiçbir şey değişmez",

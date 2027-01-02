@@ -1,5 +1,6 @@
 {
  "elem.panel_select_wall": "تحديد الجدار",
  "cmd.elem.panel_select_wall": "تحديد الجدار",
+ "cmd.elem.show_subject": "إظهار",
  "elem.left_in_place": "تُرك في مكانه: {kinds}. اللوحة تتبع جدارها؛ الكتل والتعليقات تُحذف تلقائيًا."
 }

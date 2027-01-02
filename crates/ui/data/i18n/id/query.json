@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "field \"{key}\" tidak dapat diubah pada elemen yang dipilih",
+ "query.err.cannot_change": "field \"{key}\" tidak dapat diubah pada elemen yang dipilih. Pilih bidang lain.",
  "query.err.div0": "pembagian dengan nol",
  "query.err.empty_cond": "kondisi kosong",
  "query.err.expect_assign": "diharapkan \"field=value\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ruangan",
   "other": "# ruangan"
- }
+ },
+ "query.err.no_material": "Tidak ada material \"{name}\": namanya diganti atau sudah dihapus."
 }

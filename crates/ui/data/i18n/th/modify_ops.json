@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "ผนังที่คัดลอกโดยไม่ยึดกับหลังคา พื้น หรือระดับ คงความสูงเดิม: {n}",
+ "modify_ops.loose_group": "สำเนาของกลุ่ม {name} เป็นองค์ประกอบแยก ไม่ใช่กลุ่ม: ส่วนที่เป็นขององค์ประกอบที่ไม่ได้คัดลอกด้วย เช่น บัวที่พาดผ่านผนังอื่น ไม่ได้ถูกคัดลอก",
  "modify_ops.op.done": "{op}: เสร็จแล้ว",
+ "modify_ops.loose_copies": "กลุ่ม {name}: ประตูและหน้าต่างใหม่เป็นองค์ประกอบแยก แก้ไขกลุ่มเพื่อเพิ่มเข้าไป",
  "modify_ops.op.failed": "ยังไม่ได้นำการดำเนินการไปใช้: {why}",
  "modify_ops.op.select_first": "เลือกองค์ประกอบก่อน",
  "modify_ops.op.nothing_selected": "ยังไม่ได้เลือกอะไร",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "เลือกผนังม่าน",
  "modify_ops.con.refused": "ยกเลิกการแก้ไข: {why} ลบการล็อก (คลิกป้ายของมัน) หรือเปลี่ยนค่า",
  "modify_ops.con.breaks": "การแก้ไขทำให้ข้อจำกัดไม่ถูกต้อง",
+ "modify_ops.con.needs_straight": "“{rule}” ต้องใช้เส้นตรง แต่ {line} จะกลายเป็นส่วนโค้ง",
+ "modify_ops.con.would_collapse": "{line} จะไม่มีความยาวเหลือ",
  "modify_ops.con.added": "{title}: เพิ่มแล้ว",
  "modify_ops.con.removed": "ลบข้อจำกัดแล้ว",
  "modify_ops.con.lock_length": "ล็อกความยาว",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "จุดตัดอยู่ที่ปลาย: เลือกจุดบนเส้น",
  "modify_ops.line.bend": "จุดตัดอยู่ที่ข้อพับหรือส่วนแนวตั้ง",
  "modify_ops.line.mep_joined": "ปลายนี้เชื่อมกับเส้นทาง {what}: แยกออกก่อน",
- "modify_ops.line.mep_tap": "เส้นทาง {what} แตกแขนงจากส่วนที่จะถูกลบ"
+ "modify_ops.line.mep_tap": "เส้นทาง {what} แตกแขนงจากส่วนที่จะถูกลบ",
+ "modify_ops.line.unite_line": "{what}: ไม่ได้อยู่บนเส้นหรือวงกลมเดียวกับชิ้นแรก",
+ "modify_ops.line.unite_overlap": "{what}: ซ้อนทับชิ้นอื่นหรืออยู่ระหว่างชิ้นเหล่านั้น",
+ "modify_ops.line.unite_circle": "เมื่อรวมกันชิ้นส่วนจะปิดวงกลม",
+ "modify_ops.line.unite_type": "{what}: ชนิดผนังต่างกัน",
+ "modify_ops.line.unite_height": "{what}: ชั้น ฐาน หรือความสูงต่างกัน",
+ "modify_ops.line.unite_side": "{what}: เส้นตำแหน่งหรือความเอียงต่างกัน หรือชั้นวัสดุกลับด้าน",
+ "modify_ops.line.unite_top": "{what}: ขอบบนหรือรูปด้านมีรูปร่างหรือการยึดต่างกัน",
+ "modify_ops.line.unite_state": "{what}: อยู่ในช่วงงาน ทางเลือก หรือกลุ่มอื่น",
+ "modify_ops.line.unite_carries": "{what}: เหล็กเสริม น้ำหนักบรรทุก ฐานราก หรือบัวต่างกัน",
+ "modify_ops.level_ended": "คำสั่งสิ้นสุดลงเพราะขณะนี้ระดับอื่นใช้งานอยู่"
 }

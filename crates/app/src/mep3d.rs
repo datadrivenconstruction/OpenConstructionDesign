@@ -8,6 +8,7 @@
 //! not by list position), in the upper range; unchanged meshes are the same `Arc`s, so GPU chunks
 //! and the scene index recompute only what was touched.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::{Editor, OpFn, Sel};
@@ -29,6 +30,14 @@ use web_time::Instant;
 use crate::scene_ids::SPAN;
 pub use crate::scene_ids::{ARCH_BASE, COMP_BASE, MEP_BASE};
 const COMP_RGB: [u8; 3] = [172, 164, 150];
+
+/// Colour of a part of a run: the insulation and the lining a calmer tone of the system's.
+pub(crate) fn part_rgb(part: &MepPart, system: [u8; 3]) -> [u8; 3] {
+    match part {
+        MepPart::Insulation | MepPart::Lining => ddc_model::jacket_rgb(system),
+        _ => system,
+    }
+}
 
 /// Tables whose edits do not change the architectural part of the 3D scene.
 pub(crate) const NON_ARCH: &[&str] = &[
@@ -328,6 +337,20 @@ impl Big {
             _ => None,
         };
         built.or_else(|| self.cached.get(&e).copied())
+    }
+
+    /// Bounds of the runs `ids` that stand on other levels, in the scene's frame.
+    pub(crate) fn far_run_boxes(&self, ids: &HashSet<i64>) -> Vec<Aabb> {
+        let mut by: HashMap<i64, Aabb> = HashMap::new();
+        for (sys, (bodies, _, of)) in self.mep_src.iter().filter(|_| !ids.is_empty()) {
+            let Some((meshes, boxes)) = self.mep.get(sys) else { continue };
+            for ((m, b), i) in meshes.iter().zip(boxes).zip(of) {
+                if m.element == OTHER_LEVEL && !b.is_empty() && ids.contains(&bodies[*i].run) {
+                    by.entry(bodies[*i].run).or_insert(Aabb::EMPTY).union(b);
+                }
+            }
+        }
+        by.into_values().collect()
     }
 
     /// Plan outlines: a run is strips along axis segments, a component is a 0.3 m square.
@@ -631,7 +654,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
         // texture frames of the walls follow the stable numbers just given
         let _span = ddc_model::perf::span("compose.anchor");
         let slots = &big.aslots;
-        crate::mat_anchor::publish(ed, |id| {
+        crate::mat_anchor::publish(ed, big.storeys.anchors(), |id| {
             slots
                 .of
                 .get(&Sel::Wall(id))
@@ -735,8 +758,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
                 } else {
                     OTHER_LEVEL
                 };
-                let shell = matches!(b.part, MepPart::Insulation | MepPart::Lining);
-                let tag = with_cat(tag_rgb(ri.color, shell), cat_index("mep"));
+                let tag = with_cat(tag_rgb(part_rgb(&b.part, ri.color), false), cat_index("mep"));
                 match prior.remove(&i).filter(|(m, _)| m.element == element && m.tag == tag) {
                     Some((m, bx)) => {
                         tm.mep_meshes_kept += 1;
@@ -900,19 +922,27 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
     }
     let mut groups = vec![vec![]; cs.meshes.len()];
     let mut colours: HashMap<String, [u8; 3]> = HashMap::new();
-    let mut roles: HashMap<i64, u8> = HashMap::new();
+    let mut roles: HashMap<i64, (u8, Option<Dress>)> = HashMap::new();
+    let mut dressed: HashMap<Dress, Option<[u8; 3]>> = HashMap::new();
     for (k, out) in groups.iter_mut().enumerate() {
         if !used[k] {
             continue;
         }
-        let mut rgb_of = |n: &str| comp_rgb(m, n, &mut colours);
         // a placement on another level has no element to ask: its tag says what it is
-        let cat = *roles.entry(fam[k]).or_insert_with(|| {
-            match m.family(fam[k]).map_or(Role::Building, |f| Role::of_family(&f)) {
+        let (cat, dress) = *roles.entry(fam[k]).or_insert_with(|| {
+            let f = m.family(fam[k]).ok();
+            let cat = match f.as_ref().map_or(Role::Building, Role::of_family) {
                 Role::Building => cat_index("other"),
                 r => cat_of_role(r),
-            }
+            };
+            (cat, f.as_ref().and_then(dress_of))
         });
+        let mut rgb_of = |n: &str| {
+            let plain = dress.filter(|_| n.trim().eq_ignore_ascii_case("steel"));
+            plain
+                .and_then(|d| *dressed.entry(d).or_insert_with(|| dress_rgb(m, n, d)))
+                .unwrap_or_else(|| comp_rgb(m, n, &mut colours))
+        };
         let mark = |mut v: Vec<SceneMesh>| {
             v.iter_mut().for_each(|x| x.tag = with_cat(x.tag, cat));
             v
@@ -946,6 +976,34 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
     Some(CompSrc { head, plants, insts, groups, simplified: cs.simplified.clone() })
 }
 
+fn comp_matrix(r: &[f64; 12], origin: SceneOrigin) -> Mat4 {
+    let f = |k: usize| r[k] as f32;
+    Mat4::from_cols(
+        Vec4::new(f(0), f(4), f(8), 0.0),
+        Vec4::new(f(1), f(5), f(9), 0.0),
+        Vec4::new(f(2), f(6), f(10), 0.0),
+        origin.to_scene([r[3], r[7], r[11]]).extend(1.0),
+    )
+}
+
+/// Bodies of the last scene that carry [`OTHER_LEVEL`] and so do not say what they are.
+impl Big {
+    /// Network bodies of other levels: address and run.
+    pub(crate) fn runs_away(&self) -> impl Iterator<Item = (usize, Sel)> + '_ {
+        let all = self.mep.iter().filter_map(move |(s, (m, _))| Some((m, self.mep_src.get(s)?)));
+        all.flat_map(|(m, (bodies, _, of))| {
+            let off = m.iter().zip(of).filter(|(m, _)| m.element == OTHER_LEVEL);
+            off.filter_map(move |(m, i)| Some((Arc::as_ptr(m) as usize, Sel::Mep(bodies.get(*i)?.run))))
+        })
+    }
+
+    /// Places of the components of other levels that pass `want`.
+    pub(crate) fn comps_away<'a>(&'a self, origin: SceneOrigin, want: impl Fn(i64) -> bool + 'a) -> impl Iterator<Item = Mat4> + 'a {
+        let all = self.comp_src.iter().flat_map(|s| &s.insts);
+        all.filter(move |(id, ..)| !self.comp_at.contains_key(id) && want(*id)).map(move |(_, _, r)| comp_matrix(r, origin))
+    }
+}
+
 /// Components placed for `level`: a group per shared mesh, placements are matrices with
 /// elevation from the level; only this level's components carry their own numbers, and with
 /// `one` (a one-level scene) only they are placed.
@@ -968,13 +1026,7 @@ fn comp_place(
         if one && !here.contains(id) {
             continue;
         }
-        let f = |k: usize| r[k] as f32;
-        let mtx = Mat4::from_cols(
-            Vec4::new(f(0), f(4), f(8), 0.0),
-            Vec4::new(f(1), f(5), f(9), 0.0),
-            Vec4::new(f(2), f(6), f(10), 0.0),
-            origin.to_scene([r[3], r[7], r[11]]).extend(1.0),
-        );
+        let mtx = comp_matrix(r, origin);
         let element = if here.contains(id) {
             at.insert(*id, v2(r[3], r[7]));
             COMP_BASE + slots.get(*id)
@@ -1001,6 +1053,40 @@ const PLANT_SCREEN: [f32; 4] = [120.0, 50.0, 20.0, 0.0];
 
 pub fn plant_screen(levels: usize) -> Vec<f32> {
     PLANT_SCREEN[PLANT_SCREEN.len().saturating_sub(levels)..].to_vec()
+}
+
+/// The coat of a services component that is only said to be of steel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Dress {
+    /// Pumps, boilers, vessels.
+    Machine,
+    /// Valves, flanges and fittings of pipes.
+    Fitting,
+}
+
+fn dress_of(f: &ddc_geom::component::Family) -> Option<Dress> {
+    use ddc_geom::component::Category;
+    if Role::of_family(f) != Role::Service {
+        return None;
+    }
+    let class = f.ifc.0.to_ascii_lowercase();
+    match f.category {
+        _ if class.contains("valve") => Some(Dress::Fitting),
+        Category::PipeFitting => Some(Dress::Fitting),
+        Category::Equipment | Category::Generic => Some(Dress::Machine),
+        _ => None,
+    }
+}
+
+/// Colour of plain steel under the coat; none where the project gives steel a colour of its own.
+fn dress_rgb(m: &Model, material: &str, d: Dress) -> Option<[u8; 3]> {
+    let r = m.material_look(material).ok().flatten().filter(|r| r.rgb == r.look.rgb && r.metallic > 0.0)?;
+    let rgb: u32 = match d {
+        Dress::Machine => 0x6F8A9A,
+        Dress::Fitting => 0x666C72,
+    };
+    crate::mat_tex::note_part(&ddc_model::material_look::Resolved { rgb, metallic: 0.0, roughness: 0.5, ..r });
+    Some([(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8])
 }
 
 /// Display colour of a component material: its row colour over its library look (equipment
@@ -1299,13 +1385,14 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         crate::elem::mep::run_rows(ui, ed, id);
         crate::mep_panel::joined(ui, ed, id);
         crate::mep_panel::sizing(ui, ed, id, &spec);
+        crate::mep_panel::whole_line(ui, ed, id, &spec);
     }
     if let Some(sid) = to_system.filter(|s| *s != spec.system) {
         ed.big.edit = None;
         ed.status = Some(crate::mep_panel::set_system(ed, id, sid));
     }
     if let Some(e) = refused {
-        ed.status = Some(t("mep3d.not_changed").replace("{e}", &e));
+        ed.status = Some(t("mep3d.not_changed").replace("{e}", &e.in_words()));
     }
     if let Some(s) = commit {
         ed.big.edit = None;
@@ -1809,11 +1896,13 @@ mod tests {
             .iter()
             .filter(|m| (a..b).contains(&m.element))
             .collect();
-        assert!(
-            parts.iter().any(|m| ddc_render::is_translucent(m.tag)),
-            "insulation shell"
-        );
-        assert!(parts.iter().any(|m| !ddc_render::is_translucent(m.tag)));
+        let system = ed.model.mep_run_info().unwrap()[&main].color;
+        let rgb = |c: [u8; 3]| with_cat(tag_rgb(c, false), cat_index("mep"));
+        let (pipe, jacket) = (rgb(system), rgb(ddc_model::jacket_rgb(system)));
+        assert_ne!(pipe, jacket);
+        assert!(parts.iter().any(|m| m.tag == jacket), "a solid jacket over the run");
+        assert!(parts.iter().any(|m| m.tag == pipe));
+        assert!(parts.iter().all(|m| !ddc_render::is_translucent(m.tag)));
         let mep = MEP_BASE..MEP_BASE + SPAN;
         assert!(
             sc.meshes
@@ -1839,7 +1928,7 @@ mod tests {
         let wide = |sc: &Scene| {
             sc.meshes
                 .iter()
-                .filter(|m| m.element == a && !ddc_render::is_translucent(m.tag))
+                .filter(|m| m.element == a && m.tag == pipe)
                 .flat_map(|m| m.positions.iter())
                 .map(|p| p[0])
                 .fold(f32::MIN, f32::max)
@@ -2003,6 +2092,56 @@ mod tests {
         ed.big = live;
     }
 
+    /// Runs, equipment and the family in a door hide and isolate while another level is active.
+    #[test]
+    fn services_and_families_of_another_level_hide_and_isolate() {
+        use crate::edit3d::scene3d::{compose_with, filter_all, Cache};
+        use crate::isolate::{Temp, Vis};
+        let mut ed = Editor::new_in_memory().unwrap();
+        demo(&mut ed).unwrap();
+        let low = ed.level;
+        let mut put = |name: &str, x: f64| {
+            let fam = ed.model.load_library_family(name).unwrap();
+            let t = ed.model.comp_types(fam).unwrap()[0].0;
+            ed.model.add_component(&ddc_model::CompSpec::at(low, t, x, 4.0)).unwrap()
+        };
+        let table = put("Table", 3.0);
+        ed.reload().unwrap();
+        let run = Sel::Mep(*ed.model.mep_run_info().unwrap().keys().min().unwrap());
+        let wall = ed.walls[0].id;
+        let fam = ed.model.load_family(&ddc_geom::component::gen::window(ddc_geom::component::gen::WindowKind::Fixed)).unwrap();
+        let ctype = ed.model.comp_types(fam).unwrap()[0].0;
+        let (door, leaf) = ed.model.add_opening_component(wall, ctype, 3.0, ddc_model::Swing::default()).unwrap();
+        ed.level = ed.model.add_level("Up", 6.0).unwrap();
+        ed.reload().unwrap();
+        let mut c = Cache::default();
+        // network bodies and placed families of the level below
+        let mut left = |vis: &Vis| {
+            let (sc, ts) = compose_with(&mut ed, &mut c);
+            let f = filter_all(vis, &ed, sc, &ts, &c);
+            let mep = cat_index("mep");
+            let cats = crate::view3d::scene::categories(&ed, &f);
+            let runs = f.meshes.iter().zip(&cats).filter(|(m, c)| m.element == OTHER_LEVEL && **c == mep).count();
+            let places: HashSet<[u32; 16]> = f.instanced.iter().flat_map(|g| g.inst.iter()).map(|i| crate::isolate::Apart::place(&i.m)).collect();
+            (runs, places.len())
+        };
+        let mut vis = Vis::default();
+        let (runs, places) = left(&vis);
+        assert!(runs > 1 && places >= 2, "{runs} runs, {places} places");
+        vis.hide(&[run]);
+        let (r, p) = left(&vis);
+        assert!(r < runs && p == places, "a hidden run stays hidden: {r} of {runs}, {p} of {places}");
+        for (what, s) in [("the equipment", Sel::Comp(table)), ("the family itself", Sel::Comp(leaf)), ("its door", Sel::Opening(door)), ("its wall", Sel::Wall(wall))] {
+            let mut vis = Vis::default();
+            vis.hide(&[s]);
+            assert_eq!(left(&vis), (runs, places - 1), "{what} is hidden");
+            vis.temp = Temp::Isolate([s].into());
+            assert_eq!(left(&vis), (0, 1), "{what} is isolated");
+        }
+        vis.temp = Temp::Isolate([run].into());
+        assert_eq!(left(&vis), (runs - r, 0), "the run is isolated");
+    }
+
     #[test]
     fn a_component_material_without_a_row_colour_takes_its_library_look() {
         let m = Model::open(":memory:").unwrap();
@@ -2013,6 +2152,27 @@ mod tests {
         assert_ne!(comp_rgb(&m, "Hedge", &mut cache), comp_rgb(&m, "Galvanised steel", &mut cache));
         assert_eq!(comp_rgb(&m, "", &mut cache), COMP_RGB);
         assert_eq!(comp_rgb(&m, "XYZ", &mut cache), COMP_RGB, "no look, the common tone");
+    }
+
+    /// Pumps, valves and plain steel parts of one plant have three colours, and a colour given to
+    /// steel in the project goes before all of them.
+    #[test]
+    fn a_pump_a_valve_and_a_bracket_of_steel_are_told_apart() {
+        let family = |name: &str, head: &str| {
+            ddc_geom::component::Family::parse(&format!("ddcf 4\nfamily {name}\n{head}\nextrude Body rect(0, 0, 200mm, 200mm) z(0, 200mm)\n")).unwrap()
+        };
+        let pump = family("PumpA", "category equipment\nifc IfcPump");
+        let valve = family("ValveA", "category pipe_fitting\nifc IfcValve");
+        let bracket = family("BracketA", "category generic");
+        assert_eq!([&pump, &valve, &bracket].map(dress_of), [Some(Dress::Machine), Some(Dress::Fitting), None]);
+        let mut m = Model::open(":memory:").unwrap();
+        let steel = comp_rgb(&m, "Steel", &mut HashMap::new());
+        let (a, b) = (dress_rgb(&m, "Steel", Dress::Machine).unwrap(), dress_rgb(&m, "Steel", Dress::Fitting).unwrap());
+        let far = |x: [u8; 3], y: [u8; 3]| (0..3).map(|k| x[k].abs_diff(y[k])).max().unwrap();
+        assert!(far(a, b) > 24 && far(a, steel) > 24 && far(b, steel) > 24, "{a:?} {b:?} {steel:?}");
+        let own = ddc_model::MaterialSpec { color: Some(0x00AA33), ..ddc_model::material_defaults("Steel") };
+        m.set_material("Steel", &own).unwrap();
+        assert_eq!(dress_rgb(&m, "Steel", Dress::Machine), None);
     }
 
     #[test]

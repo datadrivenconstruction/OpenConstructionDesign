@@ -1633,7 +1633,7 @@ fn no_line_runs_through_a_tag_or_a_figure() {
                     continue;
                 }
                 for g in pts.windows(2) {
-                    assert!(!super::declutter::crosses(&(g[0], g[1]), b), "sheet {id}: a line of layer {layer} runs through {s:?}");
+                    assert!(!super::declutter::crosses(&(g[0], g[1]), b), "sheet {id}: a line of layer {layer} {g:?} runs through {s:?} {b:?}");
                 }
             }
         }

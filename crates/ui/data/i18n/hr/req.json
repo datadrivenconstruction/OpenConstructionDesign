@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Izvezi izvješće…",
  "req.exported": "Izvješće spremljeno",
- "req.failed": "Provjera se nije mogla pokrenuti.",
+ "req.failed": "Provjera se nije mogla pokrenuti. Pokušajte ponovno; ako se ponovi, prijavite iz Pomoći.",
  "req.fix": "Stvori nacrt ispravka ({n})",
  "req.fix_prompt": "{n} vrijednosti ne zadovoljavaju zahtjeve podataka i imaju automatski ispravak. Pokreni check_requirements, pripremi nacrt apply_fix za ispravljive nalaze i navedi ostale za ručni rad. Elementi: {els}",
  "req.fix_tip": "AI asistent priprema automatske ispravke; ništa se ne mijenja dok ne primijeniš karticu",

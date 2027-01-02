@@ -11,5 +11,6 @@
  "text_style.bad_number": "Maglagay ng numero mula {min} hanggang {max}",
  "text_style.tip.next_ring": "Isara ang contour na ito at magsimula ng isa pa sa parehong region",
  "text_style.tip.edit_text": "I-edit ang text sa lugar",
- "text_style.tip.add_leader": "Magdagdag ng leader line sa text na ito"
+ "text_style.tip.add_leader": "Magdagdag ng leader line sa text na ito",
+ "text_style.tip.drop_leader": "Mag-alis ng leader line sa text na ito"
 }

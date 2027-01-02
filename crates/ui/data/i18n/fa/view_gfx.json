@@ -191,5 +191,7 @@
  "view_props.template_tip": "الگو برخی ویژگی‌ها را کنترل می‌کند: به‌صورت «(الگو)» نمایش داده می‌شوند و در الگو تغییر می‌کنند",
  "view_props.by_template": "{value} (الگو)",
  "view_props.refused": "ویژگی‌های نما تغییر نکرد: {why}",
- "view_gfx.cat.group": "گروه‌ها"
+ "view_gfx.cat.group": "گروه‌ها",
+ "view_gfx.tpl.save_first": "ابتدا الگو را ذخیره کنید: تغییرات ذخیره‌نشده دارد.",
+ "view_gfx.tpl.applied_locked": "اعمال شد. نماهایی که تنظیمات قفل‌شده با الگوی پیوندی را نگه داشتند: {n}."
 }

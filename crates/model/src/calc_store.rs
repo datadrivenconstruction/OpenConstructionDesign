@@ -387,7 +387,8 @@ pub fn check_override(db: &Connection, o: &AnOverride) -> Result<(), Error> {
         }
         ('m', "material") => {
             let name = v.get("name").and_then(J::as_str).unwrap_or("");
-            if crate::materials::row_id(db, name)?.is_none() {
+            // a material only elements name has no row yet
+            if !crate::materials::known(db, name)? {
                 return bad(f, "no such material");
             }
         }

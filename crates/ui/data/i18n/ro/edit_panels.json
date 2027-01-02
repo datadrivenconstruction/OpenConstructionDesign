@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · straturile {a}/{b} trec prin{node}",
  "edit_panels.we.node": " · nod al {n} pereți",
  "edit_panels.we.enter_number": "introduceți un număr",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioritate {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioritate {pr}{core}",
  "edit_panels.we.core": " · miez",
- "edit_panels.we.totals": "Retur la deschideri: {wrap}\nProiecții: {add} m³\nCanale pe strat: {cut}{layers}",
+ "edit_panels.we.totals": "Retur la deschideri: {wrap}\nProiecții: {add}\nCanale pe strat: {cut}{layers}",
  "edit_panels.sv.section": "Secțiune",
  "edit_panels.sv.elevation": "Elevație",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "indicați mai întâi punctul de început",
  "edit_panels.dim.min_refs": "indicați cel puțin două referințe",
  "edit_panels.dim.no_wall": "această axă nu intersectează niciun perete drept, iar cota are nevoie de unul pentru fixare",
+ "edit_panels.dim.angle_lines": "un unghi cere doi pereți drepți care nu sunt paraleli",
  "edit_panels.dim.fail": "cota nu a fost creată: {e}",
  "edit_panels.sec.added_grips": "„{name}” adăugată: trageți săgeata pentru a întoarce partea și muchia întreruptă pentru a stabili adâncimea"
 }

@@ -12,7 +12,7 @@ use crate::selection::{in_box, BoxMode};
 use crate::shell::EditorApp;
 use crate::wall_tool::{Event, Mode};
 use ddc_geom::v2;
-use ddc_model::Model;
+use ddc_model::{Model, TagCat, WallSpec};
 use serde_json::{json, Value};
 use web_time::Instant;
 
@@ -165,6 +165,31 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     let ifc_mb = std::fs::metadata(&ifc).unwrap().len() as f64 / 1e6;
     assert!(ifc_mb > 0.0, "empty IFC");
 
+    // one wall drawn beside the building, and the doors and windows of the middle storey tagged
+    let lv = levels[levels.len() / 2];
+    let beside = WallSpec { a: (-20.0, 0.0), b: (-20.0, 5.0), level: lv, base_offset: 0.0, height: 3.2, wall_type: ty.0, offset0: None };
+    let add_wall: Vec<f64> = (0..reps)
+        .map(|_| {
+            let t = Instant::now();
+            ed.model.add_wall(&beside).unwrap();
+            let d = ms(t);
+            ed.model.undo().unwrap();
+            d
+        })
+        .collect();
+    let t = Instant::now();
+    let tags = ed.model.tag_all(lv, &[TagCat::Door, TagCat::Window], false).unwrap().len();
+    let tag_place_ms = ms(t);
+    let tag_show: Vec<f64> = (0..reps)
+        .map(|_| {
+            let t = Instant::now();
+            assert_eq!(ed.model.tags(lv).unwrap().len(), tags);
+            ms(t)
+        })
+        .collect();
+    assert!(tags > 0, "nothing tagged");
+    phase("tags", t0);
+
     drop(host);
     let _ = std::fs::remove_dir_all(&dir);
     json!({
@@ -176,6 +201,8 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
         "plan_regen_ms": r2(median(regen)),
         "select_click_ms": r2(median(click)), "select_box_ms": r2(median(boxed)),
         "ifc_export_ms": r2(ifc_export_ms), "ifc_mb": r2(ifc_mb),
+        "wall_add_ms": r2(median(add_wall)), "tags": tags,
+        "tag_place_ms": r2(tag_place_ms), "tag_show_ms": r2(median(tag_show)),
         "peak_memory_bytes": crate::headless_file::peak_memory(),
         "calib_secs": super::budget::calib_secs(),
         "version": env!("CARGO_PKG_VERSION"),
@@ -205,7 +232,7 @@ fn scale_line_has_every_metric_on_a_small_model() {
     let line = measure(1_500, 5, 4, 2, false);
     for k in [
         "build_ms", "save_ms", "open_ms", "open_plan_ms", "plan_regen_ms", "select_click_ms", "select_box_ms",
-        "ifc_export_ms", "ifc_mb", "calib_secs",
+        "ifc_export_ms", "ifc_mb", "wall_add_ms", "tag_place_ms", "tag_show_ms", "calib_secs",
     ] {
         assert!(line[k].as_f64().is_some_and(|v| v >= 0.0), "{k} missing in {line}");
     }

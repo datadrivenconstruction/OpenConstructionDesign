@@ -191,5 +191,7 @@
  "view_props.template_tip": "Mall juhib mõningaid atribuute: need kuvatakse kujul „(mall)“ ja neid muudetakse mallis",
  "view_props.by_template": "{value} (mall)",
  "view_props.refused": "Vaate atribuute ei muudetud: {why}",
- "view_gfx.cat.group": "Rühmad"
+ "view_gfx.cat.group": "Rühmad",
+ "view_gfx.tpl.save_first": "Salvesta esmalt mall: sellel on salvestamata muudatusi.",
+ "view_gfx.tpl.applied_locked": "Rakendatud. Vaateid, kus lingitud malli lukustatud seaded jäid alles: {n}."
 }

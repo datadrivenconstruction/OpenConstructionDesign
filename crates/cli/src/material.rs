@@ -158,7 +158,9 @@ fn work(a: &Args) -> Result<(Option<String>, Vec<String>, String), String> {
         return Ok((None, vec![], list(&loaded.model, a.name.as_deref())?));
     };
     let name = a.name.as_deref().unwrap_or_default();
+    let work = ddc_model::tool_steps::ToolWork::begin(&loaded.model).map_err(|e| e.to_string())?;
     apply(&mut loaded.model, name, a)?;
+    work.end(&loaded.model, false).map_err(|e| e.to_string())?;
     let text = list(&loaded.model, Some(name))?;
     let warnings = crate::run::save(&mut loaded.model, out, a.force)?;
     Ok((Some(out.to_string_lossy().into_owned()), warnings, text))

@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} indirme klasörünüzde. Saklayın: bu dosya projenizdir.",
+ "web_files.saved": "{name} indirilmek üzere tarayıcıya verildi. Dosyayı saklayın: projeniz odur.",
  "web_files.opened": "Açıldı: {name}",
  "web_files.read_failed": "{name} okunamadı: {why}",
  "web_files.too_big": "{name} {size} MB, tarayıcı en fazla {max} MB alır. Masaüstü programında açın.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Projeden yeni bir IFC dosyası yazılır. Özgün dosyada olup bu projede olmayanlar bu dosyada yer almaz.",
  "web_files.original.missing": "Sayfanın elinde özgün {name} dosyası yok. Dosyayı seçin, değişiklikleriniz ona yazılsın.",
  "web_files.original.other": "{name} bu projenin açıldığı dosya değil veya o zamandan beri değişmiş.",
- "web_files.original.cannot": "Bu değişiklikler {name} dosyasına yazılamaz."
+ "web_files.original.cannot": "Bu değişiklikler {name} dosyasına yazılamaz. Onları yeni bir dosya olarak kaydedin.",
+ "web_files.only_desktop": "Masaüstü programında. İndirmek için tıklayın.",
+ "web_files.only_desktop_ribbon": "Masaüstü programında."
 }
