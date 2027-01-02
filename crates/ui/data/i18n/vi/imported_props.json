@@ -19,6 +19,6 @@
  "imported_props.done": "Đã đặt {key} cho {n} phần tử",
  "imported_props.err.name": "Tên thuộc tính trống: chưa ghi gì",
  "imported_props.err.number": "“{text}” không phải là số hữu hạn: chưa ghi gì",
- "imported_props.err.locked": "Giá trị này không thể sửa ở đây",
+ "imported_props.err.locked": "Giá trị này không thể sửa ở đây. Hãy đổi trong tệp nguồn.",
  "imported_props.err.failed": "Chưa ghi được thuộc tính: {error}"
 }

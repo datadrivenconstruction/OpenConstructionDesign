@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI-agentåtkomst",
+ "cmd.ai.mcp_settings": "Anslut AI-agent",
  "mcp.bar.agent": "AI-agent {name} · {n} batcher",
  "mcp.bar.auto": "Tillämpa i utkast utan att fråga",
  "mcp.bar.confirm": "Fråga även i utkast",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Av",
  "mcp.set.state_on": "Lyssnar på {addr}",
  "mcp.set.state_starting": "Startar",
- "mcp.set.title": "AI-agentåtkomst",
+ "mcp.set.title": "Anslut AI-agent",
  "mcp.set.token": "Åtkomsttoken",
  "mcp.set.token_off": "Slå på för att få en token",
  "mcp.set.status": "Läge",
  "mcp.set.access": "Åtkomst",
  "mcp.set.config": "Konfiguration",
- "mcp.set.policy": "Tillämpning"
+ "mcp.set.policy": "Tillämpning",
+ "start.connect_sub": "Låt din AI-klient göra utkast i den här modellen"
 }

@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "ڈسپلے اکائیاں مقرر کریں: میٹرک یا امپیریل (فٹ-انچ)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "کسی منظر میں ہاتھ سے چھپائی گئی چیزوں کی فہرست",
+ "api.cmd.set_view_hidden": "ایک منظر میں عناصر چھپائیں یا دوبارہ دکھائیں",
  "api.cmd.set_view_visibility": "کسی ویو میں زمرہ دکھائیں یا چھپائیں",
  "api.cmd.set_view_crop": "کسی ویو کا کراپ ریجن سیٹ کریں یا ہٹائیں",
  "api.cmd.save_view3d": "کیمرے، انداز اور سیکشن باکس کے ساتھ نام والا 3D منظر محفوظ کریں یا حذف کریں",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "تمام کنکریٹ ارکان کی سریا بندی",
  "api.cmd.size_foundations": "بوجھ اور مٹی سے کالموں اور دیواروں کے نیچے بنیادیں",
  "api.cmd.size_members": "اسپین اور بوجھ سے کالموں اور بیموں کے سیکشن",
- "api.cmd.verify_values": "AI معاون کی لکھی قدروں کو جانچا ہوا نشان زد کریں"
+ "api.cmd.verify_values": "AI معاون کی لکھی قدروں کو جانچا ہوا نشان زد کریں",
+ "api.cmd.list_unused": "غیر استعمال شدہ صاف کریں: دیوار کی اقسام، فرش کی اقسام، سیکشن اقسام، کمپوننٹ اقسام، فیملیز، مواد",
+ "api.cmd.purge_unused": "غیر استعمال شدہ صاف کریں"
 }

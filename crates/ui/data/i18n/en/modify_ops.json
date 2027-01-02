@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Walls copied without attachment to a roof, floor or level, height kept: {n}",
+ "modify_ops.loose_group": "The copy of group {name} is loose elements, not a group: a part that also belongs to elements left out, such as a moulding over other walls, was not copied",
  "modify_ops.op.done": "{op}: done",
+ "modify_ops.loose_copies": "Group {name}: the new doors and windows are loose elements. Edit the group to add them",
  "modify_ops.op.failed": "Operation not applied: {why}",
  "modify_ops.op.select_first": "Select elements first",
  "modify_ops.op.nothing_selected": "Nothing selected",
@@ -28,6 +30,15 @@
  "modify_ops.line.bend": "The cut is at a bend or on a vertical part",
  "modify_ops.line.mep_joined": "This end is joined to run {what}: detach it first",
  "modify_ops.line.mep_tap": "Run {what} branches off the part that would be removed",
+ "modify_ops.line.unite_line": "{what} does not lie on one line or one circle with the first piece",
+ "modify_ops.line.unite_overlap": "{what} overlaps the others or stands between them",
+ "modify_ops.line.unite_circle": "Together the pieces would close the circle",
+ "modify_ops.line.unite_type": "{what} has another wall type",
+ "modify_ops.line.unite_height": "{what} has another level, base or height",
+ "modify_ops.line.unite_side": "{what} has another location line or lean, or its layers run the other way",
+ "modify_ops.line.unite_top": "The top or the elevation of {what} is shaped or attached differently",
+ "modify_ops.line.unite_state": "{what} belongs to another phase, option or group",
+ "modify_ops.line.unite_carries": "{what} has other reinforcement, loads, footings or mouldings",
  "modify_ops.op.zero_axis": "The axis has zero length",
  "modify_ops.op.count_min": "Number of copies must be at least 2",
  "modify_ops.op.not_angle": "Not an angle: {text}",
@@ -41,6 +52,8 @@
  "modify_ops.bind.pick_cw": "Select a curtain wall",
  "modify_ops.con.refused": "Edit cancelled: {why}. Remove the lock (click its badge) or change the value",
  "modify_ops.con.breaks": "edit breaks constraints",
+ "modify_ops.con.needs_straight": "“{rule}” needs a straight line, but {line} would become an arc",
+ "modify_ops.con.would_collapse": "{line} would be left without length",
  "modify_ops.con.added": "{title}: added",
  "modify_ops.con.removed": "Constraint removed",
  "modify_ops.con.lock_length": "Length lock",
@@ -52,5 +65,6 @@
  "modify_ops.con.align_grid": "Align to grid line",
  "modify_ops.con.lock_dist_grid": "Lock distance to grid line",
  "modify_ops.con.level_gap": "Level spacing lock",
- "modify_ops.con.top_to_level": "Top to level"
+ "modify_ops.con.top_to_level": "Top to level",
+ "modify_ops.level_ended": "The command ended because another level is active now"
 }

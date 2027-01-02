@@ -16,7 +16,7 @@ mod ext;
 #[cfg(test)]
 mod ext_tests;
 pub use ext::{set_name, FormulaFault, ParamExt, DEFAULT_SET};
-pub(crate) use ext::{claim, derived, has_formula, migrate, settled_sql, val_table, EXT_READER};
+pub(crate) use ext::{claim, derived, has_formula, migrate, settled_sql, val_table, values_of, Book, Formulas, Pass, EXT_READER};
 
 /// Binding category -> instance table.
 pub const CATEGORIES: [(&str, &str); 18] = [
@@ -643,7 +643,6 @@ fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
     Ok(inv.then(crate::groups::rename_locks(db, &old.spec.name, name)?))
 }
 
-/// Validates and writes one value; a snapshot of the previous one goes to `inv`.
 /// A classification code held by a parameter replaces the property an import kept it in, so the
 /// element never shows two codes of one system.
 pub(crate) fn drop_shadowed(db: &Connection, name: &str, kind: &str, id: i64, mut inv: Inv) -> Result<Inv, Error> {
@@ -662,9 +661,12 @@ pub(crate) fn drop_shadowed(db: &Connection, name: &str, kind: &str, id: i64, mu
     Ok(inv)
 }
 
+/// Validates and writes one value; a snapshot of the previous one goes to `inv`. `pass` lives as
+/// long as `defs`.
 pub(crate) fn write_value(
     db: &Connection,
     defs: &[ParamDef],
+    pass: &Pass,
     s: &ParamSet,
     mut inv: Inv,
 ) -> Result<Inv, Error> {
@@ -705,7 +707,7 @@ pub(crate) fn write_value(
     let own = db
         .prepare_cached("SELECT 1 FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3")?
         .exists(params![s.param, s.kind, s.id])?;
-    match ext::settled(db, d, &s.kind, s.id, own, s.value.as_ref())? {
+    match ext::settled(db, d, (s.kind.as_str(), s.id), own, s.value.as_ref(), pass)? {
         // the computed or default value written back (an unchanged XLSX round trip)
         Some(true) => return Ok(inv),
         Some(false) => {
@@ -1013,11 +1015,11 @@ impl Model {
             return Ok(());
         }
         self.op("pparam_set", |db| {
-            let defs = load_defs(db)?;
+            let (defs, pass) = (load_defs(db)?, Pass::default());
             let mut inv = Inv::default();
             // inverse commands in reverse order: a repeated cell rolls back to the original
             for s in sets {
-                inv = write_value(db, &defs, s, Inv::default())?.then(inv);
+                inv = write_value(db, &defs, &pass, s, Inv::default())?.then(inv);
             }
             Ok(((), sets[0].id, inv))
         })
@@ -1030,7 +1032,7 @@ impl Model {
         if ext::has(&self.db, param)? {
             let on_type = TYPE_OF.iter().any(|t| t.1 == kind);
             if d.spec.per_type == on_type {
-                return Ok(ext::value(&self.db, param, kind, id)?.unwrap_or(None));
+                return Ok(ext::value_in(&*self.book()?, &self.db, param, kind, id)?.unwrap_or(None));
             }
         }
         raw_value(&self.db, d.spec.ptype, param, kind, id)
@@ -1038,7 +1040,7 @@ impl Model {
 
     /// Value for an instance: for a type parameter, the value of its type.
     pub fn param_value_of(&self, d: &ParamDef, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
-        value_of(&self.db, d, kind, id)
+        value_of(&self.db, d, kind, id, || self.book())
     }
 
     /// All values of a parameter, computed and default ones included: (table, id) -> value.
@@ -1129,10 +1131,17 @@ fn by_kind(refs: &[(&'static str, i64)]) -> std::collections::BTreeMap<&'static 
     ids.into_iter().map(|(k, v)| (k, format!("[{}]", v.join(",")))).collect()
 }
 
-/// [`Model::param_value_of`] on a connection.
-pub(crate) fn value_of(db: &Connection, d: &ParamDef, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
+/// [`Model::param_value_of`] on a connection; `book` gives the formulas, asked only for a
+/// parameter that has one or a default.
+pub(crate) fn value_of(
+    db: &Connection,
+    d: &ParamDef,
+    kind: &str,
+    id: i64,
+    book: impl FnOnce() -> Result<std::sync::Arc<Book>, Error>,
+) -> Result<Option<PVal>, Error> {
     if ext::has(db, d.id)? {
-        return Ok(ext::value(db, d.id, kind, id)?.unwrap_or(None));
+        return Ok(ext::value_in(&*book()?, db, d.id, kind, id)?.unwrap_or(None));
     }
     // a type row holds its own value: `kind` names the type table itself
     let type_row = TYPE_OF.iter().any(|t| t.1 == kind);

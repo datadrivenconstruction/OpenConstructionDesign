@@ -7,5 +7,15 @@
  "sheets.dup.none": "Öffnen Sie ein Blatt, um es zu duplizieren",
  "sheets.dup.copy": "Kopie",
  "cmd.view.sheet_duplicate.short": "Mit Ansichten duplizieren",
- "cmd.view.sheet_duplicate_title.short": "Titelblock duplizieren"
+ "cmd.view.sheet_duplicate_title.short": "Titelblock duplizieren",
+ "sheets.move.to": "Auf Blatt verschieben",
+ "sheets.move.done": "Auf Blatt {number} verschoben",
+ "sheets.overlap": "Blatt {number}: kein freier Platz, es überdeckt Vorhandenes",
+ "sheets.split.sheets": "Auf neue Blätter",
+ "sheets.rev.also": "Weitere Blätter mit dieser Revision, die mit umbenannt werden: {n}",
+ "sheets.rev.renamed": "Revision auf {n} Blättern umbenannt. Rückgängig machen, falls sie schon verschickt wurde.",
+ "sheets.rev.left": "Unverändert, dort folgt eine spätere Revision: {sheets}.",
+ "sheets.rev.shared": "Eine Wolke in einer mit {sheets} gemeinsamen Ansicht behält ihr Zeichen: Dieses Blatt führt darunter eine eigene Revision.",
+ "sheets.print.markups": "Offene Anmerkungen",
+ "sheets.print.levels_missing": "Kein Blatt zeigt den Grundriss von: {levels}"
 }

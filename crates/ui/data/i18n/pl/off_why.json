@@ -26,5 +26,7 @@
  "off_why.in_use": "Jest w użyciu",
  "off_why.unsaved": "Najpierw zapisz",
  "off_why.read_end": "Najpierw przeczytaj tekst do końca",
- "off_why.read_width": "Poszerz okno, aby zobaczyć cały tekst"
+ "off_why.read_width": "Poszerz okno, aby zobaczyć cały tekst",
+ "off_why.no_sheet": "Najpierw otwórz arkusz",
+ "off_why.no_set": "Nie ma jeszcze zestawu arkuszy"
 }

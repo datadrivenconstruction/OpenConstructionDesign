@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Terapkan, atau buang?",
  "draw_quality.halftone": "Setengah nada {category}",
  "draw_quality.styles.name": "Gaya garis",
- "draw_quality.styles.other_level": "Suntingan gaya belum disimpan pada level {level}: terapkan atau kembalikan untuk mengedit level ini."
+ "draw_quality.styles.other_level": "Suntingan gaya belum disimpan pada level {level}: terapkan atau kembalikan untuk mengedit level ini.",
+ "draw_quality.range.other_level": "Rentang tampilan level {level} belum disimpan: terapkan atau batalkan untuk menyunting level ini."
 }

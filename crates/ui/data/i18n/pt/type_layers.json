@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Os contornos mostram as novas camadas. Uniões, compartimentos e quantidades atualizam-se após confirmar a alteração.",
+ "type_layers.draft_limit": "Pré-visualização: {n} de {of} elementos",
  "type_layers.layer.insert": "Inserir camada abaixo",
  "type_layers.layer.delete": "Eliminar camada",
  "type_layers.layer.delete_last": "Um tipo precisa de pelo menos uma camada",

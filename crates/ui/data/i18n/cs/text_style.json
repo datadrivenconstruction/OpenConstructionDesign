@@ -11,5 +11,6 @@
  "text_style.bad_number": "Zadejte číslo od {min} do {max}",
  "text_style.tip.next_ring": "Uzavřít tuto konturu a začít další ve stejné oblasti",
  "text_style.tip.edit_text": "Upravit text na místě",
- "text_style.tip.add_leader": "Přidat odkazovou čáru k tomuto textu"
+ "text_style.tip.add_leader": "Přidat odkazovou čáru k tomuto textu",
+ "text_style.tip.drop_leader": "Odebrat odkazovou čáru tohoto textu"
 }

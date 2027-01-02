@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "קווי המתאר מציגים את השכבות החדשות. החיבורים, החדרים והכמויות יתעדכנו לאחר אישור השינוי.",
+ "type_layers.draft_limit": "תצוגה מקדימה: {n} מתוך {of} רכיבים",
  "type_layers.layer.insert": "הוסף שכבה מתחת",
  "type_layers.layer.delete": "מחק שכבה",
  "type_layers.layer.delete_last": "לסוג נדרשת לפחות שכבה אחת",

@@ -24,6 +24,52 @@ fn typed(e: &mut Editor, s: &str) {
     e.handle(Event::Key(Key::Enter));
 }
 
+/// The import command with a drawing of two terrain points picked.
+fn drawing_picked(tag: &str) -> (std::path::PathBuf, EditorApp) {
+    let p = std::env::temp_dir().join(format!("ddc_terrain_{tag}_{}.dxf", std::process::id()));
+    let text = "0\nSECTION\n2\nENTITIES\n0\nPOINT\n8\nGROUND\n10\n5\n20\n6\n30\n101.5\n\
+                0\nPOINT\n8\nGROUND\n10\n25\n20\n9\n30\n102\n0\nENDSEC\n0\nEOF\n";
+    std::fs::write(&p, text).unwrap();
+    let mut a = crate::layout_contract::app_in(Lang::En);
+    crate::file_pick::script_picks(vec![p.clone()]);
+    h_import(&mut a);
+    crate::file_pick::clear_script();
+    (p, a)
+}
+
+fn until_idle(a: &mut EditorApp) {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let t = web_time::Instant::now();
+    while a.big.busy() {
+        assert!(t.elapsed().as_secs() < 60, "the job never ended");
+        let _ = ctx.run(egui::RawInput::default(), |c| crate::bigfile::frame(a, c));
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn a_terrain_drawing_is_read_by_a_job_and_then_opens_its_window() {
+    let (p, mut a) = drawing_picked("job");
+    let v = a.big.load_view().expect("a job reads the drawing");
+    assert!(v.cancellable && a.ed.topo.import.is_none());
+    until_idle(&mut a);
+    let form = a.ed.topo.import.as_ref().expect("the import window");
+    assert_eq!(form.path, p);
+    let window::ImportKind::Dxf { layers, .. } = &form.kind else { panic!("not a drawing") };
+    assert_eq!((layers.len(), layers[0].0.elevated, layers[0].1), (1, 2, true));
+    let _ = std::fs::remove_file(&p);
+}
+
+#[test]
+fn a_cancelled_terrain_drawing_opens_nothing_and_says_so() {
+    let (p, mut a) = drawing_picked("cancel");
+    a.big.cancel_job();
+    until_idle(&mut a);
+    assert!(a.ed.topo.import.is_none());
+    assert_eq!(a.ed.status.as_deref(), Some(a.sh.cat.t("job.cancelled").as_str()));
+    let _ = std::fs::remove_file(&p);
+}
+
 /// Sloped plane z = 0.1·x on a 0..20 m grid with 5 m step.
 fn plane(e: &mut Editor) -> i64 {
     let mut pts = vec![];
@@ -56,7 +102,7 @@ fn n_topo(e: &Editor) -> usize {
 fn click_points_create_one_toposolid_in_one_undo_step() {
     let mut e = ed();
     arm(&mut e, Tool::Points, Lang::Ru);
-    typed(&mut e, "12.5");
+    typed(&mut e, "12500");
     assert_eq!(e.topo.opts.elevation, 12.5);
     click(&mut e, 0.0, 0.0);
     click(&mut e, 10.0, 0.0);
@@ -98,7 +144,7 @@ fn pad_tool_commit_reports_and_undoes() {
     let mut e = ed();
     let id = plane(&mut e);
     arm(&mut e, Tool::Pad, Lang::Ru);
-    typed(&mut e, "0.5");
+    typed(&mut e, "500");
     assert_eq!(e.topo.opts.pad_elevation, 0.5);
     for (x, y) in [(6.0, 6.0), (14.0, 6.0), (14.0, 14.0), (6.0, 14.0)] {
         click(&mut e, x, y);
@@ -114,6 +160,21 @@ fn pad_tool_commit_reports_and_undoes() {
         e.model.pads(id).unwrap().is_empty(),
         "one undo removes the pad"
     );
+}
+
+#[test]
+fn a_pad_over_the_terrain_edge_says_its_volumes_stop_there() {
+    let mut e = ed();
+    plane(&mut e);
+    arm(&mut e, Tool::Pad, Lang::En);
+    typed(&mut e, "500");
+    for (x, y) in [(15.0, 6.0), (25.0, 6.0), (25.0, 14.0), (15.0, 14.0)] {
+        click(&mut e, x, y);
+    }
+    e.handle(Event::Key(Key::Enter));
+    let note = e.topo.t("topo.warn.beyond");
+    let said = e.status.clone().unwrap_or_default();
+    assert!(said.contains(&note), "{said}");
 }
 
 #[test]
@@ -139,7 +200,7 @@ fn edit_point_z_by_typed_value_and_drag() {
     click(&mut e, 5.0, 5.0);
     assert_eq!(e.topo.picked.len(), 1);
     let idx = e.topo.picked[0];
-    typed(&mut e, "3");
+    typed(&mut e, "3 m");
     let z = |e: &Editor| {
         e.model
             .topo_points(id)
@@ -274,6 +335,39 @@ fn undo_while_drawing_removes_last_point() {
 }
 
 #[test]
+fn a_typed_elevation_is_in_project_units() {
+    use crate::units::Units;
+    let mut e = ed();
+    plane(&mut e);
+    for (u, text, z) in [
+        (Units::Metric, "3000", 3.0),
+        (Units::Metric, "3 m", 3.0),
+        (Units::Metric, "-1500", -1.5),
+        (Units::Imperial, "120", 3.048),
+        (Units::Imperial, "10' 6\"", 3.2004),
+    ] {
+        e.set_units(u);
+        arm(&mut e, Tool::Pad, Lang::En);
+        typed(&mut e, text);
+        assert!((e.topo.opts.pad_elevation - z).abs() < 1e-9, "{text}: {}", e.topo.opts.pad_elevation);
+        let label = {
+            for c in text.chars() {
+                e.handle(Event::Char(c));
+            }
+            typed_label(&e).unwrap()
+        };
+        assert!(label.starts_with(text) && label.contains('='), "{label}");
+        super::disarm(&mut e);
+    }
+    // no number: the elevation stays and the reason is said
+    arm(&mut e, Tool::Pad, Lang::En);
+    let was = e.topo.opts.pad_elevation;
+    typed(&mut e, "3..5");
+    assert_eq!(e.topo.opts.pad_elevation, was);
+    assert!(e.status.is_some());
+}
+
+#[test]
 fn flatten_without_change_adds_no_undo_step() {
     let mut e = ed();
     let id = plane(&mut e);
@@ -371,4 +465,64 @@ fn contours_toggle_says_what_happened() {
     assert_eq!(e.status.as_deref(), Some(crate::tr("sketch_hints.contours_none", &[]).as_str()));
     toggle_contours(&mut e);
     assert!(!e.topo.hide_contours);
+}
+
+#[test]
+fn the_site_window_follows_undo_and_keeps_what_is_being_typed() {
+    let mut e = ed();
+    let north = |e: &Editor| e.topo.site_buf.as_ref().unwrap().north;
+    window::sync_fields(&mut e, false);
+    let turn = ddc_model::GeoEdit { north_deg: Some(30.0), ..Default::default() };
+    e.run_op(op(move |m| m.edit_georef(&turn).map(|_| ()))).unwrap();
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 30.0);
+    e.undo();
+    window::sync_fields(&mut e, true);
+    assert_eq!(north(&e), 30.0, "a field being typed in is left alone");
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 0.0, "Apply must not bring the undone value back");
+    // typed and not applied: nothing in the project changed, so it stays
+    e.topo.site_buf.as_mut().unwrap().north = 12.0;
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 12.0);
+}
+
+#[test]
+fn a_site_elevation_above_a_kilometre_is_taken() {
+    use crate::units::{DecimalMark, Units};
+    let got = super::typed_value(super::Tool::Points, "1500000", Units::Metric);
+    assert_eq!(got, Ok(1500.0));
+    let label = crate::units::typed_site_reading("1500000", Units::Metric, DecimalMark::Point);
+    assert!(label.contains("= "), "{label}");
+}
+
+#[test]
+fn an_outline_that_crosses_itself_builds_no_pad() {
+    let mut e = ed();
+    let id = plane(&mut e);
+    arm(&mut e, Tool::Pad, Lang::En);
+    for (x, y) in [(6.0, 6.0), (14.0, 14.0), (14.0, 6.0), (6.0, 12.0)] {
+        click(&mut e, x, y);
+    }
+    e.handle(Event::Key(Key::Enter));
+    assert!(e.model.pads(id).unwrap().is_empty());
+    assert_eq!(e.status, Some(e.topo.t("topo.err.cross")));
+    assert_eq!(e.topo.pts.len(), 4, "the points stay for a fix");
+}
+
+#[test]
+fn a_terrain_file_with_a_crossing_boundary_is_taken_and_the_place_named() {
+    let mut e = ed();
+    let mut src = ddc_io::topo::TopoSource::default();
+    for j in 0..5 {
+        for i in 0..5 {
+            src.points.push((i as f64 * 2.0, j as f64 * 2.0, 0.0));
+        }
+    }
+    src.boundary = vec![(0.0, 0.0), (8.0, 8.0), (8.0, 0.0), (0.0, 6.0)];
+    super::import_source(&mut e, "survey", src);
+    assert_eq!(n_topo(&e), 1, "{:?}", e.status);
+    let at = crate::units::fmt_num(24.0 / 7.0, 2);
+    let said = e.topo.t("topo_import.topo.crossed").replace("{x}", &at).replace("{y}", &at);
+    assert!(e.status.as_deref().is_some_and(|s| s.contains(&said)), "{:?}", e.status);
 }

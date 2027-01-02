@@ -270,7 +270,7 @@ pub(crate) fn store(db: &Connection, id: i64, holes: &[Vec<V2>]) -> Result<(), E
     Ok(())
 }
 
-fn stored(db: &Connection, id: i64) -> Vec<Vec<V2>> {
+pub(crate) fn stored(db: &Connection, id: i64) -> Vec<Vec<V2>> {
     // a file of an older version opened for reading has no such table: its roof is whole, as its quantities
     let text: Option<String> = db
         .prepare_cached("SELECT holes FROM roof_core_qty WHERE roof=?1")

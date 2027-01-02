@@ -67,6 +67,54 @@ pub fn set_view_visibility(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewVisibility { view, category, visible }))
 }
 
+/// The stored name of a target key: the reverse of `cat_of_table`.
+fn row_of_key(cat: &str, id: i64) -> (String, i64) {
+    let table = match cat {
+        "floor" => "slab",
+        "column" => "col",
+        "curtain" => "curtain_wall",
+        "mep" => "mep_run",
+        "imported" => "mesh",
+        "door" | "window" => "opening",
+        other => other,
+    };
+    (table.to_string(), id)
+}
+
+#[cfg(test)]
+mod key_tests {
+    #[test]
+    fn a_target_key_names_a_row_the_view_can_hide() {
+        for cat in ["roof", "stair", "railing", "floor", "column", "curtain", "mep", "imported", "door"] {
+            let (t, id) = super::row_of_key(cat, 7);
+            assert!(crate::isolate::sel_of_row(&t, id).is_some(), "{cat} -> {t}");
+        }
+        assert_eq!(super::row_of_key("roof", 7), ("roof".to_string(), 7));
+        assert_eq!(super::row_of_key("floor", 7), ("slab".to_string(), 7));
+    }
+}
+
+/// `set_view_hidden`: what "Apply to view" and "show all" do, for one view.
+pub fn set_view_hidden(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let view = view_arg(c, a)?;
+    let show_all = a["show_all"].as_bool() == Some(true);
+    if show_all != a["target"].is_null() {
+        return Err(bad("target", "give the elements to hide, or show_all: true"));
+    }
+    let now: std::collections::HashSet<(String, i64)> =
+        c.ed.model.view_hidden(view).map_err(|e| e.to_string())?.into_iter().collect();
+    let mut rows = vec![];
+    if !show_all {
+        let keys = super::view_tools::hits(c, &a["target"])?.keys;
+        rows = keys.into_iter().map(|k| row_of_key(k.cat, k.id)).collect();
+        rows.retain(|r| !now.contains(r));
+    }
+    if (show_all && now.is_empty()) || (!show_all && rows.is_empty()) {
+        return Err(CmdError::wire(ErrorCode::NoEffect, "the view shows that already".to_string()));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewHidden { view, rows }))
+}
+
 /// `set_view_crop`: a view's crop region set or cleared, as view properties and the frame on the
 /// canvas do (of a plan on screen through a dependent view: that view's region), and a section's far clip depth, as the V/V window sets it.
 pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -201,6 +249,12 @@ pub fn save_view3d(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         hidden: same.map(|v| v.1.hidden.clone()).unwrap_or_default(),
         categories: same.map(|v| v.1.categories.clone()).unwrap_or_default(),
         level: same.and_then(|v| v.1.level),
+        // a storey is shown by the box: with another box only the highlight is left
+        focus: same.and_then(|v| {
+            let f = v.1.focus.clone()?;
+            let kept = v.1.section_box == section_box;
+            Some(if kept { f } else { ddc_model::View3dFocus { categories: f.categories, ..Default::default() } })
+        }),
     };
     if same.is_some_and(|(_, old)| *old == spec) {
         return Err(CmdError::wire(ErrorCode::NoEffect, "that saved view is as given already"));

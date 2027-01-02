@@ -7,5 +7,15 @@
  "sheets.dup.none": "複製するにはシートを開いてください",
  "sheets.dup.copy": "コピー",
  "cmd.view.sheet_duplicate.short": "ビュー付きで複製",
- "cmd.view.sheet_duplicate_title.short": "表題欄を複製"
+ "cmd.view.sheet_duplicate_title.short": "表題欄を複製",
+ "sheets.move.to": "シートへ移動",
+ "sheets.move.done": "シート {number} へ移動しました",
+ "sheets.overlap": "シート {number}: 空きがないため、既存の内容に重なっています",
+ "sheets.split.sheets": "新しいシートへ移動",
+ "sheets.rev.also": "このリビジョンを持つ他のシートも名前が変わります: {n}",
+ "sheets.rev.renamed": "{n} 枚のシートでリビジョン名を変更しました。発行済みの場合は元に戻してください。",
+ "sheets.rev.left": "後のリビジョンがあるため変更していません: {sheets}。",
+ "sheets.rev.shared": "{sheets} と共有するビューの雲マークは記号を変えません。そのシートには同じ記号の別の改訂があります。",
+ "sheets.print.markups": "未解決のマークアップ",
+ "sheets.print.levels_missing": "平面図がどのシートにもありません: {levels}"
 }

@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "چھت، فرش یا لیول سے منسلک کیے بغیر کاپی ہونے والی دیواریں، اونچائی برقرار: {n}",
+ "modify_ops.loose_group": "گروپ {name} کی نقل الگ الگ عناصر ہیں، گروپ نہیں: جو حصہ نقل نہ ہونے والے عناصر کا بھی ہے، جیسے دوسری دیواروں پر جاتی مولڈنگ، وہ نقل نہیں ہوا",
  "modify_ops.op.done": "{op}: مکمل",
+ "modify_ops.loose_copies": "گروپ {name}: نئے دروازے اور کھڑکیاں الگ عناصر ہیں۔ انہیں شامل کرنے کے لیے گروپ میں ترمیم کریں",
  "modify_ops.op.failed": "آپریشن لاگو نہیں ہوا: {why}",
  "modify_ops.op.select_first": "پہلے عناصر منتخب کریں",
  "modify_ops.op.nothing_selected": "کچھ منتخب نہیں",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "پردے کی دیوار چنیں",
  "modify_ops.con.refused": "ترمیم منسوخ: {why}۔ لاک ہٹائیں (اس کے بیج پر کلک کریں) یا قدر بدلیں",
  "modify_ops.con.breaks": "تبدیلی رکاوٹ توڑتی ہے",
+ "modify_ops.con.needs_straight": "“{rule}” کے لیے سیدھی لکیر درکار ہے، مگر {line} قوس بن جائے گی",
+ "modify_ops.con.would_collapse": "{line} کی کوئی لمبائی نہیں رہے گی",
  "modify_ops.con.added": "{title}: شامل کیا گیا",
  "modify_ops.con.removed": "رکاوٹ ہٹا دی گئی",
  "modify_ops.con.lock_length": "لمبائی کا لاک",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "کٹ ایک سرے پر ہے: لائن پر ایک نقطہ چنیں",
  "modify_ops.line.bend": "کٹ موڑ پر یا عمودی حصے پر ہے",
  "modify_ops.line.mep_joined": "یہ سرا راستے {what} سے جڑا ہے: پہلے اسے الگ کریں",
- "modify_ops.line.mep_tap": "راستہ {what} اس حصے سے نکلتا ہے جو ہٹایا جائے گا"
+ "modify_ops.line.mep_tap": "راستہ {what} اس حصے سے نکلتا ہے جو ہٹایا جائے گا",
+ "modify_ops.line.unite_line": "{what}: پہلے ٹکڑے کے ساتھ ایک لکیر یا ایک دائرے پر نہیں ہے",
+ "modify_ops.line.unite_overlap": "{what}: باقی ٹکڑوں پر چڑھا ہوا ہے یا ان کے درمیان کھڑا ہے",
+ "modify_ops.line.unite_circle": "مل کر ٹکڑے دائرہ بند کر دیں گے",
+ "modify_ops.line.unite_type": "{what}: دیوار کی قسم مختلف ہے",
+ "modify_ops.line.unite_height": "{what}: منزل، بنیاد یا اونچائی مختلف ہے",
+ "modify_ops.line.unite_side": "{what}: مقام کی لکیر یا جھکاؤ مختلف ہے، یا تہیں الٹی ہیں",
+ "modify_ops.line.unite_top": "{what}: اوپری کنارے یا سامنے کے رخ کی شکل یا جوڑ مختلف ہے",
+ "modify_ops.line.unite_state": "{what}: کسی اور مرحلے، متبادل یا گروپ سے تعلق رکھتا ہے",
+ "modify_ops.line.unite_carries": "{what}: سریا، بوجھ، بنیادیں یا پٹیاں مختلف ہیں",
+ "modify_ops.level_ended": "اب کوئی اور لیول فعال ہے، اس لیے کمانڈ ختم ہو گئی"
 }

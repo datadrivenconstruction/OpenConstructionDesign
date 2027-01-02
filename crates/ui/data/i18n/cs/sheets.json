@@ -7,7 +7,7 @@
  "browser.place": "Umístit na list",
  "sheets.tab": "List · {number} {name}",
  "sheets.err.no_number": "Číslo listu je prázdné",
- "sheets.err.not_created": "list nebyl vytvořen",
+ "sheets.err.not_created": "list nebyl vytvořen. Zkuste to znovu; pokud se to opakuje, nahlaste to z nápovědy.",
  "sheets.default_set": "Vydání",
  "sheets.default_name": "List",
  "sheets.print.none": "žádné listy k tisku",

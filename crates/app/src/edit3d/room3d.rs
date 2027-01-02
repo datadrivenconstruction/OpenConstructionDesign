@@ -4,11 +4,15 @@
 //! boundary with a post at its room point whose height is a fraction of the room height; the
 //! full volume stays a pick-only body (`scene3d::rooms`). A separator is a low bar on its line.
 //! Both are drawn only with "rooms in 3D" on: they stand for spaces, not for anything built.
+//! While rooms or separators are placed, the separators show as lines all the same.
 
 use super::pick::{bar, elev, prism, Cat, Target};
 use super::scene3d::Part;
 use crate::editor::structx::code_of;
 use crate::editor::Editor;
+use crate::interact::{Prim, Style};
+use crate::tools::Kind;
+use ddc_geom::v3;
 use ddc_render::glam::Vec3;
 
 const ROOM_RGB: [u8; 3] = [0x4f, 0xa3, 0x6b];
@@ -85,6 +89,23 @@ pub(super) fn seps(ed: &Editor, level: i64) -> Vec<Part> {
         out.push(p);
     }
     out
+}
+
+pub(super) const SEP_LINE: egui::Color32 = egui::Color32::from_rgb(SEP_RGB[0], SEP_RGB[1], SEP_RGB[2]);
+
+/// Separators of the active level as lines over the picture while rooms or separators are being
+/// placed; empty when their bodies stand in the scene already.
+pub(super) fn sep_lines(ed: &Editor) -> Vec<Prim> {
+    let armed = ed.model_tool().is_some_and(|a| matches!(a.kind, Kind::Room | Kind::RoomSep));
+    if !armed || ed.rooms3d_pref {
+        return vec![];
+    }
+    let z = elev(&ed.model, ed.level);
+    let line = |s: ddc_model::SepSpec| {
+        let pts = [s.a, s.b].map(|p| v3(p.0, p.1, z)).to_vec();
+        Prim::Polyline { pts, closed: false, style: Style::Line }
+    };
+    ed.model.room_seps(ed.level).unwrap_or_default().into_iter().map(|(_, s)| line(s)).collect()
 }
 
 #[cfg(test)]

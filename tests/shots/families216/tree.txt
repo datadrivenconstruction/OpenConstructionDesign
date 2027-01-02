@@ -1,0 +1,33 @@
+# The project browser: types with pictures, search, numbers, levels, feet, a drag, touch.
+size 1366x900
+sample-demo house
+panel-demo fill
+panel-demo width browser 340
+panel-demo expand
+frames 8
+shot tree.png
+panel-demo find brick
+shot numbers.png
+panel-demo find ramp
+shot ramp.png
+panel-demo find S1
+shot duct_mm.png
+panel-demo find board
+shot versions.png
+panel-demo find
+panel-demo shelves
+shot shelves.png
+panel-demo shelves none
+panel-demo find S1
+panel-demo feet
+shot duct_ft.png
+panel-demo find
+density touch
+shot touch.png
+density compact
+panel-demo width browser min
+panel-demo expand
+shot narrow.png
+panel-demo drag
+hover 3,3
+shot drag.png

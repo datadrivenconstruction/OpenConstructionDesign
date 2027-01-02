@@ -19,6 +19,6 @@
  "imported_props.done": "{key} встановлено для {n} елемент(ів)",
  "imported_props.err.name": "Назва властивості порожня: нічого не записано",
  "imported_props.err.number": "«{text}» не є скінченним числом: нічого не записано",
- "imported_props.err.locked": "Це значення тут не можна редагувати",
+ "imported_props.err.locked": "Це значення тут не можна редагувати. Змініть це у вихідному файлі.",
  "imported_props.err.failed": "Властивість не записано: {error}"
 }

@@ -162,7 +162,7 @@ pub(super) fn props_window(
                         .show(ui, th)
                         .clicked()
                     {
-                        with(|s| s.dset = Some(DsetDialog::for_project(&ed.model)));
+                        with(|s| s.dset = Some(DsetDialog::for_project(&ed.model).in_units(&ed.model, ed.tool.units)));
                         out = Some(None);
                     }
                 }
@@ -201,8 +201,12 @@ pub(super) fn props_window(
                         }
                     });
                 }
+                let also = p.id.and_then(|id| ed.model.revision_rename(id, &p.revs).ok()).map_or(0, |r| r.sheets.len());
                 widgets::section(ui, th, tr(ru, "shv.revisions"), |ui| {
                     revisions_block(ui, th, ru, p);
+                    if also > 0 {
+                        kit::warn_note(ui, &msg(ru, "sheets.rev.also", &[("n", &also.to_string())]));
+                    }
                 });
                 if !p.err.is_empty() {
                     kit::error_note(ui, &p.err);
@@ -344,7 +348,7 @@ fn revisions_block(ui: &mut egui::Ui, th: &Theme, ru: bool, p: &mut Props) {
     }
     if widgets::Button::quiet(tr(ru, "shv.revision")).show(ui, th).clicked() {
         p.revs.push(Revision {
-            mark: (p.revs.len() + 1).to_string(),
+            mark: ddc_model::next_revision_mark(&p.revs),
             ..Default::default()
         });
         p.sel = Some(p.revs.len() - 1);
@@ -386,16 +390,29 @@ pub(super) fn save_props(ed: &mut Editor, ru: bool, p: &Props) -> Result<i64, St
     let revs: Vec<Revision> = p
         .revs
         .iter()
-        .filter(|r| !(r.mark.trim().is_empty() && r.description.trim().is_empty()))
+        .filter(|r| [&r.mark, &r.date, &r.description, &r.author].iter().any(|v| !v.trim().is_empty()))
         .cloned()
         .collect();
     let def_changed =
         p.id.is_none_or(|id| ed.model.sheet(id).ok().as_ref() != Some(&def));
     if def_changed || revs != p.revs0 {
         let (id, d) = (p.id, def.clone());
+        let renamed = id.and_then(|i| ed.model.revision_rename(i, &revs).ok()).filter(|r| !r.marks.is_empty());
+        let shared = id.zip(renamed.as_ref()).and_then(|(i, r)| ed.model.clouds_shared(i, r).ok()).unwrap_or_default();
         op_in(ed, ru, move |m| {
             m.save_sheet_with_revisions(id, &d, &revs).map(|_| ())
         })?;
+        if let Some(r) = renamed.filter(|r| !r.sheets.is_empty() || !r.left.is_empty() || !shared.is_empty()) {
+            // said so that a revision already sent out is noticed and the step undone
+            let numbers = |ids: &[i64]| ids.iter().filter_map(|s| ed.model.sheet(*s).ok()).map(|s| s.number).collect::<Vec<_>>();
+            let mut said = msg(ru, "sheets.rev.renamed", &[("n", &(r.sheets.len() + 1).to_string())]);
+            for (key, ids) in [("sheets.rev.left", &r.left), ("sheets.rev.shared", &shared)] {
+                if !ids.is_empty() {
+                    said = format!("{said} {}", msg(ru, key, &[("sheets", &numbers(ids).join(", "))]));
+                }
+            }
+            ed.say(Severity::Warning, said);
+        }
     }
     match p.id {
         Some(id) => Ok(id),
@@ -417,11 +434,20 @@ impl Props {
         let tpl = active
             .and_then(|id| ed.model.sheet(id).ok())
             .map(|mut s| {
-                // a sheet made by hand is none of the drawing set's: a later run would delete it
-                s.fields.retain(|k, _| !AUTO.contains(&k.as_str()) && !k.starts_with(ddc_model::DSET_FIELD));
+                // a sheet made by hand is none of the drawing set's: a later run would delete it.
+                // An assembly's fields would hide everything but its elements in the new views
+                let own = [ddc_model::DSET_FIELD, ddc_model::ASSEMBLY_FIELD];
+                s.fields.retain(|k, _| !AUTO.contains(&k.as_str()) && !own.iter().any(|o| k.starts_with(o)));
                 s
             })
-            .unwrap_or_else(|| SheetDef::new("", ""));
+            .unwrap_or_else(|| {
+                let mut d = SheetDef::new("", "");
+                if ed.tool.units == Units::Imperial {
+                    d.paper = "ARCH D".into();
+                    d.standard = "us".into();
+                }
+                d
+            });
         Props {
             id: None,
             def: SheetDef {
@@ -437,5 +463,32 @@ impl Props {
             err: String::new(),
             sel: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod revision_tests {
+    use super::*;
+
+    #[test]
+    fn a_revision_with_only_date_and_author_is_stored() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut p = Props::new_with(&ed, false, None);
+        p.revs.push(Revision { date: "2027-01-05".into(), author: "Zz".into(), ..Default::default() });
+        p.revs.push(Revision::default());
+        let id = save_props(&mut ed, false, &p).unwrap();
+        let got = ed.model.revisions(id).unwrap();
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].author, "Zz");
+    }
+
+    #[test]
+    fn the_first_sheet_of_a_project_in_feet_is_an_arch_sheet() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = Props::new_with(&ed, false, None).def;
+        assert_eq!((def.paper.as_str(), def.standard.as_str()), ("A3", "iso"));
+        ed.tool.units = Units::Imperial;
+        let def = Props::new_with(&ed, false, None).def;
+        assert_eq!((def.paper.as_str(), def.standard.as_str()), ("ARCH D", "us"));
     }
 }

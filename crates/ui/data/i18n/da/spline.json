@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Splinevæg: klik på de punkter den går igennem, Enter eller Esc for at afslutte",
  "spline.wt.three_points": "en splinevæg kræver tre punkter eller flere",
  "spline.wt.no_curtain": "en gardinvæg har ingen splineakse",
- "spline.wt.added": "splinevæg tilføjet"
+ "spline.wt.added": "splinevæg tilføjet",
+ "spline.wt.select_all": "En splinevæg ændres kun som helhed: vælg alle dele af væggen"
 }

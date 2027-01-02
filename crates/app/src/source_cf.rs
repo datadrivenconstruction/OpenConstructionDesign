@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use ddc_model::source::Pick;
+use ddc_model::source::{Conflict, Pick};
 use ddc_ui::i18n::Catalog;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{self, Column};
@@ -50,6 +50,11 @@ pub(crate) fn pick_from_index(i: usize) -> Pick {
     } else {
         Pick::Theirs
     }
+}
+
+/// The conflicts with a known earlier value, and those of a project an older version read.
+pub(crate) fn by_origin(list: &[Conflict]) -> (Vec<&Conflict>, Vec<&Conflict>) {
+    list.iter().partition(|c| !c.unsure())
 }
 
 /// Sets the same side for every listed conflict ("all mine" / "all from file").
@@ -274,6 +279,28 @@ mod tests {
     }
 
     #[test]
+    fn conflicts_of_an_older_project_are_one_group_after_the_others() {
+        let c = |id: i64, base: serde_json::Value| Conflict {
+            id,
+            source: "a".into(),
+            guid: "g".into(),
+            kind: "room".into(),
+            element: id,
+            field: "~zone".into(),
+            case: ddc_model::source::ConflictCase::EditEdit,
+            base,
+            mine: "1".into(),
+            theirs: "2".into(),
+        };
+        let list = [c(1, serde_json::json!({ "older": true })), c(2, "0".into()), c(3, serde_json::json!({ "older": true }))];
+        let (sure, unsure) = by_origin(&list);
+        assert_eq!(sure.iter().map(|c| c.id).collect::<Vec<_>>(), [2]);
+        let mut picks = BTreeMap::from([(2, Pick::Mine)]);
+        pick_all(&mut picks, unsure.iter().map(|c| c.id), Pick::Theirs);
+        assert_eq!(picks, BTreeMap::from([(1, Pick::Theirs), (2, Pick::Mine), (3, Pick::Theirs)]));
+    }
+
+    #[test]
     fn apply_is_blocked_until_a_pick_exists() {
         let mut picks = BTreeMap::new();
         assert_eq!(apply_blocked(&picks), Some("dlg.src.pick_first"));
@@ -358,7 +385,7 @@ mod tests {
     fn new_strings_exist_in_both_languages() {
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);
-            for k in ["src.more", "src.cf.chosen", "src.opt.allow_mass_warn"] {
+            for k in ["src.more", "src.cf.chosen", "src.cf.old", "src.kind.zone", "src.opt.allow_mass_warn"] {
                 assert_ne!(cat.t(k), k, "missing {k}");
             }
         }

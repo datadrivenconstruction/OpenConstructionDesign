@@ -37,6 +37,13 @@ fn walls(p: &Path) -> i64 {
     m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
 }
 
+/// A change made in the editor: the elements in the file are a person's from here on.
+fn by_hand(p: &Path) {
+    let mut m = ddc_model::Model::open(p.to_str().unwrap()).unwrap();
+    let n = m.level_list().unwrap().len();
+    m.add_level(&format!("By hand {n}"), 40.0 + n as f64).unwrap();
+}
+
 fn wall_call(b: f64) -> Value {
     json!({"tool": "create_elements", "args": {"title": "Wall", "cat": "wall", "items": [{"a": [0, 3], "b": [b, 3]}]}})
 }
@@ -90,4 +97,73 @@ fn a_call_that_does_not_fit_its_schema_runs_nothing() {
     assert_eq!(o.status.code(), Some(2));
     let v: Value = serde_json::from_slice(&o.stdout).unwrap();
     assert_eq!(v["rejected"][0]["call"], 2, "{v}");
+}
+
+#[test]
+fn a_mass_deletion_is_not_saved_and_a_small_one_is_counted() {
+    let d = tmp("mass");
+    let proj = fixture(&d);
+    let s = |p: &Path| p.to_string_lossy().into_owned();
+    let items: Vec<Value> = (1..60).map(|i| json!({"a": [0, i], "b": [4, i]})).collect();
+    let made = json!({"title": "Walls", "cat": "wall", "items": items}).to_string();
+    let full = d.join("full.ddc");
+    let o = ddc(&["tool", "create_elements", &made, "--project", &s(&proj), "--out", &s(&full)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    by_hand(&full);
+    let run = |target: Value, batch: bool| {
+        let args = json!({"title": "Delete walls", "target": target});
+        let calls = s(&write(&d, &json!([{"tool": "delete_elements", "args": args}])));
+        let (args, out) = (args.to_string(), d.join("out.ddc"));
+        let _ = std::fs::remove_file(&out);
+        let what = if batch { ["--batch", calls.as_str()] } else { ["delete_elements", args.as_str()] };
+        let o = ddc(&["tool", what[0], what[1], "--project", &s(&full), "--out", &s(&out)]);
+        (o.status.code(), serde_json::from_slice::<Value>(&o.stdout).unwrap(), out)
+    };
+    for batch in [false, true] {
+        let (code, v, out) = run(json!({"filter": "category=wall"}), batch);
+        assert_eq!((code, &v["saved"]), (Some(2), &json!(false)), "{v}");
+        assert!(v.to_string().contains("deletes 60 of 60") && !out.exists(), "{v}");
+        let (code, v, out) = run(json!({"refs": ["wall:1", "wall:2"]}), batch);
+        assert_eq!((code, &v["saved"], &v["deleted"]), (Some(0), &json!(true), &json!(2)), "{v}");
+        assert_eq!((walls(&out), walls(&full)), (58, 60));
+    }
+}
+
+#[test]
+fn only_a_change_in_the_editor_starts_the_count_of_deletions_anew() {
+    let d = tmp("routes");
+    let proj = fixture(&d);
+    let f = |n: &str| d.join(format!("{n}.ddc")).to_string_lossy().into_owned();
+    let ok = |args: &[&str]| {
+        let o = ddc(args);
+        assert_eq!(o.status.code(), Some(0), "{args:?}: {}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    };
+    let items: Vec<Value> = (1..100).map(|i| json!({"a": [0, i], "b": [4, i]})).collect();
+    let made = json!({"title": "Walls", "cat": "wall", "items": items}).to_string();
+    ok(&["tool", "create_elements", &made, "--project", proj.to_str().unwrap(), "--out", &f("a")]);
+    by_hand(Path::new(&f("a")));
+    let delete = |from: &str, to: &str, ids: std::ops::Range<i64>| {
+        let refs: Vec<String> = ids.map(|i| format!("wall:{i}")).collect();
+        let args = json!({"title": "Delete walls", "target": {"refs": refs}}).to_string();
+        let o = ddc(&["tool", "delete_elements", &args, "--project", &f(from), "--out", &f(to)]);
+        (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let (code, text) = delete("a", "b", 1..41);
+    assert_eq!(code, Some(0), "{text}");
+
+    let lua = d.join("part.lua");
+    std::fs::write(&lua, "part('p', extrude(profile.rect(0.2, 0.2), vec3(0, 200, 0), vec3(2, 200, 0)))\n").unwrap();
+    ok(&["run", &f("b"), lua.to_str().unwrap(), "--out", &f("run")]);
+    let picture = d.join("p.png");
+    std::fs::write(&picture, b"png").unwrap();
+    let texture = format!("file:{}", picture.display());
+    ok(&["material", &f("b"), "masonry", "--texture", &texture, "--size", "2", "--out", &f("material")]);
+    for from in ["b", "run", "material"] {
+        let (code, text) = delete(from, "out", 41..81);
+        assert!(code == Some(2) && text.contains("deletes 80 of 100") && !Path::new(&f("out")).exists(), "{from}: {text}");
+    }
+    by_hand(Path::new(&f("run")));
+    let (code, text) = delete("run", "out", 41..81);
+    assert_eq!(code, Some(0), "{text}");
+    let _ = std::fs::remove_dir_all(&d);
 }

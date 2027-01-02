@@ -18,7 +18,7 @@
  "joint.note.cases": "Kasus beban tanpa faktor: belum ada kombinasi keadaan batas.",
  "joint.note.suspect": "Perhitungan rangka meragukan: periksa beban dan tumpuan.",
  "joint.note.welds": "Las tidak diperiksa.",
- "joint.note.unmet": "Baut atau las ini tidak dapat memikul momen dengan susunan ini.",
+ "joint.note.unmet": "Baut atau las ini tidak dapat memikul momen dengan susunan ini. Ubah baut, las, atau susunannya.",
  "joint.basis": "Awal, bukan bukti desain. Pembagian elastis pada baut dan las; lentur pelat, efek ungkit, dan sobek blok tidak diperiksa. Bandingkan EN 1993-1-8, 3.6.1, 3.12, dan 4.5.3.3. Insinyur yang berkualifikasi memeriksa sambungan.",
  "joint.err.kind": "Jenis sambungan ini belum memiliki pemeriksaan kekuatan.",
  "joint.err.no_loads": "Tidak ada beban: tambahkan kasus beban dahulu.",

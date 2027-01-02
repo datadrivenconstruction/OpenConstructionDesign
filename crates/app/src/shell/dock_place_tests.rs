@@ -258,6 +258,107 @@ fn the_slim_bar_is_one_small_strip() {
     }
 }
 
+/// A greyed tool of the bottom dock says why when it is pressed, and does not start.
+#[test]
+fn a_greyed_tool_of_the_dock_says_why() {
+    let (_, mut a, ctx) = canvas(1366.0, 768.0, |a| {
+        a.prefs.ui_mode = "minimal".into();
+        a.sh.ribbon.available.as_mut().expect("the handlers are known").remove("arch.wall");
+    });
+    let tool = ctx.read_response(egui::Id::new(("dock", "arch.wall"))).expect("the dock shows the wall").rect;
+    point(&mut a, &ctx, tool.center(), Some(true));
+    point(&mut a, &ctx, tool.center(), Some(false));
+    run(&mut a, &ctx, 1366.0, 768.0, 2);
+    assert_eq!(a.ed.status, Some(a.sh.cat.t("ribbon.soon_tip")));
+    assert_ne!(a.active_command(), Some("arch.wall"));
+}
+
+/// The same on the side strip of the window without a ribbon: on its own buttons and on the tiles
+/// of a section, which stays open.
+#[test]
+fn a_greyed_button_and_tile_of_the_side_strip_say_why() {
+    use super::ui_mode::{flyout, rail_cmds, SECTIONS};
+    let reg = ddc_ui::Registry::builtin();
+    let own = rail_cmds(&reg)[0].clone();
+    let section = SECTIONS.iter().position(|s| flyout(&reg, s).iter().any(|g| g.1.iter().any(|c| c == "arch.wall")));
+    // the strip's button may stand for another command: that one has no handler either
+    let runs = reg.resolve(&own).to_string();
+    let (_, mut a, ctx) = canvas(1366.0, 768.0, |a| {
+        a.prefs.ui_mode = "rail".into();
+        let known = a.sh.ribbon.available.as_mut().expect("the handlers are known");
+        known.remove("arch.wall");
+        known.remove(&own);
+        known.remove(&runs);
+    });
+    let press = |a: &mut EditorApp, at: egui::Pos2| {
+        a.ed.status = None;
+        point(a, &ctx, at, Some(true));
+        point(a, &ctx, at, Some(false));
+        run(a, &ctx, 1366.0, 768.0, 2);
+    };
+    let why = a.sh.cat.t("ribbon.soon_tip");
+    let button = ctx.read_response(egui::Id::new(("rail.t", own.as_str()))).expect("the strip shows its button").rect;
+    press(&mut a, button.center());
+    assert_eq!(a.ed.status.as_ref(), Some(&why), "{own}");
+
+    let i = section.expect("a section with the wall");
+    let head = ctx.read_response(egui::Id::new(("rail.s", i))).expect("the strip shows the section").rect;
+    press(&mut a, head.center());
+    assert_eq!(a.chrome.rail.open, Some(i));
+    run(&mut a, &ctx, 1366.0, 768.0, 4);
+    let name = a.sh.cat.t("cmd.arch.wall");
+    let area = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.rail.flyout"))).expect("the tiles are drawn");
+    let tile = named(&mut a, &ctx, &name).into_iter().find(|r| area.contains(r.center())).expect("the wall has a tile");
+    press(&mut a, tile.center());
+    assert_eq!(a.ed.status.as_ref(), Some(&why), "tile");
+    assert_ne!(a.active_command(), Some("arch.wall"));
+    assert_eq!(a.chrome.rail.open, Some(i), "the tiles stay open");
+}
+
+/// Places of the controls a screen reader reads as `name`.
+fn named(a: &mut EditorApp, ctx: &egui::Context, name: &str) -> Vec<Rect> {
+    ctx.enable_accesskit();
+    let input = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1366.0, 768.0))),
+        ..Default::default()
+    };
+    let nodes = ctx.run(input, |c| a.ui(c, None)).platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+    nodes
+        .iter()
+        .filter(|(_, n)| n.label() == Some(name))
+        .filter_map(|(_, n)| n.bounds())
+        .map(|b| Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32)))
+        .collect()
+}
+
+/// Long words on a narrow canvas: the bar takes a second row, not a place outside.
+#[test]
+fn the_slim_bar_wraps_on_a_narrow_canvas() {
+    use ddc_ui::i18n::Lang;
+    for lang in [Lang::De, Lang::Ar] {
+        for demo in ["wall", "roof", "door"] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            a.welcome_closed = true;
+            a.chrome.onboard.quiet = true;
+            a.prefs.ctx_bar = "slim".into();
+            a.prefs.browser_open = false;
+            a.prefs.props_open = false;
+            crate::click_edit::demo(&mut a.ed, demo).unwrap();
+            a.plan.fit(&a.ed);
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, 400.0, 700.0, 14);
+            let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA))).expect("bar");
+            let canvas = a.chrome.fold.canvas.expect("canvas");
+            assert!(bar.left() >= canvas.left() - 1.0 && bar.right() <= canvas.right() + 1.0, "{lang:?} {demo}: {bar:?} leaves {canvas:?}");
+        }
+    }
+    crate::set_ui_lang(Lang::En);
+}
+
 #[test]
 fn a_pinned_bar_stands_at_its_edge_and_the_choice_is_kept() {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
@@ -542,6 +643,40 @@ fn the_mouse_hint_is_timed_only_while_it_is_on_screen() {
     assert!(drawn.flatten().is_some() && !a.view.nav.hint_used, "not on screen after the wait");
     second(&mut a, 12);
     assert!(a.view.nav.hint_used, "the hint stayed past its time");
+}
+
+/// With no room over the view the hint stands in the status line, and leaves it after its time.
+#[test]
+fn the_mouse_hint_leaves_the_status_line_after_its_time() {
+    let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+    a.prefs.path = None;
+    a.chrome.start.open = false;
+    a.welcome_closed = true;
+    a.chrome.onboard.quiet = true;
+    crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    run(&mut a, &ctx, 1280.0, 800.0, 2);
+    a.run("view.3d");
+    run(&mut a, &ctx, 1280.0, 800.0, 4);
+    // close before the selected wall: it covers the whole view
+    let second = |a: &mut EditorApp, seconds: u32| {
+        for _ in 0..seconds {
+            let c = &mut a.view.camera;
+            c.target = ddc_render::glam::Vec3::new(5.0, 0.0, 1.5);
+            (c.yaw, c.pitch, c.distance) = (-std::f32::consts::FRAC_PI_2, 0.0, 3.0);
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 800.0))),
+                time: Some(ctx.input(|i| i.time) + 1.0),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        }
+    };
+    second(&mut a, 5);
+    assert!(a.view.nav.hint_waits && !a.view.nav.hint_used, "the hint found room over the view");
+    second(&mut a, 25);
+    assert!(a.view.nav.hint_used && !a.view.nav.hint_waits, "the status line keeps the hint for ever");
 }
 
 /// The command "zoom to fit" ends a walk, also over a camera that was remembered.

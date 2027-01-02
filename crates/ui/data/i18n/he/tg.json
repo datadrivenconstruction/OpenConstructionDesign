@@ -3,7 +3,7 @@
  "cmd.ann.number": "מספור",
  "hint.distribute.pick": "פיזור: בחר דלת או חלון · Esc — יציאה",
  "hint.distribute.set": "פיזור: הקלד כמות, Enter — החל · Space — שווה/צעד · Esc — פתח אחר",
- "hint.tag.first": "תווית: לחץ על דלת, חלון, קיר או חדר · גרור תווית · Delete — הסר · Esc — יציאה",
+ "hint.tag.first": "תווית: לחץ על דלת, חלון, קיר, ריהוט או חדר · גרור תווית · Delete — הסר · Esc — יציאה",
  "hint.number.first": "מספור: לחץ על אלמנטים לפי הסדר, המספר עולה · Esc — יציאה",
  "dt.equal": "שווה",
  "dt.step": "צעד",

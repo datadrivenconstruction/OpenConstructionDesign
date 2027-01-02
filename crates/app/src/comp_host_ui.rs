@@ -40,11 +40,11 @@ fn hosted(s: Sel) -> bool {
     matches!(s, Sel::Comp(_) | Sel::Opening(_))
 }
 
-/// Everything selected in plan and 3D, once.
+/// Everything selected in the views on screen, once.
 fn targets(app: &EditorApp) -> Vec<Target> {
     let plan = app.ed.selection.iter().filter_map(|s| Target::from_sel(*s));
     let mut out: Vec<Target> = vec![];
-    for t in plan.chain(app.view.e3.sel.iter().copied()) {
+    for t in plan.chain(crate::view_cmds::sel_3d(app).iter().copied()) {
         if !out.contains(&t) {
             out.push(t);
         }
@@ -99,6 +99,14 @@ pub fn props(ui: &mut egui::Ui, ed: &Editor) {
         return;
     }
     let th = ddc_ui::theme::of(ui.ctx());
+    if let Sel::Opening(o) = s {
+        for r in ed.model.openings_off_type(Some(o)).unwrap_or_default() {
+            let mm = |w: f64, h: f64| format!("{:.0} x {:.0}", w * 1000.0, h * 1000.0);
+            let own = mm(r.own.width, r.own.height);
+            let typed = mm(r.typed.width, r.typed.height);
+            ui.label(tr("props.opening_own_size", &[("0", &own), ("1", &typed)]));
+        }
+    }
     let label = format!("{}…", tr("cmd.mod.change_host", &[]));
     let r = Button::secondary(&label).show(ui, &th);
     if r.on_hover_text(tr("cmd.mod.change_host.desc", &[])).clicked() {
@@ -145,7 +153,7 @@ fn rehost(m: &mut Model, el: Sel, host: CompHost) -> Result<(), Error> {
 fn bar(ctx: &egui::Context, host: Option<CompHost>, why: Option<&str>) -> Out {
     let mut out = Out::Wait;
     let ready = host.is_some() && why.is_none();
-    if !ctx.wants_keyboard_input() {
+    if !crate::shell::pane_focus::keys_taken(ctx) {
         let key = |k| ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k));
         if key(egui::Key::Escape) {
             out = Out::Cancel;

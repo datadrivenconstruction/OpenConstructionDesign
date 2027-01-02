@@ -19,7 +19,7 @@
  "hint.beam_system.first": "نظام الكمرات: حدّد أول نقطة للمخطط · Esc — إلغاء",
  "hint.beam_system.next": "نظام الكمرات: النقطة التالية · Space — تدوير الاتجاه 90° · Enter — إنهاء",
  "tool.err.has_footing": "توجد قاعدة منفصلة بالفعل",
- "tool.err.no_columns": "لا توجد أعمدة بلا قواعد في هذا المنسوب",
+ "tool.err.no_columns": "لا توجد أعمدة بلا قواعد في هذا المستوى",
  "opt.top_off": "الأعلى",
  "opt.edge_width": "عرض الحافة",
  "opt.edge_depth": "عمق الحافة",

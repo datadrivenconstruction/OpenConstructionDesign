@@ -372,7 +372,7 @@ pub fn token_field(
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut i = fit.iter().position(|n| *n == *value).map_or(0, |p| p + 1);
         let w = ui.available_width();
-        if kit::dropdown(ui, th, &format!("{salt}.preset"), &mut i, &refs, w) && i > 0 {
+        if ddc_ui::widgets::field::in_row_named(&cat.t("ai_keys.presets"), || kit::dropdown(ui, th, &format!("{salt}.preset"), &mut i, &refs, w)) && i > 0 {
             *value = fit[i - 1];
         }
     });

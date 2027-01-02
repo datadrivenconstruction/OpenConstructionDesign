@@ -20,7 +20,7 @@
  "ai.receipt.promote": "کاری کن",
  "ai.receipt.promote.tip": "خانوادهٔ پیش‌نویس را به خانوادهٔ کاری تبدیل می‌کند (یک گام واگرد)",
  "ai.receipt.promoted": "خانواده اکنون کاری است",
- "ai.receipt.promote_failed": "خانواده کاری نشد",
+ "ai.receipt.promote_failed": "خانواده کاری نشد. دوباره تلاش کنید؛ اگر تکرار شد، از «راهنما» گزارش دهید.",
  "cmd.ai.receipt_undo": "واگرد آخرین برنامهٔ هوش مصنوعی",
  "ai.receipt.play": "پخش ساخت",
  "ai.receipt.play.tip": "ساخته شدن این اعمال را ببینید، دوربین دنبال می‌کند",

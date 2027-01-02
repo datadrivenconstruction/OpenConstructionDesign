@@ -12,5 +12,6 @@
  "area_scheme.empty": "Nog geen oppervlakken op deze verdieping. Teken het eerste.",
  "hint.scheme_area.first": "Eerste punt van de omtrek van het oppervlak",
  "hint.scheme_area.pick": "Klik binnen een gesloten wandomtrek om het oppervlak te maken",
- "tool.scheme_area": "Oppervlak van het schema"
+ "tool.scheme_area": "Oppervlak van het schema",
+ "area_scheme.not_counted": "Niet meegeteld (binnenplaats, vide)"
 }

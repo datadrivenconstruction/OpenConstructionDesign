@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Още няма скриптове",
  "view_cmds.scripts.empty_hint": "Скриптът е файл за редакция (JSON обвивка). Добавете такъв с Добавяне на скрипт; той се копира в тази папка.",
  "view_cmds.scripts.pick": "Изберете скрипт от списъка",
- "view_cmds.scripts.blocked": "Този скрипт не може да се прочете",
+ "view_cmds.scripts.blocked": "Този скрипт не може да се прочете. Изберете друг скрипт.",
  "view_cmds.scripts.unreadable": "Скриптът не е прочетен: {e}",
  "view_cmds.scripts.group": "{title}: {n} операции",
  "view_cmds.scripts.counts": "създава {new}, променя {changed}, изтрива {deleted}",

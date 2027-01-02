@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Pokazać współpracownikom, kto ma otwarty ten plik?",
+ "lock_name.note": "Nazwisko może odczytać każdy, kto ma dostęp do folderu.",
+ "lock_name.show": "Pokaż",
+ "lock_name.hide": "Nie pokazuj",
+ "lock_name.field": "Imię i nazwisko",
+ "settings.lock_name": "Nazwisko w folderach wspólnych",
+ "settings.lock_name_desc": "Współpracownicy widzą, kto ma otwarty projekt. Nazwisko jest zapisane obok pliku projektu, dopóki jest on otwarty; może je odczytać każdy, kto ma dostęp do folderu. Bez niego widać tylko nazwę komputera.",
+ "settings.lock_name_on": "Pokazuj moje nazwisko"
+}

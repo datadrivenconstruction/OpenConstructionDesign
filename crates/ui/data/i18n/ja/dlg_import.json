@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "ファイルのパス",
- "dlg.imp.unsupported": ".{ext} ファイルは取り込めません",
+ "dlg.imp.unsupported": ".{ext} ファイルは取り込めません。対応形式: {list}。いずれかの形式で保存してください。",
  "dlg.imp.module_missing": "{label} ファイルを開くにはモジュールをインストールしてください",
  "dlg.imp.module_untrusted": "{label} モジュールはインストールされていますが、署名が確認されていません",
  "dlg.imp.ready": "準備完了",

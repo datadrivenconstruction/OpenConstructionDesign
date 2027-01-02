@@ -50,6 +50,7 @@
  "geom.top_reset": "Høyde satt: den skråstilte toppen ble flat · Ctrl+Z gjenoppretter den",
  "geom.mesh_not_prism": "Høyden kan ikke redigeres: strekking av denne formen ville forvrengt den. Gjør den redigerbar eller bruk mesh-verktøyene.",
  "geom.make_editable": "Gjør redigerbar",
+ "geom.from_shape": "Dette elementet er en ferdig form uten type- eller sjiktmål. Velg «{cmd}» for å endre målene.",
  "geom.make_editable_tip": "Legger til et native element når meshen gjenkjennes med sikkerhet; meshen beholdes med mindre Erstatt meshes ble valgt i konverteringsvinduet. Ctrl+Z angrer.",
  "geom.converted": "Konvertert til et redigerbart element · Ctrl+Z angrer",
  "geom.no_fit": "Ingen sikker treff med et native element: ingenting endret. Gå gjennom den i konverteringsvinduet.",

@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Pööratud: {n}",
  "opening_grips.flip.none": "Vali uks või aken, mida pöörata",
  "opening_grips.flip.fail": "Ei pööratud: {why}",
- "opening_grips.overlap": "See kattuks teise avaga"
+ "opening_grips.overlap": "See kattuks teise avaga",
+ "opening_grips.space": "Jaota ühtlaselt",
+ "opening_grips.space.no": "Valige ühe seina kolm või enam ust või akent, mis mahuvad kahe äärmise vahele",
+ "opening_grips.flip.hint": "Tühik: avanemise pool · F: hingede pool",
+ "opening_grips.butts": "Sein {wall} toetub vastu seina ava kohal"
 }

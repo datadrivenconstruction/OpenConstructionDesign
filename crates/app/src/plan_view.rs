@@ -18,7 +18,32 @@ use ddc_ui::px;
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 use std::sync::Arc;
 
+/// Most walls of a selection that show their temporary dimension.
+const SEL_DIMS_MAX: usize = 50;
+#[cfg(test)]
+thread_local! {
+    static SEL_DIMS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static MIDDLES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Middle of the walls' ends, summed again only after a write; dimensions are laid outward from it.
+fn middle(kept: &mut Option<((u64, u64, usize), V2)>, ed: &Editor) -> V2 {
+    let (revision, writes) = ed.cache_key();
+    let of = (revision, writes, ed.walls.len());
+    if let Some((_, c)) = kept.filter(|m| m.0 == of) {
+        return c;
+    }
+    #[cfg(test)]
+    MIDDLES.with(|c| c.set(c.get() + 1));
+    let n = (ed.walls.len() * 2).max(1) as f64;
+    let c = ed.walls.iter().fold(v2(0.0, 0.0), |acc, w| acc + w.a + w.b) * (1.0 / n);
+    *kept = Some((of, c));
+    c
+}
+
 pub struct PlanView {
+    /// The middle of the walls, with what it was summed from.
+    middle: Option<((u64, u64, usize), V2)>,
     /// Welcome card is shown over the plan (no in-canvas start hint).
     pub welcome: bool,
     pub center: V2,
@@ -27,6 +52,8 @@ pub struct PlanView {
     /// Cursor in world coordinates (for the status bar).
     pub cursor: Option<V2>,
     last: Option<(Pos2, f64, V2)>,
+    /// The frame whose right click ended a chain: that click opens no menu.
+    right_used: Option<u64>,
     /// Canvas rect and window rect of the last frame.
     frame: Option<(egui::Rect, egui::Rect)>,
     /// The chrome is folding: a moved canvas keeps the model under the same pixel.
@@ -35,6 +62,8 @@ pub struct PlanView {
     pub fit_if_cut: bool,
     /// A fit asked before the first frame: that frame frames the content in its visible part.
     fit_next: bool,
+    /// The views left behind, by level.
+    pub(crate) trails: crate::view_back::Trails,
     /// Tab cycle over the hits under the cursor (select mode).
     pcycle: crate::plan_cycle::PlanCycle,
     /// Still-hover tip timer.
@@ -73,6 +102,8 @@ pub struct PlanView {
     bake: bool,
     /// Circuit wiring of the level (`wire_plan`).
     wires: crate::wire_plan::WireCache,
+    /// The tool of a family or type dragged over the plan runs for its preview.
+    dragged_in: Option<Vec<crate::editor::Sel>>,
     /// The level plan's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
 }
@@ -117,6 +148,7 @@ fn tab_stash_id() -> egui::Id {
 /// the keys, Tab never reaches egui focus traversal (it would jump to the ribbon and the
 /// typed text would open the palette). A plain Tab is handed to the tool through the stash.
 pub fn tab_guard(a: &crate::shell::EditorApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
+    crate::edit3d::tab_guard(a, ctx, &mut raw.events);
     let on = tab_guard_on(a, ctx);
     tab_strip(ctx, on, &mut raw.events);
     if !on {
@@ -143,7 +175,7 @@ pub(crate) fn idle_tab_strip(ctx: &egui::Context, events: &mut Vec<egui::Event>)
     st.back = None;
     let over = st.over.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr());
     let tab = events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, .. }));
-    if tab && over && crate::nav_scheme::is_pro() && crate::ui_kit::canvas_owns_keys(ctx) && !ctx.wants_keyboard_input() {
+    if tab && over && crate::nav_scheme::is_pro() && crate::ui_kit::canvas_owns_keys(ctx) && !crate::shell::pane_focus::keys_taken(ctx) {
         events.retain(|e| match e {
             egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. } if !modifiers.command && !modifiers.alt => {
                 if *pressed {
@@ -175,11 +207,16 @@ pub fn idle_tab(ui: &egui::Ui) -> Option<bool> {
     })
 }
 
+/// An edit or annotation tool or a paste waits for clicks on the plan.
+fn takes_points(b: &crate::modify_tools::Lane, ed: &Editor) -> bool {
+    b.busy(ed) || crate::clip_tools::armed_command(ed).is_some()
+}
+
 pub fn tab_guard_on(a: &crate::shell::EditorApp, ctx: &egui::Context) -> bool {
     !a.view3d
-        && (a.ed.tool_armed() || a.ed.opening_mode)
+        && (a.ed.tool_armed() || a.ed.opening_mode || takes_points(&a.plan.b, &a.ed))
         && crate::ui_kit::canvas_owns_keys(ctx)
-        && !ctx.wants_keyboard_input()
+        && !crate::shell::pane_focus::keys_taken(ctx)
 }
 
 pub fn tab_strip(ctx: &egui::Context, on: bool, events: &mut Vec<egui::Event>) {
@@ -209,10 +246,12 @@ impl Default for PlanView {
             scale: 80.0,
             cursor: None,
             last: None,
+            right_used: None,
             frame: None,
             follow_chrome: false,
             fit_if_cut: false,
             fit_next: false,
+            trails: Default::default(),
             pcycle: Default::default(),
             htip: Default::default(),
             units: Units::Metric,
@@ -228,10 +267,12 @@ impl Default for PlanView {
             edges: (None, Default::default()),
             classes: ((u64::MAX, 0), vec![]),
             stash_masks: Default::default(),
+            middle: None,
             cull: Default::default(),
             wall_mesh: None,
             slab_mesh: None,
             wires: Default::default(),
+            dragged_in: None,
             crop: Default::default(),
             body_mesh: None,
             bake: true,
@@ -312,6 +353,11 @@ const MIN_SCALE: f64 = 0.002;
 
 /// Zoom by `factor` keeping the world point `anchor` under the cursor; returns (center, scale).
 impl PlanView {
+    /// The right click of this frame has already ended a chain.
+    pub(crate) fn took_right_click(&self, ctx: &egui::Context) -> bool {
+        self.right_used.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr())
+    }
+
     /// Plan of the active level as a view adapter; `c` is the canvas center on screen.
     pub fn adapter(&self, ed: &Editor, c: Pos2) -> PlanAdapter {
         PlanAdapter {
@@ -367,6 +413,8 @@ pub fn keep_on_screen(center: V2, scale: f64, c0: Pos2, c1: Pos2) -> V2 {
 
 /// Share of the visible canvas the fitted content fills on its limiting side.
 const FIT_FILL: f64 = 0.9;
+/// Opacity of a room colour on the plan: the grid and underlay stay readable.
+const ROOM_TINT: f32 = 0.6;
 
 /// The part of a plan pane no overlay covers: under the view tabs, beside the assistant card,
 /// above the row of scale chips.
@@ -402,6 +450,14 @@ impl PlanView {
         self.center = (lo + hi) * 0.5;
         let span = (hi.x - lo.x).max(hi.y - lo.y).max(1.0);
         self.scale = (600.0 / span).clamp(MIN_SCALE, 2000.0);
+    }
+
+    /// Back to the view of `level` before this one.
+    pub(crate) fn back(&mut self, level: i64) {
+        if let Some(to) = self.trails.back(level, (self.center, self.scale)) {
+            (self.center, self.scale) = to;
+            (self.fit_next, self.fit_if_cut) = (false, false);
+        }
     }
 
     /// Fit the content of the level into a canvas of the given size, with a margin.
@@ -539,12 +595,13 @@ impl PlanView {
 
     pub fn show(&mut self, ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens) {
         self.units = ed.tool.units;
+        ed.tool.plane = None;
         ed.room_labels = (ed.level, std::mem::take(&mut self.room_boxes));
         // typed canvas text is read in the language this view is shown in
         ed.tool.mark = crate::units::flag_mark(crate::ui_is_ru());
-        let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { Sense::click_and_drag() };
+        let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { crate::shell::pane_focus::CANVAS };
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         // bottom-left HUD: view name, scale, fit chip; the scale bar shares its baseline
         let hud_p = ui.painter().clone();
         let bar_len = scale_bar_len(self.scale, self.units);
@@ -591,6 +648,7 @@ impl PlanView {
                 egui::WidgetInfo::labeled(egui::WidgetType::Button, true, fit_txt.clone())
             });
             fit_hot = r.hovered();
+            let was = (self.center, self.scale);
             if r.clicked() && !self.fit_visible(ed, rect) {
                 // with the assistant card over the pane, the model goes to the part it leaves free
                 let free = crate::ai::ui::card::free_part(rect);
@@ -600,6 +658,9 @@ impl PlanView {
                     self.fit_in(ed, free.size());
                     self.shift_into(rect, free);
                 }
+            }
+            if r.clicked() && was == (self.center, self.scale) {
+                ed.say(crate::status::Severity::Info, crate::tr("off_why.done", &[]));
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
         }
@@ -623,6 +684,11 @@ impl PlanView {
         if std::mem::take(&mut self.fit_next) {
             self.fit_visible(ed, rect);
         }
+        if let Some(((lo, hi), _)) = self.drawings.jump.take_if(|j| j.1 == ed.level) {
+            self.center = (lo + hi) * 0.5;
+            let side = |px: f32, m: f64| px as f64 / (m + 4.0);
+            self.scale = side(rect.width(), hi.x - lo.x).min(side(rect.height(), hi.y - lo.y)).clamp(MIN_SCALE, 2000.0);
+        }
         // a level switch or a pane that shrank (tile, split layout) must not cut the plan off
         let asked = std::mem::take(&mut self.fit_if_cut);
         if (asked || resized) && !ed.walls.is_empty() && self.is_cut(ed, rect) {
@@ -630,21 +696,18 @@ impl PlanView {
             self.fit_in(ed, free.size());
             self.shift_into(rect, free);
         }
+        if let Some(to) = self.trails.frame(ui, &resp, ed.level, (self.center, self.scale)) {
+            (self.center, self.scale) = to;
+        }
         let c = rect.center();
         let (cx, cy, s) = (self.center.x, self.center.y, self.scale);
         let to_s = |p: V2| Pos2::new(c.x + ((p.x - cx) * s) as f32, c.y - ((p.y - cy) * s) as f32);
         let to_w = |p: Pos2| v2(cx + (p.x - c.x) as f64 / s, cy - (p.y - c.y) as f64 / s);
 
-        // component library card dropped on the plan: place an instance at this point
-        use crate::tools::component::{place, HostHint, Pick};
-        if resp.dnd_hover_payload::<Pick>().is_some() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
-        }
-        if let (Some(p), Some(at)) = (resp.dnd_release_payload::<Pick>(), resp.hover_pos()) {
-            if let Err(e) = place(ed, &p, to_w(at), HostHint::Auto) {
-                ed.status = Some(e);
-            }
-        }
+        crate::shell::panels::layer_draft::seen(to_w(rect.left_bottom()), to_w(rect.right_top()));
+
+        // a family or type dragged in from the project browser or the library
+        crate::shell::panels::type_drag::over_plan(ed, &resp, &mut self.dragged_in, to_w);
 
         // navigation: middle mouse button (or Space + left drag) pans, wheel zooms toward the
         // cursor, a double middle click fits the level
@@ -704,18 +767,20 @@ impl PlanView {
         if let Some(h) = hover {
             self.pcycle.moved(h.x, h.y);
             let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx())
-                && !ui.ctx().wants_keyboard_input()
+                && !crate::shell::pane_focus::keys_taken(ui.ctx())
                 && !ed.tool_armed()
                 && !ed.opening_mode
                 && !self.b.busy(ed);
             if keys_free {
                 if let Some(back) = idle_tab(ui) {
                     let (vis, r, w) = (&self.b.vis, 8.0 / self.scale, to_w(h));
-                    self.pcycle.step(h.x, h.y, back, || {
-                        crate::pick_rules::items_here(ed, vis, w, r)
+                    self.pcycle.step_groups(h.x, h.y, back, || {
+                        let under: Vec<Sel> = crate::pick_rules::items_here(ed, vis, w, r)
                             .into_iter()
                             .map(|x| x.sel)
-                            .collect()
+                            .collect();
+                        let chains = crate::pick_rules::chains(ed, vis, &under);
+                        under.into_iter().map(|s| vec![s]).chain(chains).collect()
                     });
                 }
             }
@@ -726,12 +791,14 @@ impl PlanView {
         let shift = ui.input(|i| i.modifiers.shift);
         let tag_took = !crop_took && !key_pan && self.tag_input(&resp, shift, ed, &to_w);
         let dim_took = tag_took || (!crop_took && !key_pan && self.dim_input(&resp, ed, &to_w));
-        if resp.secondary_clicked() && !crop_took && !self.b.busy(ed) && !ed.tool_armed() {
+        if resp.secondary_clicked() && !crop_took && !self.b.busy(ed) && !ed.tool_armed() && !ed.opening_mode {
             if let Some(p) = resp.interact_pointer_pos() {
                 self.ann_pick(ed, p, &to_w);
             }
         }
         self.b.no_box = self.drawings.pick_mode;
+        // asked before the click acts: the last point of a tool ends it in this frame
+        let in_tool = takes_points(&self.b, ed);
         let consumed = crop_took || (!key_pan && self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale));
         if dim_took {
             // the press was on a dimension: no rubber band, no editor press/release
@@ -805,6 +872,7 @@ impl PlanView {
         if resp.secondary_clicked() && !consumed && !ed.chain().is_empty() {
             if let Some(p) = resp.interact_pointer_pos() {
                 ed.input(Input::Click(ad.pointer([p.x, p.y]), Btn::Right));
+                self.right_used = Some(ui.ctx().cumulative_pass_nr());
             }
         }
         // a double click on a selected element edits it (floor, roof, ceiling, shaft, curtain wall, component)
@@ -815,14 +883,18 @@ impl PlanView {
         }) && ui.rect_contains_pointer(resp.rect);
         ed.mark_double = dbl;
         if dbl
+            && !in_tool
             && !self.drawings.pick_mode
             && !ed.tool_armed()
             && !ed.opening_mode
             && ed.sketch.is_none()
         {
             // a floor is clicked at its centroid, where its move grip sits: that press is still a click
-            if let Some(cmd) = crate::edit_here::dbl_command(&ed.selection) {
-                crate::edit_here::request(ui.ctx(), cmd);
+            if let Some(id) = hover.and_then(|h| ed.view_head_at(to_w(h))) {
+                crate::edit_here::request_view(ui.ctx(), id);
+            } else {
+                let third = ui.input(|i| !i.pointer.button_double_clicked(egui::PointerButton::Primary));
+                crate::edit_here::double(ui.ctx(), ed, third);
             }
         }
         if resp.double_clicked() && self.drawings.pick_mode && !consumed && recog_hover.is_none() {
@@ -838,17 +910,18 @@ impl PlanView {
                     if let Some(r) = self.drawings.recog.as_mut() {
                         r.toggle(*id);
                     }
+                } else if self.drawings.align_click(ed, w, 8.0 / self.scale) {
                 } else if self.drawings.draw_click(ed.level, w, 8.0 / self.scale) {
                 } else if self.drawings.pick_click(ed.level, w, 8.0 / self.scale) {
                 } else if !(crate::drawing::wall_tool_active(ed)
                     && self.drawings.trace_click(ed, w, 8.0 / self.scale))
                 {
                     // a running session (modify) takes the click, not the Tab cycle's choice
-                    let chosen = self.pcycle.chosen().filter(|_| !crate::interact::sessions::owns_selection(ed));
-                    if let Some(s) = chosen {
+                    let chosen = self.pcycle.group().filter(|_| !crate::interact::sessions::owns_selection(ed));
+                    if let Some(g) = chosen {
                         let m = ui.input(|i| i.modifiers);
                         ed.selection =
-                            crate::selection::combine(&ed.selection, &[s], m.command, m.shift);
+                            crate::selection::combine(&ed.selection, g, m.command, m.shift);
                     } else {
                         let m = ui.input(|i| i.modifiers);
                         let picks = crate::nav_scheme::is_pro()
@@ -859,7 +932,7 @@ impl PlanView {
                             && ed.sketch.is_none()
                             && !crate::interact::sessions::owns_selection(ed);
                         let before = if picks { ed.selection.clone() } else { vec![] };
-                        crate::pick_rules::click(ed, &self.b.vis, w);
+                        crate::pick_rules::click(ed, &self.b.vis, w, m.is_none());
                         if picks {
                             ed.selection = crate::selection::combine(&before, &ed.selection, m.command, m.shift);
                         }
@@ -873,7 +946,7 @@ impl PlanView {
             || self.dims.drag.is_some()
             || !self.tag_sel.ids.is_empty()
             || self.tag_sel.drag.is_some();
-        if free && !ui.ctx().wants_keyboard_input() && !self.b.busy(ed) && dim_keys {
+        if free && !crate::shell::pane_focus::keys_taken(ui.ctx()) && !self.b.busy(ed) && dim_keys {
             let dragging = self.dims.drag.is_some() || self.tag_sel.drag.is_some();
             if !dragging && self.ann_menu.is_none() && crate::modify_tools::tag_hand::menu_key(ui) {
                 self.ann_menu = crate::modify_tools::tag_hand::key_anchor(ed, &self.tag_sel, &self.dims)
@@ -900,16 +973,18 @@ impl PlanView {
         // an Esc that takes the focus from a text field (the click bar) is the field's alone
         let typed_id = egui::Id::new("plan.typed_last_frame");
         let typed_before = ui.ctx().data(|d| d.get_temp::<bool>(typed_id)).unwrap_or(false);
-        let typing_now = ui.ctx().wants_keyboard_input();
+        let typing_now = crate::shell::pane_focus::keys_taken(ui.ctx());
         ui.ctx().data_mut(|d| d.insert_temp(typed_id, typing_now));
-        if free && !ui.ctx().wants_keyboard_input() && !self.b.active() {
+        if free && !crate::shell::pane_focus::keys_taken(ui.ctx()) && !self.b.active() {
             if let Some(m) = self.drawings.grip_keys(ui) {
                 ed.status = Some(m);
             }
-            if !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
+            // the arrows of another focused drawing are its own; the tool and the selection are shared
+            let arrows = !crate::shell::pane_focus::focus_on_another(&resp);
+            if arrows && !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
                 crate::nav_keys::note_nudge(ui.ctx());
             }
-            self.keys(ui, ed, typed_before);
+            self.keys(ui, ed, typed_before, arrows);
         }
 
         let full = ui.painter_at(rect);
@@ -962,7 +1037,7 @@ impl PlanView {
         let full_axes = plan_hud::full_axes(
             ed.axes_pref,
             ui.input(|i| i.key_down(plan_hud::FULL_AXES_KEY)),
-            ui.ctx().wants_keyboard_input(),
+            crate::shell::pane_focus::keys_taken(ui.ctx()),
         );
         plan_hud::paint_axes(&painter, rect, o, t, full_axes);
         crate::site_ctx::paint(&painter, rect, ed, t, &to_s);
@@ -1187,14 +1262,29 @@ impl PlanView {
         let tol = 8.0 / self.scale;
         self.drawings
             .paint_draw(&painter, &to_s, ed.level, ov.selection, hover_w, tol, ov);
+        self.drawings.paint_both(&painter, &to_s, ed, hover_w, tol, ov);
+        self.drawings.paint_compare(&painter, &to_s, ed.level, rect, ov);
+        self.drawings
+            .paint_align(&painter, &to_s, ed, ov.selection, hover_w, tol, ov);
         let mut cursor_labels = crate::cursor_labels::CursorLabels::default();
         if let (Some((i, n)), Some(s), Some(h)) = (self.pcycle.label(), self.pcycle.chosen(), hover)
         {
             let cat = crate::selection::category(ed, s);
             let key = format!("flt.cat.{cat}");
             let name = crate::tr(&key, &[]);
-            let name = if name == key { cat.to_string() } else { name };
+            let mut name = if name == key { cat.to_string() } else { name };
             let (i, n) = (i.to_string(), n.to_string());
+            // a run is outlined whole before the click takes it
+            if let Some(g) = self.pcycle.group().filter(|g| g.len() > 1) {
+                name = format!("{name} \u{d7} {}", g.len());
+                for o in g.iter().flat_map(|&s| crate::selection::outlines(ed, s)) {
+                    let mut line: Vec<Pos2> = o.iter().map(|&p| to_s(p)).collect();
+                    if let Some(&p0) = line.first() {
+                        line.push(p0);
+                    }
+                    painter.add(egui::Shape::line(line, Stroke::new(t.lw[2], t.text)));
+                }
+            }
             painter.text(
                 h + egui::vec2(14.0, 18.0),
                 egui::Align2::LEFT_TOP,
@@ -1341,6 +1431,17 @@ impl PlanView {
             }
         }
         crate::area_scheme_ui::paint(&painter, ed, &to_s, Stroke::new(t.lw[2], ov.selection));
+        // rooms in the fill a view filter or an override gives them
+        if ed.area_plan.is_none() && ed.area_scheme.is_none() {
+            for r in &ed.rooms {
+                let col = self.b.vis.gfx.fill(Sel::Room(r.id), Color32::TRANSPARENT);
+                if col != Color32::TRANSPARENT && self.b.vis.visible(ed, Sel::Room(r.id)) {
+                    if let Some(sh) = region_fill(&r.rings, &[], &to_s, col.gamma_multiply(ROOM_TINT)) {
+                        painter.add(sh);
+                    }
+                }
+            }
+        }
         // walls; under the cursor (select mode) a hover outline, selected ones in the selection color, as in 3D
         let hovered = hot.and_then(|s| match s {
             Sel::Wall(id) => Some(id),
@@ -1458,8 +1559,8 @@ impl PlanView {
             for (k, o) in outlines.iter().enumerate() {
                 let name = layers.and_then(|l| Some(l[outline_layer(w, l, k, outlines.len(), o)?].0.as_str()));
                 let (fill, pattern) = name.map_or((fill, pattern), |n| {
-                    let class = crate::section_view::mat_class(n);
-                    let base = gfx.mat_color(n).unwrap_or(if class == other { t.poche } else { t.mat[class] });
+                    // as a section fills the same layer
+                    let base = crate::section_view::cut_color(n, gfx, t);
                     let own = ov.state_fill(sel, gfx.fill(Sel::Wall(w.id), base));
                     (own, crate::view_gfx_ui::hatch_of_key(gfx.mat_hatch(n)))
                 });
@@ -1474,7 +1575,7 @@ impl PlanView {
                 painter.add(ring_fill(o, &to_s, fill, Stroke::new(0.75, fill)));
                 overlay::hatch(&painter, &pts, pattern, hatch_st, rect, &mut hatch_left);
                 // a hatch of the project's own library is not among the overlay's patterns
-                let own = name.map(|n| gfx.mat_hatch(n)).filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX));
+                let own = gfx.lib_hatch_of_wall(name, w.wall_type);
                 if let Some(k) = own.filter(|_| hatch_left > 0) {
                     crate::view_gfx_ui::paint_hatch(&painter, &[pts], k, 0.0, hatch_st);
                 }
@@ -1614,16 +1715,18 @@ impl PlanView {
         // selected wall: temporary dimension (length and angle) and end handles
         // model center on screen: the dimension is offset outward, away from it
         if !ed.tool_armed() && !ed.selection.is_empty() {
-            let centroid = {
-                let n = (ed.walls.len() * 2).max(1) as f64;
-                let c = ed.walls.iter().fold(v2(0.0, 0.0), |acc, w| acc + w.a + w.b) * (1.0 / n);
-                to_s(c)
-            };
-            for w in ed
+            let centroid = to_s(middle(&mut self.middle, ed));
+            // each one lays out a text: a large selection gets them for the first walls on screen
+            let on_screen = |i: usize| crate::plan_cull::hits(self.cull.wall(i), view_w);
+            for (_, w) in ed
                 .walls
                 .iter()
-                .filter(|w| selset.contains(&Sel::Wall(w.id)))
+                .enumerate()
+                .filter(|(i, w)| on_screen(*i) && selset.contains(&Sel::Wall(w.id)))
+                .take(SEL_DIMS_MAX)
             {
+                #[cfg(test)]
+                SEL_DIMS.with(|c| c.set(c.get() + 1));
                 let (a, b) = (to_s(w.a), to_s(w.b));
                 let d = b - a;
                 if d.length() < 8.0 {
@@ -1716,6 +1819,14 @@ impl PlanView {
                 painter.add(egui::Shape::line(pts, st));
             }
         };
+        // the cut passes above or below: dashed in the closed wall
+        for (id, l) in ed.off_cut_lines() {
+            let col = if selset.contains(&Sel::Opening(id)) { ov.selection } else { self.b.vis.gfx.line(Sel::Opening(id), t.projected) };
+            for [a, b] in l {
+                let st = Stroke::new(t.lw[2], col);
+                painter.extend(egui::Shape::dashed_line(&[to_s(a), to_s(b)], st, overlay::GHOST_DASH.0, overlay::GHOST_DASH.1));
+            }
+        }
         for (id, mut sym) in ed.opening_symbols() {
             if ed.shaped.contains(&id) {
                 // the wall is drawn with its real hole
@@ -1737,13 +1848,7 @@ impl PlanView {
             let bad = err.is_some();
             draw_sym(&sym, if bad { ov.error } else { ov.preview });
             if let (Some(_), Some(pv)) = (hover, ed.otool.preview.as_ref()) {
-                let label = err.unwrap_or_else(|| {
-                    format!(
-                        "{} · {}",
-                        format_length(pv.along, ed.tool.units),
-                        pv.snap.label()
-                    )
-                });
+                let label = err.unwrap_or_else(|| ed.opening_cursor_label(pv));
                 let kind = if bad { Plate::Error } else { Plate::Temp };
                 cursor_labels.push(Prio::Tool, Style::Dim(kind), label);
             }
@@ -1765,9 +1870,23 @@ impl PlanView {
                 (id, v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)))
             })
             .collect();
+        crate::room_gap_ui::show(ui, ed, (resp.id, rect), &to_s);
+        // over everything the plan shows, under the handles and the draft
+        let shown = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            cull_key.hash(&mut h);
+            let clip = notes.clip_rect();
+            let mut view = layer_key.clone();
+            [clip.min, clip.max].map(|p| [p.x.to_bits(), p.y.to_bits()]).hash(&mut view);
+            (h.finish(), view.finish())
+        };
+        crate::shell::highlight::paint_plan(&notes, ed, &self.b.vis, &to_s, rect, shown, ov.selection, t.paper);
         // while dimensioning, the selection's handles and temporary values only cover the references
         if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
+            let at = |p: [f64; 3]| Some(to_s(v2(p[0], p[1])));
+            crate::elem::roof::paint_edges(ui, ed, rect, (ov.selection, t.paper), &at);
             // the locks are in the bar over the selection while it stands
             if !crate::shell::ui_mode::bar_stands(ui.ctx()) && !self.b.busy(ed) {
                 crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
@@ -1857,9 +1976,9 @@ impl PlanView {
             if ed.tool_armed() {
                 painter.circle_filled(to_s(ed.wall_snapped()), 2.5, t.text);
             }
-            if let Some((input, bad)) = ed.typed_text() {
+            if let Some((text, bad)) = ed.typed_label() {
                 let plate = if bad { Plate::Error } else { Plate::Editing };
-                cursor_labels.push(Prio::Input, Style::Dim(plate), format!("{input}▏"));
+                cursor_labels.push(Prio::Input, Style::Dim(plate), text);
             }
             let anchor = if ed.tool_armed() {
                 to_s(ed.wall_snapped())
@@ -1974,7 +2093,7 @@ impl PlanView {
         let r = 8.0 / self.scale;
         crate::modify_tools::tag_hand::menu(ui, ed, &mut self.tag_sel, &mut self.dims, &mut self.ann_menu, r);
         crate::tools::options(ui, rect, ed, t);
-        crate::solid_tools::options(ui, rect, t);
+        crate::solid_tools::options(ui, rect, ed.tool.units, t);
         crate::isolate::Vis::restore(ed, stash);
     }
 
@@ -1996,9 +2115,11 @@ impl PlanView {
         }
         let v = &self.b.vis;
         let hides = crate::plan_empty::Hides {
-            temporary: v.temp_on(),
+            temporary: v.temp_on()
+                || v.kept_hidden()
+                || ed.model.view_hidden(ddc_model::ViewKey::Plan(ed.level)).is_ok_and(|h| !h.is_empty()),
             phase: !v.phase.hide.is_empty(),
-            graphics: !v.gfx.hide.is_empty() || !v.hidden.is_empty(),
+            graphics: !v.gfx.hide.is_empty(),
         };
         // what is hidden is still said over dimensions; an empty level is not empty with them
         if total == 0 && crate::plan_empty::annotated(ed) {
@@ -2016,7 +2137,10 @@ impl PlanView {
     fn empty_act(&mut self, ed: &mut Editor, kind: crate::plan_empty::Kind) {
         use crate::plan_empty::Kind;
         match kind {
-            Kind::Hidden => self.b.vis.temp = crate::isolate::Temp::Off,
+            Kind::Hidden => {
+                let view = ddc_model::ViewKey::Plan(ed.level);
+                self.b.vis.show_all(ed, view);
+            }
             Kind::Graphics => crate::view_gfx_ui::open_vv(),
             Kind::Phase => crate::phase_ui::open_window(),
             Kind::Level => {
@@ -2159,7 +2283,7 @@ impl PlanView {
         false
     }
 
-    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool) {
+    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool, arrows: bool) {
         let evs = ui.input_mut(|i| {
             // Tab cycles snaps, not focus
             let tab = i.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
@@ -2180,10 +2304,18 @@ impl PlanView {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
             }
         }
+        // Space held is the key of a pan: a tool has it when it is let go without a drag
+        let walls = crate::interact::sessions::arch::wall_kind(ed).is_some_and(|m| m != Mode::Select);
+        let waits = walls || ed.tool_armed() || ed.opening_mode || crate::interact::sessions::modify::running(ed);
+        let acts = if walls { ed.tool.picked || ed.drawing() } else { waits };
+        let tap = acts && crate::nav_scheme::take_space_tap(ui.ctx(), "plan");
         for e in evs.1 {
             match e {
                 egui::Event::Text(s) => {
                     for ch in s.chars() {
+                        if ch == ' ' && waits && ed.value_text().is_none() {
+                            continue;
+                        }
                         let toggle = matches!(ch, 'a' | 'A' | '\u{444}' | '\u{424}')
                             && ed.wall_draft().input.is_empty()
                             && !ed.opening_mode
@@ -2211,6 +2343,7 @@ impl PlanView {
                         egui::Key::Backspace => ed.handle(Event::Key(Key::Backspace)),
                         // Delete and nudges act on the selection, never under a running session
                         _ if crate::interact::sessions::owns_selection(ed) => {}
+                        egui::Key::Delete if ed.tool_armed() || ed.opening_mode => {}
                         egui::Key::Delete => {
                             if crate::shell::slow_step::hold_delete_key(ed) {
                                 ui.ctx().request_repaint();
@@ -2219,7 +2352,7 @@ impl PlanView {
                             }
                         }
                         egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp
-                        | egui::Key::ArrowDown => {
+                        | egui::Key::ArrowDown if arrows => {
                             let (dx, dy) = match key {
                                 egui::Key::ArrowLeft => (-1, 0),
                                 egui::Key::ArrowRight => (1, 0),
@@ -2233,6 +2366,9 @@ impl PlanView {
                 }
                 _ => {}
             }
+        }
+        if tap && ed.value_text().is_none() {
+            ed.handle(Event::Char(' '));
         }
     }
 }
@@ -2319,7 +2455,9 @@ fn room_labels(
             )
         });
         // where the walls of an open room would have to meet
-        let gaps: Vec<(Pos2, Pos2)> = open_room_gaps(painter.ctx(), ed).iter().map(|&(a, b)| (to_s(a), to_s(b))).collect();
+        let open = open_room_gaps(painter.ctx(), ed);
+        painter.ctx().data_mut(|d| d.insert_temp(egui::Id::new(crate::room_gap_ui::GAPS), open.clone()));
+        let gaps: Vec<(Pos2, Pos2)> = open.iter().map(|&(a, b)| (to_s(a), to_s(b))).collect();
         for &(a, b) in &gaps {
             let stroke = egui::Stroke::new(2.0_f32, t.warning);
             painter.extend(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 4.0));
@@ -2640,6 +2778,47 @@ fn wall_classes(ed: &Editor) -> Vec<(i64, usize)> {
 /// First-run hint on an empty canvas.
 /// Point inside a polygon (crossing parity).
 /// Warning marker: yellow triangle with "!" at the wall midpoint.
+/// The warned walls of the level, found by id: the level's walls are not walked every frame.
+fn warned<'a>(ed: &'a Editor, ids: &'a [i64]) -> impl Iterator<Item = &'a crate::editor::Wall> {
+    ids.iter().filter_map(|&id| crate::editor::wall_index(&ed.walls, id).map(|i| &ed.walls[i]))
+}
+
+/// Adds walls to the marked ones, each once: a wall with two warnings gets one marker.
+pub(crate) fn add_warned(ids: &mut Vec<i64>, more: impl Iterator<Item = i64>) {
+    ids.extend(more);
+    ids.sort_unstable();
+    ids.dedup();
+}
+
+#[cfg(test)]
+mod warned_tests {
+    use crate::editor::{Editor, Sel, WALL_LOOKUPS};
+
+    #[test]
+    fn a_wall_warned_twice_is_marked_once() {
+        let mut ids = vec![2, 7];
+        super::add_warned(&mut ids, [7, 3].into_iter());
+        assert_eq!(ids, vec![2, 3, 7]);
+    }
+
+    #[test]
+    fn warned_and_selected_walls_are_found_by_id() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let t = e.types[0].id;
+        for k in 0..20 {
+            let y = k as f64 * 2.0;
+            let w = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level: e.level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+            e.model.add_wall(&w).unwrap();
+        }
+        e.reload().unwrap();
+        let ids = [e.walls[3].id, e.walls[17].id];
+        WALL_LOOKUPS.with(|c| c.set(0));
+        assert_eq!(super::warned(&e, &ids).count(), 2);
+        assert_eq!(e.scene_range(Sel::Wall(ids[1])), Some((17, 18)));
+        assert_eq!(WALL_LOOKUPS.with(|c| c.get()), 3);
+    }
+}
+
 fn warn_markers(
     p: &egui::Painter,
     ed: &Editor,
@@ -2649,7 +2828,7 @@ fn warn_markers(
 ) {
     let fill = ov.warning;
     let ink = ov.paper;
-    for w in ed.walls.iter().filter(|w| ids.contains(&w.id)) {
+    for w in warned(ed, ids) {
         let c = to_s((w.a + w.b) * 0.5) + egui::vec2(0.0, -12.0);
         let r = 7.0;
         let pts = vec![
@@ -2941,6 +3120,7 @@ mod tests {
             base: None,
             lean: Default::default(),
             offset0: None,
+            top_auto: false,
         };
         let l = [("a".to_string(), 0.1), ("b".to_string(), 0.3)];
         // up the page: the left normal is -x, total 0.4 centred, so layer 0 is x 0.1..0.2
@@ -3067,6 +3247,198 @@ mod tests {
         assert!(!tab_pass(&ctx, &app, true), "the armed tool keeps Tab");
         let stash = ctx.data(|d| d.get_temp::<bool>(super::tab_stash_id()));
         assert_eq!(stash, Some(true), "the tool still gets the Tab");
+    }
+
+    /// The frame obeys the status bar as a click does: a category left out and a pinned element.
+    #[test]
+    fn a_plan_frame_leaves_out_what_a_click_passes_over() {
+        use crate::editor::Sel;
+        use ddc_geom::v2;
+        use egui::{Event, Modifiers as M, PointerButton as B};
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(4.0, 0.0)), (v2(0.0, 3.0), v2(4.0, 3.0))]);
+        let (a, b) = (ed.walls[0].id, ed.walls[1].id);
+        ed.selection.clear();
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
+        let tok = crate::ui_kit::from_theme(&th);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut view = super::PlanView::default();
+        let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 640.0));
+        let mut frame = |view: &mut super::PlanView, ed: &mut crate::editor::Editor, events: Vec<Event>| {
+            let raw = egui::RawInput { screen_rect: Some(area), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| view.show(ui, ed, &tok));
+            });
+        };
+        for _ in 0..3 {
+            frame(&mut view, &mut ed, vec![]);
+        }
+        let mut drag = |ed: &mut crate::editor::Editor| {
+            let c = area.center();
+            let at = |x: f64, y: f64| Pos2::new(c.x + ((x - view.center.x) * view.scale) as f32, c.y - ((y - view.center.y) * view.scale) as f32);
+            let (p, q) = (at(-0.5, 3.8), at(4.5, -0.8));
+            let btn = |pos, pressed| Event::PointerButton { pos, button: B::Primary, pressed, modifiers: M::NONE };
+            ed.selection.clear();
+            frame(&mut view, ed, vec![Event::PointerMoved(p)]);
+            frame(&mut view, ed, vec![btn(p, true)]);
+            for k in 1..=4 {
+                frame(&mut view, ed, vec![Event::PointerMoved(p + (q - p) * (k as f32 / 4.0))]);
+            }
+            frame(&mut view, ed, vec![btn(q, false)]);
+            for _ in 0..30 {
+                frame(&mut view, ed, vec![]);
+            }
+            ed.selection.clone()
+        };
+        assert_eq!(drag(&mut ed), vec![Sel::Wall(a), Sel::Wall(b)]);
+        ed.model.pin(&[("wall", a)]).unwrap();
+        ed.reload().unwrap();
+        ed.pick_filter.skip_pinned = true;
+        assert_eq!(drag(&mut ed), vec![Sel::Wall(b)], "the frame took a pinned wall");
+        ed.pick_filter.skip_pinned = false;
+        ed.pick_filter.off.insert("wall");
+        assert!(drag(&mut ed).is_empty(), "the frame took a category the filter leaves out");
+    }
+
+    /// A double click on the circle of a section mark asks for its view; one on the line does not.
+    #[test]
+    fn a_double_click_on_a_section_mark_opens_its_view() {
+        use crate::editor::sec;
+        use ddc_geom::v2;
+        use egui::{Event, Modifiers as M, PointerButton as B};
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(4.0, 0.0)), (v2(0.0, 3.0), v2(4.0, 3.0))]);
+        let s = sec::section_two_points("S", v2(0.5, 1.4), v2(3.5, 1.4), false).unwrap();
+        let id = ed.add_view(&s).unwrap();
+        ed.selection.clear();
+        let tok = crate::ui_kit::light();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut view = super::PlanView::default();
+        let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 640.0));
+        let mut frame = |view: &mut super::PlanView, ed: &mut crate::editor::Editor, events: Vec<Event>| {
+            let raw = egui::RawInput { screen_rect: Some(area), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| view.show(ui, ed, &tok));
+            });
+        };
+        for _ in 0..3 {
+            frame(&mut view, &mut ed, vec![]);
+        }
+        let head = sec::grips(&s, 1.0 / view.scale).into_iter().find(|g| g.0 == sec::Grip::Move).unwrap().1;
+        for (p, want) in [(v2(1.0, 1.4), None), (head, Some(id))] {
+            let c = area.center();
+            let pos = Pos2::new(c.x + ((p.x - view.center.x) * view.scale) as f32, c.y - ((p.y - view.center.y) * view.scale) as f32);
+            let btn = |pressed| Event::PointerButton { pos, button: B::Primary, pressed, modifiers: M::NONE };
+            frame(&mut view, &mut ed, vec![Event::PointerMoved(pos)]);
+            for pressed in [true, false, true, false] {
+                frame(&mut view, &mut ed, vec![btn(pressed)]);
+            }
+            assert_eq!(crate::edit_here::take_view(&ctx), want, "{p:?}");
+            assert_eq!(ed.view_spec(id), Some(&s), "the mark stays");
+            for _ in 0..30 {
+                frame(&mut view, &mut ed, vec![]);
+            }
+        }
+    }
+
+    /// Tab on one wall offers the walls joined to it, and the click takes them all.
+    #[test]
+    fn tab_and_click_take_a_chain_of_walls() {
+        use crate::editor::Sel;
+        use ddc_geom::v2;
+        use egui::{Event, Key, Modifiers as M, PointerButton as B};
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![
+            (v2(0.0, 0.0), v2(4.0, 0.0)),
+            (v2(4.0, 0.0), v2(4.0, 3.0)),
+            (v2(4.0, 3.0), v2(7.0, 3.0)),
+        ]);
+        let mut all: Vec<Sel> = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
+        let tok = crate::ui_kit::from_theme(&th);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut view = super::PlanView::default();
+        let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 640.0));
+        let mut frame = |view: &mut super::PlanView, ed: &mut crate::editor::Editor, events: Vec<Event>| {
+            let raw = egui::RawInput { screen_rect: Some(area), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| view.show(ui, ed, &tok));
+            });
+        };
+        for _ in 0..3 {
+            frame(&mut view, &mut ed, vec![]);
+        }
+        let c = area.center();
+        let p = Pos2::new(
+            c.x + ((2.0 - view.center.x) * view.scale) as f32,
+            c.y - ((0.0 - view.center.y) * view.scale) as f32,
+        );
+        frame(&mut view, &mut ed, vec![Event::PointerMoved(p)]);
+        let tab = Event::Key { key: Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: M::NONE };
+        frame(&mut view, &mut ed, vec![tab]);
+        for pressed in [true, false] {
+            let click = Event::PointerButton { pos: p, button: B::Primary, pressed, modifiers: M::NONE };
+            frame(&mut view, &mut ed, vec![click]);
+        }
+        let mut got = ed.selection.clone();
+        let id = |s: &Sel| match s {
+            Sel::Wall(id) => *id,
+            _ => -1,
+        };
+        got.sort_by_key(id);
+        all.sort_by_key(id);
+        assert_eq!(all.len(), 3);
+        assert_eq!(got, all);
+    }
+
+    /// A category switched off after the pick: what is selected is still dragged, not framed away.
+    #[test]
+    fn a_selected_element_of_a_filtered_category_is_still_dragged() {
+        use crate::editor::Sel;
+        use ddc_geom::v2;
+        use egui::{Event, Modifiers as M, PointerButton as B};
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(4.0, 0.0))]);
+        let a = ed.walls[0].id;
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
+        let tok = crate::ui_kit::from_theme(&th);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut view = super::PlanView::default();
+        let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 640.0));
+        let mut frame = |view: &mut super::PlanView, ed: &mut crate::editor::Editor, events: Vec<Event>| {
+            let raw = egui::RawInput { screen_rect: Some(area), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| view.show(ui, ed, &tok));
+            });
+        };
+        ed.selection = vec![Sel::Wall(a)];
+        ed.pick_filter.off.insert("wall");
+        for _ in 0..3 {
+            frame(&mut view, &mut ed, vec![]);
+        }
+        let c = area.center();
+        let (cx, cy, scale) = (view.center.x, view.center.y, view.scale);
+        let at = |x: f64, y: f64| Pos2::new(c.x + ((x - cx) * scale) as f32, c.y - ((y - cy) * scale) as f32);
+        let (p, q) = (at(1.0, 0.0), at(1.0, 1.0));
+        let btn = |pos, pressed| Event::PointerButton { pos, button: B::Primary, pressed, modifiers: M::NONE };
+        frame(&mut view, &mut ed, vec![Event::PointerMoved(p)]);
+        frame(&mut view, &mut ed, vec![btn(p, true)]);
+        for k in 1..=4 {
+            frame(&mut view, &mut ed, vec![Event::PointerMoved(p + (q - p) * (k as f32 / 4.0))]);
+        }
+        frame(&mut view, &mut ed, vec![btn(q, false)]);
+        for _ in 0..5 {
+            frame(&mut view, &mut ed, vec![]);
+        }
+        assert_eq!(ed.selection, vec![Sel::Wall(a)]);
+        assert!(ed.walls[0].a.y > 0.5, "the wall was not dragged: {:?}", ed.walls[0].a);
     }
 
     /// Plan, default scheme: Ctrl adds, Shift removes, a click on empty paper clears; the wheel and
@@ -3574,6 +3946,42 @@ mod tests {
         assert_ne!(baked.slab_mesh.as_ref().unwrap().0, k);
     }
 
+    /// Fine detail: every layer of a cut wall has the fill a section gives its material, that of a
+    /// network and of no known class too.
+    #[test]
+    fn layers_of_a_cut_wall_are_filled_as_in_a_section() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let names = ["mep#204060", "Qwx"];
+        let layers = names.map(|n| ddc_model::LayerSpec { material: n.into(), thickness: 0.2 });
+        let wall_type = ed.model.add_wall_type("W", &layers).unwrap();
+        ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level: ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .unwrap();
+        let key = ddc_model::ViewKey::Plan(ed.level);
+        ed.model.edit_view_gfx(key, |g| g.detail = ddc_model::DetailLevel::Fine).unwrap();
+        ed.reload().unwrap();
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let tok = crate::ui_kit::from_theme(&th);
+        let gfx = crate::view_gfx_ui::layer(&ed, key);
+        let mut view = super::PlanView::default();
+        view.center = ddc_geom::v2(2.0, 0.0);
+        let tris = plan_triangles(&mut view, &mut ed, &ctx, &mut th);
+        for n in names {
+            let want = crate::section_view::cut_color(n, &gfx, &tok);
+            assert_ne!(want, tok.poche, "{n}");
+            let want = u32::from_le_bytes(want.to_array());
+            assert!(tris.iter().any(|t| t[3] == want && t[7] == want && t[11] == want), "{n}");
+        }
+    }
+
     #[test]
     fn baked_plan_layers_save_frame_time() {
         let mut ed = layered_plan(4000);
@@ -3595,6 +4003,31 @@ mod tests {
         };
         let (off, on) = (time(false), time(true));
         eprintln!("plan 4000 slabs, frame: shape by shape {off:?}, baked {on:?}");
+    }
+
+    #[test]
+    fn a_large_selection_lays_out_a_bounded_number_of_dimensions() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        let line = |k: i32| {
+            let (x, y) = (f64::from(k % 20) * 1.5, f64::from(k / 20) * 0.5);
+            (ddc_geom::v2(x, y), ddc_geom::v2(x + 1.0, y))
+        };
+        a.ed.commit_walls((0..200).map(line).collect());
+        a.ed.selection = a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect();
+        assert!(!a.view3d && !a.ed.tool_armed(), "an idle plan");
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0));
+        let mut frame = || {
+            super::SEL_DIMS.with(|c| c.set(0));
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+            super::SEL_DIMS.with(|c| c.get())
+        };
+        let drawn = (0..6).map(|_| frame()).last().unwrap();
+        assert!((1..=super::SEL_DIMS_MAX).contains(&drawn), "{drawn}");
+        super::MIDDLES.with(|c| c.set(0));
+        frame();
+        assert_eq!(super::MIDDLES.with(|c| c.get()), 0, "the walls are not summed again");
     }
 
     fn frame(

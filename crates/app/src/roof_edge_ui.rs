@@ -4,6 +4,7 @@
 //! properties of an existing profile/lantern/soffit/wedge, the level's element list and the
 //! profile section editor. Values are in display units (`units`); the model stores metres.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use ddc_ui::theme::{self, control, space};
@@ -107,6 +108,8 @@ pub struct Num {
     pub kind: NumKind,
     pub text: String,
     pub max: Option<f64>,
+    /// The value the field was filled with.
+    was: f64,
 }
 
 fn show(kind: NumKind, v: f64, u: Units) -> String {
@@ -123,6 +126,7 @@ impl Num {
             kind,
             text: show(kind, v, u),
             max: None,
+            was: v,
         }
     }
 
@@ -137,20 +141,23 @@ impl Num {
 
     /// Value in metres (or a fraction), or the reason the text is refused.
     pub fn check(&self, u: Units) -> Result<f64, Reject> {
+        // an untouched text stands for the exact value; the rules of its kind hold for it too
+        let kept = crate::units::kept(&self.text, [self.was], |v| show(self.kind, v, u));
         let v = match self.kind {
-            NumKind::Len => match parse_edit_length(&self.text, u) {
-                Some(v) => v,
+            NumKind::Len => match kept.or_else(|| parse_edit_length(&self.text, u)) {
+                Some(v) if v > 0.0 => v,
+                Some(_) => return Err(Reject::Positive),
                 None if parse_signed(&self.text, u).is_some() => return Err(Reject::Positive),
                 None => return Err(Reject::Number),
             },
-            NumKind::Signed => parse_signed(&self.text, u).ok_or(Reject::Number)?,
-            NumKind::NonNeg => match parse_signed(&self.text, u) {
+            NumKind::Signed => kept.or_else(|| parse_signed(&self.text, u)).ok_or(Reject::Number)?,
+            NumKind::NonNeg => match kept.or_else(|| parse_signed(&self.text, u)) {
                 Some(v) if v >= 0.0 => v,
                 Some(_) => return Err(Reject::NonNeg),
                 None => return Err(Reject::Number),
             },
-            NumKind::Pct => match parse_plain(&self.text) {
-                Some(p) if p > 0.0 => p / 100.0,
+            NumKind::Pct => match kept.or_else(|| parse_plain(&self.text).map(|p| p / 100.0)) {
+                Some(p) if p > 0.0 => p,
                 Some(_) => return Err(Reject::Positive),
                 None => return Err(Reject::Number),
             },
@@ -486,6 +493,8 @@ pub struct ProfileEd {
     pub rows: Vec<[String; 3]>,
     /// Delete was asked for and waits for the confirming click.
     pub armed: bool,
+    /// The points as loaded.
+    was: Vec<(f64, f64, f64)>,
 }
 
 /// (can remove, can move up) for point `i` of `n`: a section keeps at least 3 points.
@@ -614,11 +623,15 @@ fn row(x: f64, y: f64, b: f64, u: Units) -> [String; 3] {
     [edit_length(x, u), edit_length(y, u), edit_num(b, 4)]
 }
 
-fn point(r: &[String; 3], u: Units) -> Option<(f64, f64, f64)> {
+/// A row's point; a cell left as one of the loaded points `was` shows it keeps that exact value.
+fn point(r: &[String; 3], u: Units, was: &[(f64, f64, f64)]) -> Option<(f64, f64, f64)> {
+    let len = |i: usize, all: &mut dyn Iterator<Item = f64>| {
+        crate::units::kept(&r[i], all, |v| edit_length(v, u)).or_else(|| parse_signed(&r[i], u))
+    };
     Some((
-        parse_signed(&r[0], u)?,
-        parse_signed(&r[1], u)?,
-        parse_plain(&r[2])?,
+        len(0, &mut was.iter().map(|p| p.0))?,
+        len(1, &mut was.iter().map(|p| p.1))?,
+        crate::units::kept(&r[2], was.iter().map(|p| p.2), |b| edit_num(b, 4)).or_else(|| parse_plain(&r[2]))?,
     ))
 }
 
@@ -629,6 +642,7 @@ impl ProfileEd {
             kind,
             rows: p.pts.iter().map(|q| row(q.0, q.1, q.2, u)).collect(),
             armed: false,
+            was: p.pts.clone(),
         }
     }
 
@@ -646,7 +660,7 @@ impl ProfileEd {
     }
 
     pub fn profile(&self, u: Units) -> Option<SectionProfile> {
-        let pts: Option<Vec<(f64, f64, f64)>> = self.rows.iter().map(|r| point(r, u)).collect();
+        let pts: Option<Vec<(f64, f64, f64)>> = self.rows.iter().map(|r| point(r, u, &self.was)).collect();
         pts.map(|pts| SectionProfile { pts })
     }
 
@@ -665,7 +679,7 @@ impl ProfileEd {
         match op {
             RowOp::Insert(i) if i < n => {
                 let j = (i + 1) % n;
-                let r = match (point(&self.rows[i], u), point(&self.rows[j], u)) {
+                let r = match (point(&self.rows[i], u, &self.was), point(&self.rows[j], u, &self.was)) {
                     (Some(a), Some(b)) => {
                         let (m, h) = tools::split_arc(v2(a.0, a.1), v2(b.0, b.1), a.2);
                         self.rows[i][2] = edit_num(h, 4);
@@ -814,7 +828,7 @@ thread_local! {
 /// Command with parameters: preconditions, then the parameter window (OK creates/arms).
 pub fn open_cmd(app: &mut EditorApp, cmd: Cmd) {
     tools::reset();
-    if !tools::precheck(&mut app.ed, cmd) {
+    if !tools::precheck(&mut app.ed, cmd) || cmd == Cmd::Taper && tools::resume_drains(&mut app.ed) {
         return;
     }
     let f = Form::create(cmd, &tools::params(), app.ed.tool.units);
@@ -825,7 +839,7 @@ pub fn open_cmd(app: &mut EditorApp, cmd: Cmd) {
 pub fn open_props(ed: &mut Editor, e: Elem) {
     match Form::edit(&ed.model, e, ed.tool.units) {
         Ok(f) => UI.with(|s| s.borrow_mut().form = Some(f)),
-        Err(err) => ed.status = Some(format!("{}: {err}", t("roof_edge.failed"))),
+        Err(err) => ed.status = Some(format!("{}: {err}", t("roof_edge.failed"), err = err.in_words())),
     }
 }
 
@@ -836,6 +850,14 @@ pub fn open_list(_app: &mut EditorApp) {
 pub fn open_profiles(app: &mut EditorApp) {
     let pe = ProfileEd::first(&app.ed.model, app.ed.tool.units);
     UI.with(|s| s.borrow_mut().profiles = Some(pe));
+}
+
+/// One of the roof-edge windows is open.
+pub fn window_open() -> bool {
+    UI.with(|s| {
+        let s = s.borrow();
+        s.form.is_some() || s.list || s.profiles.is_some()
+    })
 }
 
 /// Per-frame roof-edge windows (called from `EditorApp::ui`).
@@ -1060,7 +1082,7 @@ fn list_window(
     if let Some(e) = edit {
         match Form::edit(&app.ed.model, e, app.ed.tool.units) {
             Ok(f) => *form = Some(f),
-            Err(err) => app.ed.status = Some(format!("{}: {err}", t("roof_edge.failed"))),
+            Err(err) => app.ed.status = Some(format!("{}: {err}", t("roof_edge.failed"), err = err.in_words())),
         }
     }
     if let Some(a) = del {
@@ -1492,6 +1514,8 @@ mod tests {
 
     #[test]
     fn field_reasons_name_the_problem_in_both_languages() {
+        let f = Num::new(F_W, NumKind::Len, 0.5, Units::Imperial);
+        assert_eq!(f.check(Units::Imperial), Ok(0.5), "shown rounded, kept exact");
         let len = Num::new(F_W, NumKind::Len, 0.5, M);
         let at = |n: &Num, s: &str| Num {
             text: s.into(),

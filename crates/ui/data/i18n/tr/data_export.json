@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "KRS adı",
  "data_export.info.crs_vertical": "Düşey datum",
  "data_export.web.saved": "İndirildi: {file}",
- "data_export.web.desktop": "Tarayıcıda henüz kullanılamıyor: masaüstü programını kullanın"
+ "data_export.web.desktop": "Tarayıcıda henüz kullanılamıyor: masaüstü programını kullanın",
+ "data_export.links_left": "Bağlı modeller dosyada yok: {names}",
+ "data_export.left.items": "Yazılmadı: {what}",
+ "data_export.left.rebar": "Yazılmayan donatı takımları: {n}",
+ "data_export.left.cut": "Kesim yazılmadı: {what}",
+ "data_export.left.open": "Gövde kapalı değil: {what}"
 }

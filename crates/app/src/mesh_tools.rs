@@ -8,6 +8,7 @@
 //! the mesh revision signature: the UI frame does not wait, and editing one mesh does not recompute others.
 //! The window state lives here (thread_local); the shell only registers and calls the window.
 
+use crate::fault::Said as _;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -29,7 +30,9 @@ use ddc_ui::Theme;
 use egui::{self, Color32, RichText, Stroke};
 
 use crate::editor::{OpFn, Sel};
+use crate::shell::drawing_kit::len_unit;
 use crate::shell::EditorApp;
+use crate::units::Units;
 
 /// No more than this many meshes in the list.
 const LIST_LIMIT: usize = 300;
@@ -38,6 +41,8 @@ pub(crate) const PLAN_CUT: f64 = 1.2;
 const PREVIEW_TRIS: usize = 50_000;
 /// Triangles sent to recognition per frame (the BLOB read happens on the UI thread).
 const FEED_TRIS: usize = 200_000;
+/// Farthest a mesh is moved or cut from the level in one step, m.
+const MOVE_MAX: f64 = 1e6;
 /// Direction tolerance for face removal, degrees.
 const FACING_DEG: f64 = 10.0;
 /// Face removal directions: (label key, vector).
@@ -268,8 +273,8 @@ pub enum PlanCls {
 
 /// Level mesh outlines for the plan layer: section fill, its outlines and holes (lines),
 /// edges below. Sections come from the cache by each mesh revision.
-pub fn plan_polys(m: &Model, level: i64) -> Vec<(PlanCls, Vec<V2>, bool)> {
-    let plans = PLAN.with(|c| m.mesh_plan_cached(level, PLAN_CUT, &mut c.borrow_mut()));
+pub fn plan_polys(m: &Model, level: i64, cut: f64) -> Vec<(PlanCls, Vec<V2>, bool)> {
+    let plans = PLAN.with(|c| m.mesh_plan_cached(level, cut, &mut c.borrow_mut()));
     let mut out = vec![];
     let ring = |mut r: Vec<V2>| {
         if let Some(&f) = r.first() {
@@ -620,6 +625,7 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
     let th = &app.sh.theme;
     let (sec, acc) = (th.c("text.secondary"), th.c("accent"));
     let nf = NumberFormat::for_lang(cat.lang);
+    let units = (app.ed.tool.units, cat.lang == ddc_ui::i18n::Lang::Ru);
     let mut open = true;
     let mut act: Option<Act> = None;
     let mut refilter = false;
@@ -644,7 +650,7 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                     .as_ref()
                     .and_then(|c| st.categories.iter().position(|(k, _)| k == c))
                     .map_or(0, |i| i + 1);
-                if widgets::dropdown(ui, th, "g4-cat", &mut sel, &names, None).changed() {
+                if ddc_ui::widgets::field::in_row_named(&tr("mesh_tools.col.category"), || widgets::dropdown(ui, th, "g4-cat", &mut sel, &names, None)).changed() {
                     let next = sel
                         .checked_sub(1)
                         .and_then(|i| st.categories.get(i))
@@ -742,7 +748,7 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                         }
                     });
                 }
-                Tab::Edit => edit_panel(ui, th, nf, st, &tr, &mut act),
+                Tab::Edit => edit_panel(ui, th, nf, st, &tr, units, &mut act),
             }
         });
     if !open {
@@ -867,7 +873,7 @@ fn rows_table(ui: &mut egui::Ui, th: &Theme, tr: &dyn Fn(&str) -> String, st: &m
     let names: Vec<&str> = labels.iter().map(String::as_str).collect();
     ui.horizontal(|ui| {
         ui.label(RichText::new(tr("mesh_recognize.kind_for").replace("{name}", &r.name)).color(sec));
-        widgets::dropdown(ui, th, ("g4-kind", r.id), &mut r.pick, &names, None);
+        ddc_ui::widgets::field::in_row_named(&tr("mesh_recognize.kind_for").replace("{name}", &r.name), || widgets::dropdown(ui, th, ("g4-kind", r.id), &mut r.pick, &names, None));
     });
 }
 
@@ -947,7 +953,19 @@ fn op_button(ui: &mut egui::Ui, th: &Theme, label: &str) -> bool {
     Button::secondary(label).show(ui, th).clicked()
 }
 
-/// A length field in metres, named by the row label for screen readers.
+/// A length of a row in the project's units; typed with or without one. The value stays in metres.
+fn len_box(ui: &mut egui::Ui, th: &Theme, salt: &str, v: &mut f64, units: Units, ru: bool, label: (egui::Id, &str)) {
+    kit::len_field(ui, th, ui.make_persistent_id(salt), v, units, -MOVE_MAX, MOVE_MAX, ru, label.0, label.1);
+}
+
+/// Feet and inches carry their own marks; a metric figure needs its unit beside it.
+fn metric_unit(ui: &mut egui::Ui, units: Units, unit: &str) {
+    if units == Units::Metric {
+        ui.label(unit);
+    }
+}
+
+/// A number with its unit, named by the row label for screen readers.
 #[allow(clippy::too_many_arguments)]
 fn num_field(
     ui: &mut egui::Ui,
@@ -974,16 +992,18 @@ fn edit_panel(
     nf: NumberFormat,
     st: &mut State,
     tr: &dyn Fn(&str) -> String,
+    (units, ru): (Units, bool),
     act: &mut Option<Act>,
 ) {
-    let m = tr("mesh_tools.unit.m");
+    let lu = len_unit(units, ru);
     let apply = tr("mesh_tools.apply");
     let (l_move, l_rot, l_scale) = (tr("mesh_tools.move"), tr("mesh_tools.rotate"), tr("mesh_tools.scale"));
     let (l_cut, l_faces, l_weld) = (tr("mesh_tools.cut_at"), tr("mesh_tools.delete_faces"), tr("mesh_tools.weld"));
     kit::labeled_row_id(ui, &l_move, |ui, id| {
-        num_field(ui, th, nf, "g4-dx", &mut st.dx, &m, 3, (id, &l_move));
-        num_field(ui, th, nf, "g4-dy", &mut st.dy, &m, 3, (id, &l_move));
-        num_field(ui, th, nf, "g4-dz", &mut st.dz, &m, 3, (id, &l_move));
+        len_box(ui, th, "g4-dx", &mut st.dx, units, ru, (id, &l_move));
+        len_box(ui, th, "g4-dy", &mut st.dy, units, ru, (id, &l_move));
+        len_box(ui, th, "g4-dz", &mut st.dz, units, ru, (id, &l_move));
+        metric_unit(ui, units, &lu.unit);
         if op_button(ui, th, &apply) {
             *act = Some(Act::Move);
         }
@@ -1015,7 +1035,8 @@ fn edit_panel(
         }
     });
     kit::labeled_row_id(ui, &l_cut, |ui, id| {
-        num_field(ui, th, nf, "g4-cut-z", &mut st.cut_z, &m, 3, (id, &l_cut));
+        len_box(ui, th, "g4-cut-z", &mut st.cut_z, units, ru, (id, &l_cut));
+        metric_unit(ui, units, &lu.unit);
         if op_button(ui, th, &tr("mesh_tools.keep_below")) {
             *act = Some(Act::Cut(Keep::Below));
         }
@@ -1037,14 +1058,20 @@ fn edit_panel(
         }
     });
     kit::labeled_row_id(ui, &l_weld, |ui, id| {
-        NumberField::new("g4-tol", &mut st.tol, nf)
-            .decimals(6)
-            .step(0.0001)
-            .range(0.000001, 0.1)
-            .unit(&m)
+        // finer than a length field shows: a weld distance can be a fraction of a millimetre
+        let shown = st.tol * lu.factor;
+        let mut tol = shown;
+        NumberField::new("g4-tol", &mut tol, nf)
+            .decimals(lu.decimals + 3)
+            .step(0.0001 * lu.factor)
+            .range(0.000001 * lu.factor, 0.1 * lu.factor)
+            .unit(&lu.unit)
             .width(NUM_W)
             .labelled_by(id, &l_weld)
             .show(ui, th);
+        if tol != shown {
+            st.tol = tol / lu.factor;
+        }
         if op_button(ui, th, &apply) {
             *act = Some(Act::Weld);
         }
@@ -1253,7 +1280,7 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
             st.stats.clear();
         }
         Err(e) => {
-            let msg = format!("{}: {e}", tr(app, "mesh_tools.failed"));
+            let msg = format!("{}: {e}", tr(app, "mesh_tools.failed"), e = e.in_words());
             app.sh.toasts.push(Level::Warning, msg, None);
         }
     }
@@ -1459,6 +1486,38 @@ mod tests {
         for k in KEYS.iter().chain(["mesh_recognize.stay", "mesh_recognize.removed"].iter()) {
             assert_ne!(en(k), ru(k), "{k} not translated");
         }
+    }
+
+    #[test]
+    fn moves_cuts_and_welds_are_taken_in_the_project_units() {
+        fn texts(sh: &egui::Shape, out: &mut Vec<String>) {
+            match sh {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+                _ => {}
+            }
+        }
+        let ctx = crate::layout_contract::font_ctx();
+        let mut st = State::default();
+        let mut seen = vec![];
+        for _ in 0..3 {
+            let size = egui::vec2(1200.0, 800.0);
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let out = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let th = ddc_ui::theme::of(ui.ctx());
+                    let nf = NumberFormat::for_lang(Lang::En);
+                    let tr = |k: &str| k.to_string();
+                    edit_panel(ui, &th, nf, &mut st, &tr, (Units::Metric, false), &mut None);
+                });
+            });
+            seen.clear();
+            out.shapes.iter().for_each(|s| texts(&s.shape, &mut seen));
+        }
+        assert!(seen.iter().any(|t| t.ends_with("mm")), "{seen:?}");
+        assert!(!seen.iter().any(|t| t == "m" || t == "mesh_tools.unit.m"), "{seen:?}");
+        assert_eq!(st.cut_z, PLAN_CUT, "an untouched field writes nothing");
     }
 
     #[test]

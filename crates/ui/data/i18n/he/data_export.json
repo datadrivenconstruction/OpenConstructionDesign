@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "שם CRS",
  "data_export.info.crs_vertical": "דאטום אנכי",
  "data_export.web.saved": "הורד: {file}",
- "data_export.web.desktop": "עדיין לא זמין בדפדפן: השתמש בתוכנית שולחנית"
+ "data_export.web.desktop": "עדיין לא זמין בדפדפן: השתמש בתוכנית שולחנית",
+ "data_export.links_left": "המודלים המקושרים אינם בקובץ: {names}",
+ "data_export.left.items": "לא נכתב: {what}",
+ "data_export.left.rebar": "מערכי זיון שלא נכתבו: {n}",
+ "data_export.left.cut": "החיתוך לא נכתב: {what}",
+ "data_export.left.open": "הגוף אינו סגור: {what}"
 }

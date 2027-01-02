@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Stoppa",
  "sheets.print.build_stopped": "Sidbyggnaden avbröts",
  "sheets.print.retry": "Bygg igen",
- "sheets.print.build_failed": "Förhandsgranskningen kunde inte skapas"
+ "sheets.print.build_failed": "Förhandsgranskningen kunde inte skapas",
+ "sheets.print.not_to_scale": "Inte skalenlig",
+ "sheets.print.fitted": "Anpassad till {paper} med {pct} %: skalorna på ritningarna kan inte mätas på den här utskriften.",
+ "sheets.print.tiles": "Behåll 100 %, dela på flera sidor",
+ "sheets.print.tiled": "Vid 100 %: {n} sidor {paper} med {mm} mm överlapp.",
+ "sheets.print.own_paper": "Skriv ut på ritningens papper",
+ "sheets.print.ink": "Färger",
+ "sheets.print.ink_grey": "Gråskala",
+ "sheets.print.ink_black": "Svartvitt"
 }

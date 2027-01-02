@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Đường bao cho thấy các lớp mới. Mối nối, phòng và khối lượng được cập nhật sau khi xác nhận thay đổi.",
+ "type_layers.draft_limit": "Xem trước: {n}/{of} cấu kiện",
  "type_layers.layer.insert": "Chèn lớp bên dưới",
  "type_layers.layer.delete": "Xóa lớp",
  "type_layers.layer.delete_last": "Một loại cần ít nhất một lớp",

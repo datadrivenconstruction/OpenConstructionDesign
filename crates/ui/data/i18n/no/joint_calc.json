@@ -18,7 +18,7 @@
  "joint.note.cases": "Lasttilfeller uten faktorer: det finnes ennå ingen kombinasjon for en grensetilstand.",
  "joint.note.suspect": "Rammeberegningen er tvilsom: kontroller laster og opplegg.",
  "joint.note.welds": "Sveisene er ikke kontrollert.",
- "joint.note.unmet": "Disse boltene eller sveisene kan ikke ta momentet i denne plasseringen.",
+ "joint.note.unmet": "Disse boltene eller sveisene kan ikke ta momentet i denne plasseringen. Endre boltene, sveisene eller oppstillingen.",
  "joint.basis": "Foreløpig, ikke et bevis for konstruksjonen. Elastisk fordeling på bolter og sveis; platebøyning, hevarmkrefter og blokkutrivning er ikke kontrollert. Sammenlign EN 1993-1-8, 3.6.1, 3.12 og 4.5.3.3. En kvalifisert ingeniør kontrollerer knutepunktet.",
  "joint.err.kind": "Denne typen knutepunkt har ennå ingen fasthetskontroll.",
  "joint.err.no_loads": "Det finnes ingen laster: legg først til et lasttilfelle.",

@@ -1,7 +1,7 @@
 [
  {
   "id": "str.modal_run",
-  "icon": "",
+  "icon": "modal-run",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "struct",

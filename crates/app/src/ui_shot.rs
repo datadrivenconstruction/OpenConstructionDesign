@@ -14,6 +14,8 @@
 //!   run CMD           a command id (arch.wall)    mode select|wall|rect
 //!   at X,Y            click the plan at model metres, through the canvas
 //!   hover X,Y         move the pointer there      tap X,Y         click at screen points
+//!   press [#N] TEXT [>]   click the text TEXT where it is drawn (`#N`: the N-th one from the top), `>`: the
+//!                     value beside it in the same row
 //!   dbl X,Y           double click the plan at model metres
 //!   ribbon CMD [menu] click a ribbon button (`menu`: its caret)  pick-search TEXT, pick-cat NAME  the family picker's filters
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
@@ -29,6 +31,7 @@
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
+//!   mcp-on            the agent server on, its token in memory only and not shown
 //!   motion-demo       a door, a sliding panel and a post, the clash window with the path check running
 //!   ids-demo report|fails|colour|editor  the Checks tab with the sample IDS (tests/shots/ids-pro/house.ids) kept and checked; `colour`: the views coloured by result
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
@@ -54,6 +57,7 @@
 //!   issue TEXT        a revision of that text on every sheet, the next free mark
 //!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv, .pdf and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
+//!   mep-line-demo     joined pipes on three levels, marked for one size
 //!   loads-demo [form|window]  loads on the slabs and walls of the model, shown in the views; the slabs selected
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
@@ -70,6 +74,9 @@
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
+//!   panel-demo NAME [ARG]  the browser, the properties, the library or a type window in a state: fill, frame, big N, width browser|props N|min,
+//!                     shelves [none], pins [none], feet, expand, find TEXT, find-prop, select-wall, select walls|slab|board|column|beam, params, link, wall-type, member-type, replace, replace-pinned, names, drag,
+//!                     library cards|size|fav|recent, close
 //!   window-demo NAME  dwg|dwg-ask|tags|tags-ask|share|numbers|dimstyle|dimstyle-ask|scheme|scheme-ask: that window,
 //!                     panel or card on made-up data; `-ask`: at its question before something is lost
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -115,6 +122,7 @@ use crate::RenderState;
 use eframe::egui;
 use std::path::{Path, PathBuf};
 
+mod panels_demo;
 mod windows_demo;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -176,6 +184,7 @@ const ACTIONS: &[&str] = &[
     "doc-house",
     "office-demo",
     "loads-demo",
+    "mep-line-demo",
     "import",
     "onboard",
     "density",
@@ -204,6 +213,7 @@ const ACTIONS: &[&str] = &[
     "dbl",
     "hover",
     "tap",
+    "press",
     "ribbon",
     "pick-search",
     "pick-cat",
@@ -215,6 +225,7 @@ const ACTIONS: &[&str] = &[
     "ai-mode",
     "ai-demo",
     "motion-demo",
+    "mcp-on",
     "ai-state",
     "task-demo",
     "ai-ask",
@@ -236,6 +247,7 @@ const ACTIONS: &[&str] = &[
     "fidelity-demo",
     "area-plan",
     "window-demo",
+    "panel-demo",
     "area-cat",
     "area-sheet",
     "focus",
@@ -466,6 +478,50 @@ struct Run<'a> {
     frames: usize,
     clock: std::cell::Cell<f64>,
     mods: std::cell::Cell<egui::Modifiers>,
+    /// The texts drawn, kept while `press` looks for one.
+    seen: std::cell::RefCell<Option<Texts>>,
+}
+
+type Texts = Vec<(String, egui::Rect)>;
+
+/// The texts painted so far in this pass, each where it can be seen.
+fn painted(ctx: &egui::Context) -> Texts {
+    fn of(s: &egui::Shape, clip: egui::Rect, out: &mut Texts) {
+        match s {
+            egui::Shape::Text(t) => {
+                let r = egui::Rect::from_min_size(t.pos, t.galley.size()).intersect(clip);
+                if r.is_positive() {
+                    out.push((t.galley.text().to_string(), r));
+                }
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| of(s, clip, out)),
+            _ => {}
+        }
+    }
+    let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    let mut out = vec![];
+    ctx.graphics(|g| {
+        for s in layers.into_iter().filter_map(|l| g.get(l)).flat_map(|l| l.all_entries()) {
+            of(&s.shape, s.clip_rect, &mut out);
+        }
+    });
+    out
+}
+
+/// Where `press` clicks for its argument.
+fn place_of(seen: &Texts, arg: &str) -> Result<egui::Pos2, String> {
+    let (arg, beside) = arg.strip_suffix(" >").map_or((arg, false), |a| (a, true));
+    let numbered = arg.strip_prefix('#').and_then(|a| a.split_once(' '));
+    let (n, text) = numbered.and_then(|(n, t)| Some((n.parse::<usize>().ok()?, t))).unwrap_or((1, arg));
+    let mut hits: Vec<egui::Rect> = seen.iter().filter(|s| s.0 == text).map(|s| s.1).collect();
+    hits.sort_by(|a, b| a.top().total_cmp(&b.top()));
+    let at = *hits.get(n.max(1) - 1).ok_or_else(|| format!("no text {text:?} number {n} is drawn"))?;
+    if !beside {
+        return Ok(at.center());
+    }
+    let row = seen.iter().map(|s| s.1).filter(|r| r.left() >= at.right() && (r.center().y - at.center().y).abs() < 8.0);
+    let value = row.min_by(|a, b| a.left().total_cmp(&b.left()));
+    value.map(|r| r.center()).ok_or_else(|| format!("nothing stands beside {text:?}"))
 }
 
 impl Run<'_> {
@@ -489,7 +545,12 @@ impl Run<'_> {
                 crate::plan_view::tab_strip(c, guard, &mut e);
                 e
             },
-            |c, _| app.ui(c, Some(rs)),
+            |c, _| {
+                app.ui(c, Some(rs));
+                if let Some(seen) = self.seen.borrow_mut().as_mut() {
+                    *seen = painted(c);
+                }
+            },
         )
     }
 }
@@ -518,6 +579,7 @@ pub fn run(
         frames: 10,
         clock: std::cell::Cell::new(0.0),
         mods: std::cell::Cell::new(egui::Modifiers::NONE),
+        seen: Default::default(),
     };
     let mut seq = Seq::default();
     // where a `grip ... hold` left the button down
@@ -736,6 +798,20 @@ pub fn run(
                     2,
                 );
                 r.mods.set(egui::Modifiers::NONE);
+            }
+            "press" => {
+                *r.seen.borrow_mut() = Some(vec![]);
+                r.pass(&mut app, vec![], 4);
+                let seen = r.seen.borrow_mut().take().unwrap_or_default();
+                let p = place_of(&seen, &s.arg).map_err(|e| err(&e))?;
+                let b = egui::PointerButton::Primary;
+                let m = egui::Modifiers::NONE;
+                let evs = vec![
+                    vec![egui::Event::PointerMoved(p)],
+                    vec![btn_with(p, true, b, m)],
+                    vec![btn_with(p, false, b, m)],
+                ];
+                r.pass(&mut app, evs, 2);
             }
             "ribbon" => {
                 // `ribbon CMD` starts the tool by its button, `ribbon CMD menu` opens its list
@@ -1133,6 +1209,7 @@ pub fn run(
                 crate::sheet_view::open(id);
             }
             "loads-demo" => crate::loads_ui::demo(&mut app.ed, &s.arg).map_err(|e| err(&e))?,
+            "mep-line-demo" => crate::mep_panel::demo(&r.ctx, &mut app.ed).map_err(|e| err(&e))?,
             "office-demo" => {
                 let m = &mut app.ed.model;
                 let made = ddc_io::sheets::dset_fixture::build_unmarked_into(m, 2)
@@ -1380,6 +1457,7 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "motion-demo" => crate::shell::clash_win::motion_demo(&mut app).map_err(|e| err(&e))?,
+            "mcp-on" => crate::ai::mcp_bridge::demo_on().map_err(|e| err(&e))?,
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ai-state" => {
                 crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
@@ -1494,6 +1572,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "window-demo" => windows_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
+            "panel-demo" => panels_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
             "area-plan" => app.ed.toggle_area_plan().map_err(|e| err(&e.to_string()))?,
             "area-cat" => {
                 app.ed.set_area_category(area_cat(&s.arg)?).map_err(|e| err(&e.to_string()))?;
@@ -1569,7 +1648,7 @@ pub fn run(
                 let mut size = r.size;
                 if canvas {
                     let at = crate::ai::session::view_rect().ok_or_else(|| err("shot canvas: no drawing area on screen"))?;
-                    let at = crate::report_shot::below_tabs(at);
+                    let at = if app.chrome_clean() { at } else { crate::report_shot::below_tabs(at) };
                     let px_rect = egui::Rect::from_min_max((at.min.to_vec2() * r.scale).to_pos2(), (at.max.to_vec2() * r.scale).to_pos2());
                     (px, size) = crate::report_shot::crop(&px, size, px_rect);
                     if size.0 == 0 || size.1 == 0 {
@@ -1716,6 +1795,20 @@ mod tests {
         assert!(check(&app, &marks, "changed a").unwrap_err().contains("same as"));
         assert!(parse("assert walls 0
 shot a.png").is_ok());
+    }
+
+    #[test]
+    fn press_finds_a_text_or_the_value_beside_it() {
+        let at = |x: f32, y: f32| egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(40.0, 10.0));
+        let seen: Texts = vec![
+            ("Width".into(), at(0.0, 50.0)),
+            ("900".into(), at(90.0, 51.0)),
+            ("mm".into(), at(140.0, 51.0)),
+            ("Width".into(), at(0.0, 10.0)),
+        ];
+        assert_eq!(place_of(&seen, "Width"), Ok(at(0.0, 10.0).center()));
+        assert_eq!(place_of(&seen, "#2 Width >"), Ok(at(90.0, 51.0).center()));
+        assert!(place_of(&seen, "Width >").is_err() && place_of(&seen, "Height").is_err());
     }
 
     #[test]
@@ -2168,7 +2261,7 @@ mod hide_cats_tests {
     #[test]
     fn a_step_names_categories_as_people_write_them() {
         let got = super::step_cats("roofs, walls pipe").unwrap();
-        assert_eq!(got.into_iter().collect::<Vec<_>>(), ["mep", "other", "wall"]);
+        assert_eq!(got.into_iter().collect::<Vec<_>>(), ["mep", "roof", "wall"]);
         assert!(super::step_cats("none").unwrap().is_empty());
         assert!(super::step_cats("teapot").is_err());
     }

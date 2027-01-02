@@ -1,0 +1,12 @@
+size 1600x1000
+lang ru
+click-demo stair
+fit
+frames 4
+press Проступь >
+key ctrl+a
+type 300
+key enter
+quiet
+frames 8
+shot stair_ru.png

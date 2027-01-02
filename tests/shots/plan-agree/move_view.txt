@@ -1,0 +1,26 @@
+# A view moved on its sheet with the mouse.
+size 1800x1300
+scale 1
+sample-demo house
+mode select
+quiet
+fit
+frames 6
+drawing-set basic
+wait 3
+open-sheet 2
+wait 2
+frames 8
+shot before.png
+tap 700,700
+frames 4
+shot picked.png
+mark still
+drag 700,700 160,90 16
+wait 1
+frames 8
+shot moved.png
+assert changed still
+key ctrl+z
+frames 8
+shot undone.png

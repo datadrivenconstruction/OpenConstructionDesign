@@ -185,5 +185,7 @@
  "sch.partial_total": "{total} ({n} von {m})",
  "sch.partial_tip": "Teilsumme: nur {n} von {m} Zeilen haben einen Wert. Ohne Wert: {rows}",
  "sch.group_fold": "Gruppe zuklappen",
- "sch.group_unfold": "Gruppe aufklappen"
+ "sch.group_unfold": "Gruppe aufklappen",
+ "sch.f.empty_zero": "Als null gerechnet, kein Wert in: {cols}",
+ "sch.f.empty_note": "Zellen, die einen leeren Wert als null rechnen: {n}"
 }

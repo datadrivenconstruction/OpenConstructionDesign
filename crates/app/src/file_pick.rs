@@ -50,6 +50,7 @@ thread_local! {
     /// each file pick takes the next preset path (`None` once the queue is empty).
     static SCRIPT: std::cell::RefCell<Option<std::collections::VecDeque<PathBuf>>> =
         const { std::cell::RefCell::new(None) };
+    static SCRIPT_ASKED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 thread_local! {
@@ -111,7 +112,16 @@ pub fn clear_script() {
 
 /// `Some(answer)` while scripted; `None` means "ask the OS".
 fn scripted() -> Option<Option<PathBuf>> {
-    SCRIPT.with(|s| s.borrow_mut().as_mut().map(|q| q.pop_front()))
+    let answer = SCRIPT.with(|s| s.borrow_mut().as_mut().map(|q| q.pop_front()));
+    if answer.is_some() {
+        SCRIPT_ASKED.with(|n| n.set(n.get() + 1));
+    }
+    answer
+}
+
+/// Test seam: how often a file dialog was asked for on this thread while scripted.
+pub fn script_asked() -> u32 {
+    SCRIPT_ASKED.with(std::cell::Cell::get)
 }
 
 /// Tests: stands in for the OS dialog (blocks like one); every native picker asks it first.
@@ -497,6 +507,21 @@ impl Dlg {
         got
     }
 
+    /// `pick_file` whose answer is acted on: at once on the desktop; in the page, which cannot wait
+    /// for its dialog, once the file is read.
+    pub fn pick_one(self, app: &mut crate::shell::EditorApp, then: impl FnOnce(&mut crate::shell::EditorApp, PathBuf) + Send + 'static) {
+        if crate::web_files::in_browser() {
+            return self.pick_file_then(app, move |a, p| {
+                if let Some(p) = p {
+                    then(a, p)
+                }
+            });
+        }
+        if let Some(p) = self.pick_file() {
+            then(app, p)
+        }
+    }
+
     /// Like `pick_file`, but the frame is not blocked: `then` runs in a later frame (at once when
     /// scripted or blocked). `None` means cancelled.
     pub fn pick_file_then(
@@ -616,6 +641,33 @@ fn ask_os(title: String, text: String) -> bool {
 #[cfg(all(not(feature = "desktop"), not(target_arch = "wasm32")))]
 fn ask_os(_title: String, _text: String) -> bool {
     false
+}
+
+/// The file a save to `typed` writes, and whether it is there already. A name without one of
+/// `exts` gets the first appended, so a dot inside the name stays; no `exts`: taken as typed.
+pub(crate) fn export_target(typed: &str, exts: &[&str]) -> (PathBuf, bool) {
+    let known = Path::new(typed).extension().is_some_and(|e| exts.iter().any(|x| e.eq_ignore_ascii_case(x)));
+    let to: PathBuf = match exts.first() {
+        Some(first) if !known => format!("{typed}.{first}").into(),
+        _ => typed.into(),
+    };
+    let exists = to.exists();
+    (to, exists)
+}
+
+/// Asks with `ask` (a save dialog opened at the given path) until the picked name is the one that
+/// is written, or the file of that name is not there: the dialog has asked about replacing only
+/// the name typed into it. `None`: cancelled.
+pub(crate) fn save_checked(current: &str, exts: &[&str], ask: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+    let mut cur = current.to_string();
+    loop {
+        let picked = ask(&cur)?;
+        let (to, exists) = export_target(&picked.to_string_lossy(), exts);
+        if to == picked || !exists {
+            return Some(to);
+        }
+        cur = to.to_string_lossy().into_owned();
+    }
 }
 
 #[cfg(test)]

@@ -94,15 +94,52 @@ fn due_ok(s: &str) -> bool {
 
 impl Edit {
     fn load(app: &EditorApp, id: i64) -> Option<Edit> {
-        let t = app.ed.model.topic_get(id).ok()?;
-        Some(Edit {
+        app.ed.model.topic_get(id).ok().map(Edit::of)
+    }
+
+    fn of(t: Topic) -> Edit {
+        Edit {
             title: t.title.clone(),
             assignee: t.assignee.clone(),
             due: due_date(&t.bcf.due),
             description: t.description.clone(),
             comment: String::new(),
             topic: t,
-        })
+        }
+    }
+
+    /// Something typed is not in the project.
+    fn typed(&self) -> bool {
+        self.changed() || !self.comment.trim().is_empty()
+    }
+
+    /// Takes the stored issue `t`; a field the person changed keeps the typed text.
+    fn rebase(&mut self, t: Topic) {
+        if self.title == self.topic.title {
+            self.title = t.title.clone();
+        }
+        if self.assignee == self.topic.assignee {
+            self.assignee = t.assignee.clone();
+        }
+        if self.due == due_date(&self.topic.bcf.due) {
+            self.due = due_date(&t.bcf.due);
+        }
+        if self.description == self.topic.description {
+            self.description = t.description.clone();
+        }
+        self.topic = t;
+    }
+
+    /// What Save of the issue stores.
+    fn as_edit(&self) -> TopicEdit {
+        TopicEdit {
+            title: Some(self.title.clone()),
+            assignee: Some(self.assignee.clone()),
+            description: Some(self.description.clone()),
+            // an untouched field keeps the file's time of day
+            due: (self.due.trim() != due_date(&self.topic.bcf.due)).then(|| self.due.trim().to_string()),
+            ..TopicEdit::default()
+        }
     }
 
     fn changed(&self) -> bool {
@@ -135,6 +172,12 @@ struct State {
     project: Option<String>,
     sel: Option<i64>,
     edit: Option<Edit>,
+    /// Changed, unsaved edits of issues left for another one.
+    held: std::collections::BTreeMap<i64, Edit>,
+    /// The description the new-issue form opened with.
+    form_desc0: String,
+    /// The new-issue form is asking about closing with typed text.
+    asking: bool,
     screen_h: f32,
     /// (is an error, text) of the last import or export.
     info: Option<(bool, String)>,
@@ -247,7 +290,6 @@ fn begin(app: &mut EditorApp, st: &mut State, mut d: Draft) {
             st.open = true;
             st.dirty = true;
             st.sel = Some(id);
-            st.edit = None;
             let msg = app.sh.cat.tf("issues.issue.exists", &[("id", &id.to_string())]);
             app.sh.toasts.push(Level::Info, msg, None);
             return;
@@ -265,6 +307,8 @@ fn begin(app: &mut EditorApp, st: &mut State, mut d: Draft) {
         .unwrap_or(1);
     st.form_snap = true;
     st.tried = false;
+    st.asking = false;
+    st.form_desc0 = d.description.clone();
     st.draft = d;
     st.stage = Stage::Capture(0);
 }
@@ -296,10 +340,11 @@ fn notify_created(app: &mut EditorApp, title: &str) {
 
 fn camera_now(app: &EditorApp, screen_h: f32) -> Option<Viewpoint> {
     let z = app.ed.elevation;
+    let zero = app.ed.plan_origin;
     let o = if app.view3d {
         let c = &app.view.camera;
         Orbit {
-            target: [c.target.x as f64, c.target.y as f64, c.target.z as f64 + z],
+            target: [c.target.x as f64 + zero.x, c.target.y as f64 + zero.y, c.target.z as f64 + z],
             yaw: c.yaw as f64,
             pitch: c.pitch as f64,
             distance: c.distance as f64,
@@ -328,6 +373,7 @@ fn camera_now(app: &EditorApp, screen_h: f32) -> Option<Viewpoint> {
         // the plane as set, not as drawn: the drawn one would creep at every round trip
         cut.plane = app.view.free.map(|p| p.half_space());
         v.clip = planes_of(&cut, z);
+        move_planes(&mut v.clip, [zero.x, zero.y]);
     }
     v.is_valid().then_some(v)
 }
@@ -344,6 +390,14 @@ fn planes_of(cut: &ddc_render::Clip, z: f64) -> Vec<ClipPlane> {
         dir: [h.n.x as f64, h.n.y as f64, h.n.z as f64],
     }));
     out
+}
+
+/// Moves clip planes in plan: a viewpoint is in model coordinates, the cut in the scene's.
+fn move_planes(clip: &mut [ClipPlane], d: [f64; 2]) {
+    for p in clip {
+        p.at[0] += d[0];
+        p.at[1] += d[1];
+    }
 }
 
 /// What a view's planes cut: the box, its turn, the slanted plane, and how many planes are
@@ -437,8 +491,9 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
         return true;
     }
     app.view.rebase(z);
+    let zero = app.ed.plan_origin;
     let c = &mut app.view.camera;
-    c.target = Vec3::new(o.target[0] as f32, o.target[1] as f32, (o.target[2] - z) as f32);
+    c.target = Vec3::new((o.target[0] - zero.x) as f32, (o.target[1] - zero.y) as f32, (o.target[2] - z) as f32);
     c.yaw = o.yaw as f32;
     c.pitch = (o.pitch as f32).clamp(-ddc_render::nav::PITCH_TOP, ddc_render::nav::PITCH_TOP);
     c.distance = (o.distance as f32).max(1e-3);
@@ -448,9 +503,12 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
     app.view.nav.walk = None;
     app.view.keep_camera();
     app.show_3d();
-    let (cut, oblique) = cut_of(v, z, app.scene.bounds);
+    let mut near = v.clone();
+    move_planes(&mut near.clip, [-zero.x, -zero.y]);
+    let (cut, oblique) = cut_of(&near, z, app.scene.bounds);
     app.view.section_box = cut.bx;
     app.view.section_plane = None;
+    app.view.nav.level_view = None;
     app.view.turn = cut.turn;
     app.view.free = cut.plane.and_then(|h| {
         crate::view3d::free_plane::FreePlane::new(h.n * h.d, h.n)
@@ -719,16 +777,39 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
             });
         open &= !cancelled;
     }
-    if create {
-        create_issue(app, st);
-        st.stage = Stage::Idle;
-        st.shot = None;
-        st.pic = Pic::Done;
-    } else if !open {
-        st.stage = Stage::Idle;
-        st.shot = None;
-        st.pic = Pic::Done;
+    // Esc and the close button ask once; the Cancel button already says what it does
+    if !open && !cancelled && !create && form_typed(st) {
+        (open, st.asking) = (true, true);
     }
+    if st.asking {
+        let title = app.sh.cat.t("issues.new.title");
+        let bad = if st.form_title.trim().is_empty() {
+            Some(app.sh.cat.t("issues.new.title_err"))
+        } else {
+            (!due_ok(&st.form_due)).then(|| app.sh.cat.t("issues.due.invalid"))
+        };
+        match crate::ui_kit::ask_unsaved(ctx, "issues.new.ask", title, bad.as_deref()) {
+            Some(crate::ui_kit::Unsaved::Keep) => st.asking = false,
+            Some(crate::ui_kit::Unsaved::Save) => (create, st.asking) = (true, false),
+            Some(crate::ui_kit::Unsaved::Discard) => (open, st.asking) = (false, false),
+            None => {}
+        }
+    }
+    if create {
+        // a refused issue stays in the form
+        if create_issue(app, st) {
+            close_form(st);
+        }
+    } else if !open {
+        close_form(st);
+    }
+}
+
+fn close_form(st: &mut State) {
+    st.stage = Stage::Idle;
+    st.shot = None;
+    st.pic = Pic::Done;
+    st.asking = false;
 }
 
 /// The issue the new-issue form describes.
@@ -749,18 +830,102 @@ fn form_topic(st: &State) -> Topic {
     t
 }
 
-fn create_issue(app: &mut EditorApp, st: &mut State) {
+fn create_issue(app: &mut EditorApp, st: &mut State) -> bool {
     let t = form_topic(st);
     let title = t.title.clone();
     match remarks::apply(&mut app.ed, Cmd::Add(Box::new(t))) {
         Ok(id) => {
             st.dirty = true;
             st.sel = Some(id);
-            st.edit = None;
             notify_created(app, &title);
+            true
         }
-        Err(e) => app.sh.toasts.push(Level::Warning, e, None),
+        Err(e) => {
+            app.sh.toasts.push(Level::Warning, e, None);
+            false
+        }
     }
+}
+
+/// Issues with typed text and a filled new-issue form, not in the project yet.
+pub(crate) fn draft_count(a: &EditorApp) -> usize {
+    ST.with(|s| {
+        let s = s.borrow();
+        let held = s.held.keys().filter(|id| a.ed.model.topic_exists(**id)).count();
+        let open = s.edit.as_ref().is_some_and(|e| e.typed() && a.ed.model.topic_exists(e.topic.id));
+        let form = matches!(s.stage, Stage::Form) && form_typed(&s);
+        held + usize::from(open) + usize::from(form)
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn seed_draft_for_test() {
+    ST.with(|s| {
+        let mut s = s.borrow_mut();
+        (s.stage, s.form_title) = (Stage::Form, "Leak".into());
+    });
+}
+
+pub(crate) fn discard_drafts() {
+    ST.with(|s| {
+        let mut s = s.borrow_mut();
+        s.edit = None;
+        s.held.clear();
+        if matches!(s.stage, Stage::Form) {
+            close_form(&mut s);
+        }
+    });
+}
+
+/// Stores every typed issue text and the new issue; false when one is refused: it is shown.
+pub(crate) fn save_drafts(app: &mut EditorApp) -> bool {
+    let mut st = ST.with(|s| std::mem::take(&mut *s.borrow_mut()));
+    let ok = save_all(app, &mut st);
+    ST.with(|s| *s.borrow_mut() = st);
+    ok
+}
+
+fn save_all(app: &mut EditorApp, st: &mut State) -> bool {
+    swap_edit(st, None);
+    let ids: Vec<i64> = st.held.keys().copied().collect();
+    for id in ids {
+        let Some(mut e) = st.held.remove(&id).filter(|_| app.ed.model.topic_exists(id)) else {
+            continue;
+        };
+        if let Err(why) = save_edit(app, &mut e) {
+            st.held.insert(id, e);
+            (st.open, st.sel) = (true, Some(id));
+            warn(app, why);
+            return false;
+        }
+    }
+    st.dirty = true;
+    if matches!(st.stage, Stage::Form) && form_typed(st) {
+        st.tried = true;
+        if st.form_title.trim().is_empty() || !due_ok(&st.form_due) || !create_issue(app, st) {
+            return false;
+        }
+        close_form(st);
+    }
+    true
+}
+
+fn save_edit(app: &mut EditorApp, e: &mut Edit) -> Result<(), String> {
+    let id = e.topic.id;
+    if e.changed() {
+        if !due_ok(&e.due) {
+            return Err(app.sh.cat.t("issues.due.invalid"));
+        }
+        remarks::apply(&mut app.ed, Cmd::Edit(id, e.as_edit()))?;
+        if let Ok(t) = app.ed.model.topic_get(id) {
+            let comment = std::mem::take(&mut e.comment);
+            *e = Edit { comment, ..Edit::of(t) };
+        }
+    }
+    if !e.comment.trim().is_empty() {
+        remarks::apply(&mut app.ed, Cmd::Comment { id, author: author(), text: e.comment.clone() })?;
+    }
+    Ok(())
 }
 
 // ---- issues window ----
@@ -792,6 +957,7 @@ fn load(app: &EditorApp, st: &mut State) {
             st.project = project;
             st.sel = None;
             st.edit = None;
+            st.held.clear();
         }
         let m = &app.ed.model;
         st.total = m.topic_count().unwrap_or(0);
@@ -814,11 +980,36 @@ fn load(app: &EditorApp, st: &mut State) {
     }
     let have = st.edit.as_ref().map(|e| e.topic.id);
     if st.sel != have {
-        st.edit = st.sel.and_then(|id| Edit::load(app, id));
+        let next = st.sel.and_then(|id| Edit::load(app, id));
+        swap_edit(st, next);
         if st.edit.is_none() {
             st.sel = None;
         }
     }
+}
+
+/// Shows `next`; typed text of the issue shown before is kept until it is shown again.
+fn swap_edit(st: &mut State, next: Option<Edit>) {
+    if let Some(e) = st.edit.take() {
+        if e.typed() {
+            st.held.insert(e.topic.id, e);
+        }
+    }
+    st.edit = next.map(|n| match st.held.remove(&n.topic.id) {
+        Some(mut h) => {
+            h.rebase(n.topic);
+            h
+        }
+        None => n,
+    });
+}
+
+/// Whether closing the new-issue form would lose something typed.
+fn form_typed(st: &State) -> bool {
+    st.form_title != st.draft.title
+        || st.draft.description != st.form_desc0
+        || !st.form_assignee.is_empty()
+        || !st.form_due.is_empty()
 }
 
 fn list_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
@@ -837,6 +1028,18 @@ fn list_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
     }
     for a in acts {
         run(app, st, a);
+    }
+}
+
+/// Ends the row unless `caption` and its dropdown still fit on it. A dropdown does not wrap by
+/// itself: past the edge it widens the window and pushes it off a small screen.
+fn keep_with_dropdown(ui: &mut egui::Ui, caption: &str) {
+    let text = egui::WidgetText::from(caption)
+        .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body)
+        .size()
+        .x;
+    if ui.available_size_before_wrap().x < text + ui.spacing().item_spacing.x + FILTER_W {
+        ui.end_row();
     }
 }
 
@@ -903,7 +1106,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         let refs: Vec<&str> = who.iter().map(String::as_str).collect();
         let lw = c.t("issues.field.assignee");
         kit::caption(ui, th, &lw);
-        if kit::dropdown(ui, th, "ag4-f-assignee", &mut st.assignee, &refs, FILTER_W) {
+        if ddc_ui::widgets::field::in_row_named(&lw, || kit::dropdown(ui, th, "ag4-f-assignee", &mut st.assignee, &refs, FILTER_W)) {
             st.dirty = true;
         }
         if widgets::checkbox(ui, th, &mut st.overdue, &c.t("issues.filter.overdue")).changed() {
@@ -911,15 +1114,17 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         }
         let names: Vec<String> = TopicSort::ALL.iter().map(|k| sort_label(c, *k)).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        keep_with_dropdown(ui, &c.t("issues.sort.label"));
         kit::caption(ui, th, &c.t("issues.sort.label"));
-        if kit::dropdown(ui, th, "ag4-f-sort", &mut st.sort, &refs, FILTER_W) {
+        if ddc_ui::widgets::field::in_row_named(&c.t("issues.sort.label"), || kit::dropdown(ui, th, "ag4-f-sort", &mut st.sort, &refs, FILTER_W)) {
             st.dirty = true;
         }
         let mut marks = vec![c.t("issues.filter.all"), c.t("issues.mark.only")];
         marks.extend(MarkupKind::ALL.iter().map(|k| c.t(&format!("issues.mark.kind.{}", k.word()))));
         let refs: Vec<&str> = marks.iter().map(String::as_str).collect();
+        keep_with_dropdown(ui, &c.t("issues.filter.markups"));
         kit::caption(ui, th, &c.t("issues.filter.markups"));
-        if kit::dropdown(ui, th, "ag4-f-mark", &mut st.mark, &refs, FILTER_W) {
+        if ddc_ui::widgets::field::in_row_named(&c.t("issues.filter.markups"), || kit::dropdown(ui, th, "ag4-f-mark", &mut st.mark, &refs, FILTER_W)) {
             st.dirty = true;
         }
     });
@@ -984,53 +1189,55 @@ fn list(
             any = true;
             let on = st.sel == Some(r.id);
             let late = r.overdue(today);
-            kit::card(ui, th, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    widgets::badge(
-                        ui,
-                        th,
-                        &label_of(c, "status", &r.status),
-                        status_tone(&r.status),
-                    );
-                    if r.priority != "normal" {
+            crate::ui_kit::lazy_row(ui, egui::Id::new(("ag4.row", r.id)), |ui| {
+                kit::card(ui, th, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
                         widgets::badge(
                             ui,
                             th,
-                            &label_of(c, "priority", &r.priority),
-                            priority_tone(&r.priority),
+                            &label_of(c, "status", &r.status),
+                            status_tone(&r.status),
                         );
+                        if r.priority != "normal" {
+                            widgets::badge(
+                                ui,
+                                th,
+                                &label_of(c, "priority", &r.priority),
+                                priority_tone(&r.priority),
+                            );
+                        }
+                        if late {
+                            widgets::badge(ui, th, &c.t("issues.overdue"), Tone::Danger);
+                        }
+                    });
+                    let role = if on { Role::BodyStrong } else { Role::Body };
+                    let color = if on { th.c("accent") } else { th.c("text.primary") };
+                    let title = ui.add(
+                        egui::Label::new(RichText::new(&r.title).font(th.font(role)).color(color))
+                            .wrap()
+                            .sense(egui::Sense::click()),
+                    );
+                    let mut meta = c.tf("issues.issues.meta", &[("n", &r.elements.to_string())]);
+                    if !r.assignee.is_empty() {
+                        meta = format!("{} \u{b7} {meta}", r.assignee);
                     }
-                    if late {
-                        widgets::badge(ui, th, &c.t("issues.overdue"), Tone::Danger);
+                    kit::caption(ui, th, &meta);
+                    let due = due_date(&r.due);
+                    if !due.is_empty() {
+                        let text = c.tf("issues.issues.due", &[("date", &due)]);
+                        if late {
+                            kit::error_note(ui, th, &text);
+                        } else {
+                            kit::caption(ui, th, &text);
+                        }
+                    }
+                    if title.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        acts.push(Act::Pick(r.id));
                     }
                 });
-                let role = if on { Role::BodyStrong } else { Role::Body };
-                let color = if on { th.c("accent") } else { th.c("text.primary") };
-                let title = ui.add(
-                    egui::Label::new(RichText::new(&r.title).font(th.font(role)).color(color))
-                        .wrap()
-                        .sense(egui::Sense::click()),
-                );
-                let mut meta = c.tf("issues.issues.meta", &[("n", &r.elements.to_string())]);
-                if !r.assignee.is_empty() {
-                    meta = format!("{} \u{b7} {meta}", r.assignee);
-                }
-                kit::caption(ui, th, &meta);
-                let due = due_date(&r.due);
-                if !due.is_empty() {
-                    let text = c.tf("issues.issues.due", &[("date", &due)]);
-                    if late {
-                        kit::error_note(ui, th, &text);
-                    } else {
-                        kit::caption(ui, th, &text);
-                    }
-                }
-                if title.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    acts.push(Act::Pick(r.id));
-                }
+                ui.add_space(space::XS);
             });
-            ui.add_space(space::XS);
         }
         if !any {
             kit::caption(ui, th, &c.t("issues.issues.none_here"));
@@ -1221,7 +1428,6 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
     match a {
         Act::Pick(i) => {
             st.sel = Some(i);
-            st.edit = None;
         }
         Act::New => {
             let d = selection_draft(app);
@@ -1244,15 +1450,7 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
             apply_edit(app, st, id, &e);
         }
         Act::Save => {
-            let Some(ed) = st.edit.as_ref() else { return };
-            let e = TopicEdit {
-                title: Some(ed.title.clone()),
-                assignee: Some(ed.assignee.clone()),
-                description: Some(ed.description.clone()),
-                // an untouched field keeps the file's time of day
-                due: (ed.due.trim() != due_date(&ed.topic.bcf.due)).then(|| ed.due.trim().to_string()),
-                ..TopicEdit::default()
-            };
+            let Some(e) = st.edit.as_ref().map(Edit::as_edit) else { return };
             apply_edit(app, st, id, &e);
         }
         Act::Comment => {
@@ -1335,19 +1533,7 @@ fn apply_edit(app: &mut EditorApp, st: &mut State, id: Option<i64>, e: &TopicEdi
 fn refresh(app: &EditorApp, st: &mut State, id: i64) {
     st.dirty = true;
     if let (Some(e), Ok(t)) = (st.edit.as_mut(), app.ed.model.topic_get(id)) {
-        if e.title == e.topic.title {
-            e.title = t.title.clone();
-        }
-        if e.assignee == e.topic.assignee {
-            e.assignee = t.assignee.clone();
-        }
-        if e.due == due_date(&e.topic.bcf.due) {
-            e.due = due_date(&t.bcf.due);
-        }
-        if e.description == e.topic.description {
-            e.description = t.description.clone();
-        }
-        e.topic = t;
+        e.rebase(t);
     }
 }
 
@@ -1384,7 +1570,7 @@ fn import(app: &mut EditorApp, st: &mut State) {
 pub(crate) fn start_import(app: &mut EditorApp, path: std::path::PathBuf) -> bool {
     let project = app.ed.model.topic_project_tag();
     let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
-    crate::export_job::start_plain(
+    let started = crate::export_job::start_plain(
         app,
         "issues.bcf.import_title",
         BCF_STAGES,
@@ -1398,7 +1584,8 @@ pub(crate) fn start_import(app: &mut EditorApp, path: std::path::PathBuf) -> boo
             let r = parsed.and_then(|p| remarks::import_parsed(&mut app.ed, p));
             ST.with(|s| imported(app, &mut s.borrow_mut(), r));
         },
-    )
+    );
+    crate::export_job::writes_project(app, started)
 }
 
 /// Stages of a BCF import in the task card.
@@ -1561,6 +1748,12 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Forgets the window and its form, so that the next `layout_frame` fills it anew.
+#[cfg(test)]
+pub(crate) fn layout_reset() {
+    ST.with(|s| *s.borrow_mut() = State::default());
+}
+
 /// One frame of the list window (`form` false) or the new-issue dialog for the layout contract.
 #[cfg(test)]
 pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, form: bool) {
@@ -1613,11 +1806,13 @@ mod tests {
         let mut a = EditorApp::new(ed, None, "test".into());
         a.view3d = true;
         a.view.free = FreePlane::new(Vec3::new(5.0, 3.0, 1.0), Vec3::new(0.8, 0.6, 0.0));
+        a.view.nav.level_view = Some((1, 1.2));
         let was = a.view.free.unwrap().half_space();
         for _ in 0..5 {
             let v = camera_now(&a, 800.0).expect("a viewpoint");
             assert!(restore_camera(&mut a, 800.0, &v));
         }
+        assert_eq!(a.view.nav.level_view, None, "the cut of a viewpoint is no level view");
         let now = a.view.free.expect("the plane came back").half_space();
         assert!((now.n - was.n).length() < 1e-5 && (now.d - was.d).abs() < 5e-4, "{was:?} became {now:?}");
     }
@@ -1666,6 +1861,36 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_bcf_import_started_in_another_project_leaves_this_one_unchanged() {
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        use std::sync::Arc;
+        use std::time::Duration;
+        let src = ddc_model::Model::open(":memory:").unwrap();
+        src.topic_add(&ddc_model::Topic::new("crack in the slab")).unwrap();
+        let file = std::env::temp_dir().join(format!("ddc-bcf-of-a-{}.bcfzip", std::process::id()));
+        bcf::export_file(&src, None, BcfVersion::V30, &file).unwrap();
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let go = Arc::new(AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        assert!(start_import(&mut a, file.clone()));
+        a.ed.replace_model(ddc_model::Model::open(":memory:").unwrap()).unwrap();
+        let before = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head());
+        go.store(true, Relaxed);
+        for _ in 0..30_000 {
+            if a.export_job.is_none() {
+                break;
+            }
+            crate::export_job::pump(&mut a);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(a.export_job.is_none());
+        assert_eq!(a.ed.model.topic_list(None).unwrap().len(), 0);
+        assert_eq!((a.ed.model.content_hash().unwrap(), a.ed.model.change_head()), before);
+        assert_eq!(a.ed.status, Some(a.sh.cat.t("job.stale")));
+        let _ = std::fs::remove_file(file);
     }
 
     fn bx(lo: [f32; 3], hi: [f32; 3]) -> Aabb {
@@ -1780,6 +2005,47 @@ mod tests {
     }
 
     #[test]
+    fn typed_issue_text_survives_picking_another_issue() {
+        let edit = |id: i64| Edit::of(Topic { id, ..Topic::default() });
+        let mut st = State { edit: Some(edit(1)), ..State::default() };
+        assert!(!form_typed(&st));
+        if let Some(e) = st.edit.as_mut() {
+            e.comment = "check the sleeve".into();
+        }
+        swap_edit(&mut st, Some(edit(2)));
+        swap_edit(&mut st, Some(edit(1)));
+        assert_eq!(st.edit.as_ref().map(|e| e.comment.as_str()), Some("check the sleeve"));
+        st.form_title = "Clash".into();
+        assert!(form_typed(&st));
+    }
+
+    #[test]
+    fn held_issue_edits_and_the_new_issue_form_are_asked_about_and_stored() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        let ids = ["Sleeve", "Door"].map(|t| a.ed.model.topic_add(&Topic::new(t)).unwrap());
+        discard_drafts();
+        let mut st = State { sel: Some(ids[0]), dirty: true, project: a.ed.model.db_path(), ..State::default() };
+        load(&a, &mut st);
+        st.edit.as_mut().unwrap().comment = "check it".into();
+        st.sel = Some(ids[1]);
+        load(&a, &mut st);
+        st.edit.as_mut().unwrap().title = "Door 12".into();
+        (st.stage, st.form_title, st.form_due) = (Stage::Form, "Leak".into(), "never".into());
+        ST.with(|s| *s.borrow_mut() = st);
+        assert_eq!(draft_count(&a), 3);
+        assert!(!save_drafts(&mut a), "a wrong date is refused");
+        assert_eq!(draft_count(&a), 1, "the form stays with its text");
+        ST.with(|s| s.borrow_mut().form_due.clear());
+        assert!(save_drafts(&mut a));
+        assert_eq!(draft_count(&a), 0);
+        let m = &a.ed.model;
+        assert_eq!(m.topic_get(ids[0]).unwrap().comments.len(), 1);
+        assert_eq!(m.topic_get(ids[1]).unwrap().title, "Door 12");
+        assert_eq!(m.topic_count().unwrap(), 3);
+        discard_drafts();
+    }
+
+    #[test]
     fn the_new_issue_form_and_the_tool_make_the_same_issue() {
         let mut st = State::default();
         st.form_title = " Duct clashes with the beam ".into();
@@ -1791,5 +2057,24 @@ mod tests {
         assert_eq!(t.bcf.due, "2026-12-31T00:00:00Z", "the date the tool writes for 2026-12-31");
         st.form_due = "31.12.2026".into();
         assert_eq!(form_topic(&st).bcf.due, "", "a bad date is never written");
+    }
+
+    #[test]
+    fn a_viewpoint_is_in_the_model_when_the_scene_has_its_own_zero() {
+        let mut a = app();
+        a.ed.plan_origin = crate::scene_origin::SceneOrigin { x: 500_000.0, y: 5_500_000.0, z: 0.0 };
+        a.view3d = true;
+        a.view.camera.target = Vec3::new(1.25, 2.5, 0.5);
+        a.view.section_box = Some(bx([0.0, 0.0, -1.0], [4.0, 3.0, 2.0]));
+        let v = camera_now(&a, 800.0).expect("a viewpoint");
+        let o = v.to_orbit(10.0).unwrap();
+        assert!((o.target[0] - 500_001.25).abs() < 1e-4 && (o.target[1] - 5_500_002.5).abs() < 1e-4, "{:?}", o.target);
+        assert!(v.clip.iter().any(|p| (p.at[0] - 500_004.0).abs() < 1e-4), "{:?}", v.clip);
+        a.view.camera.target = Vec3::ZERO;
+        a.view.section_box = None;
+        assert!(restore_camera(&mut a, 800.0, &v));
+        assert!((a.view.camera.target - Vec3::new(1.25, 2.5, 0.5)).length() < 1e-4, "{}", a.view.camera.target);
+        let b = a.view.section_box.expect("the box");
+        assert!((b.max - Vec3::new(4.0, 3.0, 2.0)).length() < 1e-4, "{b:?}");
     }
 }

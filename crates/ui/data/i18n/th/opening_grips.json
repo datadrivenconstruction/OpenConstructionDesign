@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "พลิกแล้ว: {n}",
  "opening_grips.flip.none": "เลือกประตูหรือหน้าต่างเพื่อพลิก",
  "opening_grips.flip.fail": "ไม่ได้พลิก: {why}",
- "opening_grips.overlap": "จะซ้อนทับกับช่องเปิดอื่น"
+ "opening_grips.overlap": "จะซ้อนทับกับช่องเปิดอื่น",
+ "opening_grips.space": "เว้นระยะเท่ากัน",
+ "opening_grips.space.no": "เลือกประตูหรือหน้าต่างบนผนังเดียวกันตั้งแต่สามบานที่วางได้ระหว่างสองบานริมสุด",
+ "opening_grips.flip.hint": "Space: ด้านที่เปิด · F: ด้านบานพับ",
+ "opening_grips.butts": "ผนัง {wall} มาชนผนังนี้ตรงตำแหน่งช่องเปิด"
 }

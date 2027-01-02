@@ -19,6 +19,6 @@
  "imported_props.done": "{key} {n} элементке коюлду",
  "imported_props.err.name": "Касиеттин аты бош: эч нерсе жазылган жок",
  "imported_props.err.number": "“{text}” — чектүү сан эмес: эч нерсе жазылган жок",
- "imported_props.err.locked": "Бул маани бул жерде түзөтүлбөйт",
+ "imported_props.err.locked": "Бул маани бул жерде түзөтүлбөйт. Аны баштапкы файлда өзгөртүңүз.",
  "imported_props.err.failed": "Касиет жазылган жок: {error}"
 }

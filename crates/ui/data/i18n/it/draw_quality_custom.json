@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Applicarle o scartarle?",
  "draw_quality.halftone": "Mezzatinta {category}",
  "draw_quality.styles.name": "Stili linea",
- "draw_quality.styles.other_level": "Modifiche non salvate agli stili del livello {level}: applicale o annullale per modificare questo livello."
+ "draw_quality.styles.other_level": "Modifiche non salvate agli stili del livello {level}: applicale o annullale per modificare questo livello.",
+ "draw_quality.range.other_level": "Intervallo di vista non salvato del livello {level}: applicarlo o annullarlo per modificare questo livello."
 }

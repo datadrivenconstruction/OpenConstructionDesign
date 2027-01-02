@@ -11,5 +11,6 @@
  "text_style.bad_number": "Skriv inn et tall fra {min} til {max}",
  "text_style.tip.next_ring": "Lukk denne konturen og start en ny i samme område",
  "text_style.tip.edit_text": "Rediger teksten på stedet",
- "text_style.tip.add_leader": "Legg til en ledelinje til denne teksten"
+ "text_style.tip.add_leader": "Legg til en ledelinje til denne teksten",
+ "text_style.tip.drop_leader": "Fjern en pekelinje fra denne teksten"
 }

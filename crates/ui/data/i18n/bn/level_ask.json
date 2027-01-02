@@ -4,7 +4,7 @@
  "level_ask.level.created": "লেভেল \"{name}\" তৈরি হয়েছে",
  "level_ask.level.edited": "লেভেল \"{name}\" বদলেছে",
  "level_ask.level.edited_stale": "লেভেল \"{name}\" বদলেছে, ভিউ রিফ্রেশ হয়নি: {err}",
- "level_ask.level.last": "শেষ লেভেল মোছা যাবে না",
+ "level_ask.level.last": "শেষ লেভেল মোছা যাবে না। আগে আরেকটি লেভেল যোগ করুন।",
  "level_ask.level.deleted": "লেভেল মুছে ফেলা হয়েছে",
  "level_ask.level.has": "এই লেভেলে {n}টি উপাদান আছে ({kinds})। কিছুই মোছা হয়নি।",
  "level_ask.level.title": "লেভেল \"{name}\" মুছুন",

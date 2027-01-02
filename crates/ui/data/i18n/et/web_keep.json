@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Teie töö on alles",
- "web_keep.body": "See brauser hoidis alles teie salvestamata töö kellast {time}. See jäi sellesse arvutisse ja seda ei saadetud kuhugi.",
+ "web_keep.body": "See brauser hoidis alles teie töö kellast {time}. See jäi sellesse arvutisse ja seda ei saadetud kuhugi. Kui see on teil juba failis, valige „{discard}“ ja seda enam ei pakuta.",
  "web_keep.open": "Ava",
- "web_keep.discard": "Loobu",
+ "web_keep.discard": "Hülga",
  "web_keep.full": "Brauseris pole teie töö koopia jaoks ruumi. Salvestage fail.",
  "web_keep.refused": "See brauser ei hoia teie töö koopiat (privaataken või blokeeritud salvestusruum). Salvestage fail.",
  "web_keep.damaged": "Alles hoitud koopiat ei saanud avada.",
- "web_keep.newer": "Selle koopia kirjutas uuem versioon ja see jääb alles. Avamiseks laadige leht uuesti."
+ "web_keep.damaged_next": "Alles hoitud koopiat ei saanud avada. Avage varem salvestatud koopia.",
+ "web_keep.newer": "Selle koopia kirjutas uuem versioon ja see jääb alles. Avamiseks laadige leht uuesti.",
+ "web_keep.raw": "Koopia ajast {time} on kahjustatud. Kui soovite selle alles hoida, laadige see alla.",
+ "web_keep.sure": "Kas kustutada see koopia jäädavalt? Seda ei saa tagasi tuua.",
+ "web_keep.gone": "Brauser oli täis. Ruumi tegemiseks eemaldati juba allalaaditud töö koopiad: {time}.",
+ "web_keep.aged": "Koopia ajast {time} kirjutas uuem versioon ja see on vanem kui 30 päeva. Avamiseks laadige leht uuesti või laadige koopia alla.",
+ "web_keep.limit": "Kui jätate selle siia, kustutatakse see veel 30 päeva pärast."
 }

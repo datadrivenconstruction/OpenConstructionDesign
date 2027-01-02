@@ -12,5 +12,6 @@
  "area_scheme.empty": "Na ovoj razini još nema površina. Nacrtajte prvu.",
  "hint.scheme_area.first": "Prva točka obrisa površine",
  "hint.scheme_area.pick": "Kliknite unutar zatvorenog obrisa zidova za izradu površine",
- "tool.scheme_area": "Površina sheme"
+ "tool.scheme_area": "Površina sheme",
+ "area_scheme.not_counted": "Ne računa se (dvorište, praznina)"
 }

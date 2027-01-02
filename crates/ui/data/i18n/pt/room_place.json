@@ -4,5 +4,13 @@
  "room_place.placed": "Compartimentos criados: {n}. Regiões que já tinham um compartimento: {m}. Laços abertos ignorados: {k}",
  "room_place.all_had": "Nada criado: todas as {m} regiões fechadas já têm um compartimento. Laços abertos ignorados: {k}",
  "room_place.none": "Nada criado: o nível não tem regiões de parede fechadas",
- "room_place.none_open": "Nada criado: o nível não tem regiões de parede fechadas. Laços abertos ignorados: {k}"
+ "room_place.none_open": "Nada criado: o nível não tem regiões de parede fechadas. Laços abertos ignorados: {k}",
+ "room_number.along": "Numerar ao longo de um percurso",
+ "room_number.hint": "Clique nos compartimentos por ordem e prima Enter",
+ "room_number.done": "Compartimentos numerados: {n}",
+ "room_number.none": "O percurso não entra em nenhum compartimento",
+ "room_number.first": "O primeiro número tem de terminar em algarismos, por ex. A-01.",
+ "room_number.per_level": "Único por nível",
+ "room.close_gap": "Fechar abertura",
+ "room.close_gap_tip": "Adiciona aqui uma linha de separação de compartimentos"
 }

@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Perubahan tidak dilakukan. Periksa nilai dan pilihan, lalu coba lagi.",
+ "fault.shape": "Perubahan tidak dilakukan: bentuknya akan rusak (panjang nol atau garis bersilangan). Pindahkan titik lalu coba lagi.",
+ "fault.unsupported": "Elemen ini tidak dapat diubah dengan cara ini. Pilih elemen lain atau gunakan alat lain.",
+ "fault.modify": "Pilihan tidak dapat diubah. Periksa apa yang dipilih lalu coba lagi.",
+ "fault.used": "Tidak dihapus: elemen lain masih memakainya. Hapus atau ubah elemen itu dulu.",
+ "fault.opening": "Perubahan tidak dilakukan: pintu atau jendela tidak akan muat lagi di elemen induknya. Pindahkan atau ubah ukuran bukaan dulu.",
+ "fault.newer": "Berkas ini disimpan dengan versi program yang lebih baru. Perbarui program untuk membukanya.",
+ "fault.db": "Berkas proyek tidak dapat dibaca atau ditulis. Periksa ruang kosong dan apakah program lain memakai berkas, lalu coba lagi.",
+ "fault.damaged": "Data rusak dan tidak dapat dibaca. Buka salinan berkas yang lebih lama.",
+ "fault.io": "Berkas tidak dapat dibaca atau ditulis. Periksa bahwa berkas ada, tidak terbuka di program lain, dan folder dapat ditulisi.",
+ "fault.undo": "Tidak ada yang dapat diurungkan.",
+ "fault.cancelled": "Dihentikan. Tidak ada yang diubah.",
+ "fault.shared": "Elemen lain memakai tipe ini juga. Ubah tipenya sendiri atau buat tipe baru untuk elemen ini.",
+ "fault.formula": "Ukuran ini berasal dari rumus. Ubah parameter yang dipakai rumus.",
+ "fault.family": "Famili tidak diubah. Perbaiki rumus atau ukuran yang disebut di sini.",
+ "fault.table": "Tabel tidak diimpor. Perbaiki baris yang disebut di sini lalu impor lagi.",
+ "fault.other": "Operasi tidak dapat diselesaikan. Simpan pekerjaan lalu coba lagi."
+}

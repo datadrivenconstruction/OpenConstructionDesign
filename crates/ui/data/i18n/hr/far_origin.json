@@ -1,3 +1,3 @@
 {
- "far_origin.note": "Koordinate ovog modela dosežu do {km} km od ishodišta. 3D slika može podrhtavati, a hvatanje i mjerenje u 3D nisu točni: položaji se ondje zaokružuju u koracima od {mm} mm. Izvoz u glTF zaokružuje se na isti način. Spremljene koordinate ne mijenjaju se, a izvoz u IFC zapisuje ih u cijelosti."
+ "far_origin.note": "Koordinate ovog modela dosežu do {km} km od ishodišta. 3D slika može podrhtavati, a hvatanje i mjerenje u 3D nisu točni: položaji se ondje zaokružuju u koracima od {mm} mm. Izvoz u glTF zaokružuje se na isti način. Spremljene koordinate ne mijenjaju se, a izvoz u IFC zapisuje ih u cijelosti. Za točan rad u 3D-u pomaknite model blizu nule u izvornoj datoteci i ponovno ga uvezite. Novi projekt zadržava položaj na karti koji IFC datoteka navodi s imenovanim koordinatnim sustavom (IfcMapConversion)."
 }

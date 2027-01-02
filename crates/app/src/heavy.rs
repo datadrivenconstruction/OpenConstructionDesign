@@ -5,6 +5,7 @@
 //! result as one model operation and one undo step. One heavy edit at a time: a second is
 //! refused. With `Editor::bg` off the same compute and apply run in place.
 
+use crate::fault::Said as _;
 use std::any::Any;
 use std::sync::Arc;
 
@@ -38,7 +39,7 @@ const STAGES: &[&str] = &["job.stage.kernel"];
 pub fn err_text(e: ddc_model::Error) -> String {
     match e {
         ddc_model::Error::Cancelled => CANCELLED.to_string(),
-        e => e.to_string(),
+        e => e.in_words(),
     }
 }
 

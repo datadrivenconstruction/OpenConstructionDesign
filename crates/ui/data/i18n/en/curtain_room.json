@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Curtain wall panels with no space",
- "warn.panel_no_room": "The panel set in column {col}, row {row} has no space beside the edge mullion, so it is not built or counted. It is kept; make the field wider to get it back."
+ "warn.panel_no_room": "The panel set in column {col}, row {row} has no space beside the edge mullion, so it is not built or counted. It is kept; make the field wider to get it back.",
+ "warn.roof_open": "The body of this roof is not closed near {x}, {y}: its volume and what is exported can be wrong. Change a slope or a size a little."
 }

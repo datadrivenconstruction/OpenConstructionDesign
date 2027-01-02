@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Crtežni pogled „{name}” obrisan",
  "drafting_view.err": "Crtežni pogled: {e}",
  "drafting_view.name_taken": "Crtežni pogled naziva „{name}” već postoji",
- "drafting_view.name_empty": "Naziv ne smije biti prazan",
+ "drafting_view.name_empty": "Naziv ne smije biti prazan. Upišite naziv.",
  "drafting_view.stale": "Gotovo, ali pogled nije osvježen: {e}",
  "drafting_view.delete_ask": "Obrisati „{name}” i njegovih {n} napomena?",
  "drafting_view.delete_yes": "Obriši",

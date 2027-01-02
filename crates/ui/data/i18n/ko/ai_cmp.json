@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "최적 절충안",
  "ai.cmp.show": "보기",
  "ai.cmp.apply": "적용",
- "ai.cmp.apply_unavailable": "이 옵션은 아직 적용할 수 없습니다",
+ "ai.cmp.apply_unavailable": "이 옵션은 아직 적용할 수 없습니다. 새 대안을 요청하세요.",
  "ai.tab.options": "옵션",
  "ai.cmp.discard": "버리기",
  "ai.cmp.rejected": "버려짐",

@@ -270,6 +270,21 @@ fn steel_tonnage_by_profile() {
 }
 
 #[test]
+fn a_tonnage_by_a_guessed_density_says_so() {
+    let mut ed = steel();
+    let ask = |ed: &Editor, by: &str| call(ed, "qto_steel_guess", "quantities", json!({"target": "beam", "group_by": by})).0;
+    assert!(group(&ask(&ed, "type"), "IPE-A").get("weight_by").is_none());
+    for m in ed.model.materials().unwrap() {
+        ed.model.set_material(&m.spec.name, &ddc_model::MaterialSpec { density: None, ..m.spec.clone() }).unwrap();
+    }
+    ed.reload().unwrap();
+    let v = ask(&ed, "type");
+    near(&group(&v, "IPE-A")["weight_kg"], 6280.0, "A kg");
+    assert!(group(&v, "IPE-A")["weight_by"].is_string(), "{v}");
+    assert!(ask(&ed, "material")["groups"][0]["weight_by"].is_string());
+}
+
+#[test]
 fn the_beam_schedule_has_a_weight_column_that_adds_up_to_the_tonnage() {
     let ed = steel();
     let (v, _) = call(
@@ -582,4 +597,179 @@ fn a_schedule_of_every_level_lists_the_whole_building_once() {
     assert_eq!((ed.level, &ed.selection), (home, &picked));
     let mut empty = Editor::new_in_memory().unwrap();
     assert!(build_all_levels(&mut empty, Cat::Slabs, [Lang::En])[0].rows.is_empty());
+}
+
+/// Totals of one schedule column, in m, m2, m3.
+fn listed(ed: &Editor, cat: crate::schedule::Cat, key: &str) -> f64 {
+    let tb = crate::schedule::build_in(ed, cat, ddc_ui::i18n::Lang::En);
+    let j = tb.cols.iter().position(|c| c.key == key).unwrap_or_else(|| panic!("no column {key}"));
+    let number = |v: &crate::schedule::Val| match v {
+        crate::schedule::Val::N(x) => *x,
+        other => panic!("{key}: {other:?}"),
+    };
+    tb.rows.iter().map(|r| number(&r.vals[j])).sum()
+}
+
+/// Sum of the area or volume quantity `name` over the IFC file of the model.
+fn filed(ifc: &str, kind: &str, name: &str) -> f64 {
+    let head = format!("IFCQUANTITY{kind}('{name}',");
+    let value = |l: &str| l.split(',').nth(3).and_then(|v| v.parse::<f64>().ok()).unwrap_or_else(|| panic!("{l}"));
+    ifc.lines().filter(|l| l.contains(&head)).map(value).sum()
+}
+
+fn same(schedule: f64, ifc: f64, by_hand: f64, what: &str) {
+    assert!((schedule - by_hand).abs() < 0.0051, "{what}: schedule {schedule}, by hand {by_hand}");
+    assert!((ifc - by_hand).abs() < 0.0051, "{what}: IFC {ifc}, by hand {by_hand}");
+}
+
+#[test]
+fn walls_doors_and_windows_agree_in_schedule_panel_and_ifc() {
+    use crate::schedule::Cat;
+    let (ed, _) = doors();
+    let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    // 10 x 3 and 6 x 3 m faces; less 0.9 x 2.1 + 1.5 x 1.2, and 3.0 m of doors 2.1 high
+    same(listed(&ed, Cat::Walls, "side"), filed(&ifc, "AREA", "GrossSideArea"), 48.0, "gross side");
+    same(listed(&ed, Cat::Walls, "net"), filed(&ifc, "AREA", "NetSideArea"), 38.01, "net side");
+    let volume = 26.31 * 0.2 + 11.7 * 0.3;
+    same(listed(&ed, Cat::Walls, "vol"), filed(&ifc, "VOLUME", "NetVolume"), volume, "wall volume");
+    let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+    let panel = crate::shell::prop_rows::WallVals::build(&ed, &ids, crate::units::Units::Metric).volume;
+    assert!((panel - volume).abs() < 0.0051, "panel {panel}");
+    let openings = listed(&ed, Cat::Doors, "area") + listed(&ed, Cat::Windows, "area");
+    same(openings, filed(&ifc, "AREA", "Area"), 3.9 * 2.1 + 1.5 * 1.2, "openings");
+}
+
+#[test]
+fn slabs_and_rooms_agree_in_schedule_and_ifc() {
+    use crate::schedule::Cat;
+    let mut ed = slabs();
+    let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    // level L0 is shown: 10 x 8 less 2 x 2; L1 has 6 x 5; both 250 thick
+    let here = listed(&ed, Cat::Slabs, "vol");
+    ed.level = ed.model.sql().query_row("SELECT id FROM level WHERE name='L1'", [], |r| r.get(0)).unwrap();
+    ed.reload().unwrap();
+    same(here + listed(&ed, Cat::Slabs, "vol"), filed(&ifc, "VOLUME", "NetVolume"), 106.0 * 0.25, "slab volume");
+    assert!((filed(&ifc, "AREA", "NetArea") - 106.0).abs() < 0.0051);
+
+    let (ed, _) = rooms();
+    let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    let floor = 3.8 * 3.8 + 2.0 * 2.8 * 3.8;
+    same(listed(&ed, Cat::Rooms, "area"), filed(&ifc, "AREA", "NetFloorArea"), floor, "room area");
+}
+
+#[test]
+fn beams_and_columns_agree_in_schedule_and_ifc() {
+    use crate::schedule::Cat;
+    let mut ed = steel();
+    let tc = ed.model.add_member_type("COL-S", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel").unwrap();
+    let column = ddc_model::ColumnSpec {
+        level: ed.level,
+        top_level: None,
+        member_type: tc,
+        structural: true,
+        at: (0.0, 10.0),
+        base_offset: 0.0,
+        top_offset: 3.5,
+        rotation: 0.0,
+        top_at: None,
+    };
+    ed.model.add_columns(&[column]).unwrap();
+    ed.reload().unwrap();
+    let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    let beams = 0.2 * 0.4 * 10.0 + 0.3 * 0.3 * 5.0;
+    let column = 0.3 * 0.3 * 3.5;
+    let (b, c) = (listed(&ed, Cat::Beams, "vol"), listed(&ed, Cat::Columns, "vol"));
+    assert!((b - beams).abs() < 0.0051 && (c - column).abs() < 0.0051, "{b} {c}");
+    assert!((filed(&ifc, "VOLUME", "NetVolume") - beams - column).abs() < 0.0051);
+}
+
+// the properties panel states no area or volume of a roof, ceiling or foundation
+#[test]
+fn a_ceiling_and_a_roof_agree_in_schedule_and_ifc() {
+    use crate::schedule::Cat;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l0 = ed.model.add_level("L0", 0.0).unwrap();
+    let l1 = ed.model.add_level("L1", 3.0).unwrap();
+    let thin = ed.model.add_slab_type("C20", &[LayerSpec { material: "Gypsum".into(), thickness: 0.02 }]).unwrap();
+    let ceiling = ddc_model::CeilingSpec {
+        level: l0,
+        slab_type: thin,
+        height: 2.7,
+        outer: rect(0.0, 0.0, 10.0, 8.0),
+        holes: vec![rect(4.0, 3.0, 6.0, 5.0)],
+    };
+    ed.model.add_ceiling(&ceiling).unwrap();
+    let shaft = ddc_model::ShaftSpec { level: l0, top_level: l1, base_offset: 0.0, top_offset: 0.0, ring: rect(1.0, 1.0, 2.0, 2.0) };
+    ed.model.add_shaft(&shaft).unwrap();
+    ed.level = l0;
+    ed.reload().unwrap();
+    let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    // 10 x 8 less the 2 x 2 hole and the 1 x 1 shaft
+    same(listed(&ed, Cat::Ceilings, "area"), filed(&ifc, "AREA", "NetArea"), 75.0, "ceiling area");
+    assert!((listed(&ed, Cat::Ceilings, "vol") - 1.5).abs() < 0.0051);
+
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l0 = ed.model.add_level("L0", 0.0).unwrap();
+    let roofing = ed.model.add_slab_type("R200", &[LayerSpec { material: "Timber".into(), thickness: 0.2 }]).unwrap();
+    let hip = ddc_model::RoofKind::Footprint { ring: rect(0.0, 0.0, 10.0, 8.0), slopes: vec![Some(30.0); 4], mansard: None };
+    ed.model
+        .add_roof(&ddc_model::RoofSpec { level: l0, slab_type: roofing, offset: 3.0, overhang: 0.0, fascia: 0.0, kind: hip })
+        .unwrap();
+    ed.level = l0;
+    ed.reload().unwrap();
+    let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    // equal slopes: the sloped surface is the plan over cos 30
+    let surface = 80.0 / 30f64.to_radians().cos();
+    same(listed(&ed, Cat::Roofs, "area"), filed(&ifc, "AREA", "NetArea"), surface, "roof area");
+    assert!((listed(&ed, Cat::Roofs, "vol") - surface * 0.2).abs() < 0.0051);
+}
+
+#[test]
+fn foundations_agree_in_schedule_and_ifc() {
+    use crate::schedule::Cat;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l0 = ed.model.add_level("L0", 0.0).unwrap();
+    ed.model
+        .add_footing(&ddc_model::FootingSpec {
+            level: l0,
+            column: None,
+            at: (20.0, 20.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![ddc_model::FootingStep { w: 2.0, l: 1.5, h: 0.5 }],
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    ed.model
+        .add_strip_footings(&[ddc_model::StripFootingSpec {
+            level: l0,
+            wall: None,
+            a: (0.0, 30.0),
+            b: (4.0, 30.0),
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.5,
+            ecc: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        }])
+        .unwrap();
+    ed.model
+        .add_raft(&ddc_model::RaftSpec {
+            level: l0,
+            ring: rect(0.0, 0.0, 6.0, 5.0),
+            thickness: 0.3,
+            edge_width: 0.0,
+            edge_depth: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    ed.level = l0;
+    ed.reload().unwrap();
+    let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+    let volume: f64 = [Cat::Footings, Cat::StripFootings, Cat::Rafts].iter().map(|c| listed(&ed, *c, "vol")).sum();
+    same(volume, filed(&ifc, "VOLUME", "NetVolume"), 2.0 * 1.5 * 0.5 + 4.0 * 0.6 * 0.5 + 6.0 * 5.0 * 0.3, "footing volume");
+    same(listed(&ed, Cat::Rafts, "area"), filed(&ifc, "AREA", "GrossArea"), 30.0, "raft area");
 }

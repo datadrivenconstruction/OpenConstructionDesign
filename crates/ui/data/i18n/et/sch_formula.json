@@ -185,5 +185,7 @@
  "sch.group_fold": "Ahenda rühm",
  "sch.group_unfold": "Laienda rühm",
  "sch.partial_tip": "Vahesumma: ainult {n} real {m}-st on väärtus. Väärtuseta: {rows}",
- "sch.partial_total": "{total} ({n}/{m})"
+ "sch.partial_total": "{total} ({n}/{m})",
+ "sch.f.empty_zero": "Arvestatud nullina, väärtus puudub: {cols}",
+ "sch.f.empty_note": "Lahtreid, mis arvestavad tühja väärtuse nulliks: {n}"
 }

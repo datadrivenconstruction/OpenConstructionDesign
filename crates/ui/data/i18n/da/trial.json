@@ -3,5 +3,5 @@
  "trial.field.distance": "Afstand",
  "trial.field.target": "Element",
  "trial.refused": "{field}: {reason}. Ændr det for at anvende",
- "trial.preview_off": "Forhåndsvisning fra: model for stor"
+ "trial.preview_off": "Forhåndsvisning sat på pause: beregningen tog {ms} ms"
 }

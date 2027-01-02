@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Hindi nagawa ang pagbabago. Suriin ang mga halaga at pinili, saka subukang muli.",
+ "fault.shape": "Hindi nagawa ang pagbabago: masisira ang hugis (sero ang haba o nagsasalubong na linya). Ilipat ang mga punto at subukang muli.",
+ "fault.unsupported": "Hindi mababago nang ganito ang elementong ito. Pumili ng ibang elemento o gumamit ng ibang kasangkapan.",
+ "fault.modify": "Hindi mabago ang pinili. Suriin kung ano ang napili at subukang muli.",
+ "fault.used": "Hindi nabura: ginagamit pa ito ng ibang elemento. Alisin o baguhin muna ang mga iyon.",
+ "fault.opening": "Hindi nagawa ang pagbabago: hindi na kakasya ang isang pinto o bintana sa kinalalagyan nito. Ilipat o baguhin muna ang laki ng bukasan.",
+ "fault.newer": "Na-save ang file na ito ng mas bagong bersiyon ng programa. I-update ang programa para mabuksan.",
+ "fault.db": "Hindi mabasa o maisulat ang file ng proyekto. Suriin ang libreng espasyo at kung hawak ito ng ibang programa, saka subukang muli.",
+ "fault.damaged": "Sira ang datos at hindi mabasa. Buksan ang mas naunang kopya ng file.",
+ "fault.io": "Hindi mabasa o maisulat ang file. Tiyaking umiiral ito, hindi bukas sa ibang programa, at puwedeng sulatan ang folder.",
+ "fault.undo": "Walang maa-undo.",
+ "fault.cancelled": "Itinigil. Walang nabago.",
+ "fault.shared": "Ginagamit din ng ibang elemento ang tipong ito. Baguhin ang mismong tipo o gumawa ng bagong tipo para sa elementong ito.",
+ "fault.formula": "Galing sa pormula ang sukat na ito. Baguhin ang parameter na ginagamit ng pormula.",
+ "fault.family": "Hindi nabago ang pamilya. Itama ang pormula o sukat na binanggit dito.",
+ "fault.table": "Hindi na-import ang talahanayan. Itama ang linyang binanggit dito at i-import muli.",
+ "fault.other": "Hindi natapos ang operasyon. I-save ang gawa at subukang muli."
+}

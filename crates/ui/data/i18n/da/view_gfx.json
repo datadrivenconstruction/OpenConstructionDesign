@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Lofter",
  "view_gfx.cat.stair": "Trapper",
  "view_gfx.cat.railing": "Rækværk",
- "view_gfx.cat.mep_run": "MEP-strækninger",
+ "view_gfx.cat.mep_run": "MEP-føringer",
  "view_gfx.cat.comp": "Komponenter",
  "view_gfx.cat.shaft": "Skakte",
  "view_gfx.cat.mass": "Masser",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "En skabelon styrer nogle egenskaber: de vises som „(skabelon)“ og ændres i skabelonen",
  "view_props.by_template": "{value} (skabelon)",
  "view_props.refused": "Visningens egenskaber er ikke ændret: {why}",
- "view_gfx.cat.group": "Grupper"
+ "view_gfx.cat.group": "Grupper",
+ "view_gfx.tpl.save_first": "Gem skabelonen først: den har ikke-gemte ændringer.",
+ "view_gfx.tpl.applied_locked": "Anvendt. Visninger, der beholdt indstillinger låst af en sammenkædet skabelon: {n}."
 }

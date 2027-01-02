@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Garis luar menampilkan lapisan baru. Sambungan, ruang, dan kuantitas diperbarui setelah perubahan dikonfirmasi.",
+ "type_layers.draft_limit": "Pratinjau: {n} dari {of} elemen",
  "type_layers.layer.insert": "Sisipkan lapisan di bawah",
  "type_layers.layer.delete": "Hapus lapisan",
  "type_layers.layer.delete_last": "Tipe memerlukan minimal satu lapisan",

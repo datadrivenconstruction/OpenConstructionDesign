@@ -114,3 +114,13 @@ fn a_sheet_made_with_its_level_is_cropped_to_the_building() {
     let g = crop(&ed, ground);
     assert!(c.iter().zip(&g).all(|(a, b)| (a - b).abs() < 1e-6), "{c:?} and {g:?}");
 }
+
+#[test]
+fn the_scales_of_a_project_in_feet_are_read_in_feet() {
+    let list = |u| scale_choices(0.0, true, u).iter().map(|s| choice_label(*s, 48.0, false, u)).collect::<Vec<_>>();
+    let feet = list(Units::Imperial);
+    assert!(feet[0].ends_with("(1/4\" = 1'-0\")"), "{feet:?}");
+    assert!(feet.iter().any(|l| l == "1/8\" = 1'-0\"") && feet.iter().all(|l| l != "1:50"), "{feet:?}");
+    let metric = list(Units::Metric);
+    assert!(metric[0].ends_with("(1:48)") && metric.iter().any(|l| l == "1:50"), "{metric:?}");
+}

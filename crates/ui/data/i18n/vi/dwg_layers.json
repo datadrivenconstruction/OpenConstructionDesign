@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Dòng {row}: không có phần bản vẽ {part}",
  "dwg_layers.err.value": "{part}: không đọc được tên, màu hoặc bề dày",
  "cmd.view.dwg_layers": "Lớp DWG…",
- "cmd.view.dwg_layers.desc": "Đặt tên lớp và độ dày nét cho từng phần của bản vẽ DWG."
+ "cmd.view.dwg_layers.desc": "Đặt tên lớp và độ dày nét cho từng phần của bản vẽ DWG.",
+ "dwg_layers.by_category": "Theo loại",
+ "dwg_layers.by_category_note": "Để trống tên thì giữ lớp của phần bản vẽ. Mảng tô xám ở đây giữ sắc độ của mình.",
+ "dwg_layers.col.category": "Loại",
+ "dwg_layers.band.cut": "{category}, bị cắt",
+ "dwg_layers.band.view": "{category}, nhìn thấy",
+ "dwg_layers.presets": "Bảng có sẵn:",
+ "dwg_layers.preset.category": "Theo loại",
+ "dwg_layers.preset.weight": "Theo bề dày nét",
+ "dwg_layers.links_left": "Mô hình liên kết không được ghi vào DWG, cả dưới dạng hình học lẫn tham chiếu: {names}"
 }

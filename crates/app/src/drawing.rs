@@ -18,12 +18,18 @@ use egui::{self, Color32, Painter, Pos2, Rect, Stroke};
 use crate::editor::{Editor, OpFn};
 use crate::selection::BoxMode;
 
+pub mod align;
+pub mod both;
+pub mod compare;
 pub mod detail;
 pub mod edit;
 pub mod history;
+pub mod keep;
 pub(crate) mod pics;
+mod same;
 pub(crate) mod sheets;
 pub mod store;
+pub mod swap;
 pub mod tess;
 pub mod xform;
 use history::Step;
@@ -103,6 +109,8 @@ pub struct Drawing {
     next_gen: u64,
     /// Display state of layers [`Drawing::sync_layers`] dropped, by name, for their return.
     pub(crate) parked: HashMap<String, LayerState>,
+    /// The file's own content and page, for an exchange: see [`keep`].
+    pub(crate) kept: keep::Kept,
 }
 
 impl Drawing {
@@ -189,6 +197,29 @@ pub fn placement_extra(u: &Underlay, origin: Origin, near: bool, extra: V2) -> V
     }
 }
 
+/// A far drawing (m) belongs to the site of a placed one when that one's shift brings its centre
+/// this near to the origin.
+const SITE_M: f64 = 2000.0;
+
+impl Drawings {
+    /// [`placement_extra`], but a far drawing takes the shift of an already placed one of the same
+    /// site, so that they keep their places to each other. `from`: the first drawing asked.
+    pub fn site_extra(&self, u: &Underlay, origin: Origin, near: bool, extra: V2, from: usize) -> V2 {
+        let own = placement_extra(u, origin, near, extra);
+        let Some((lo, hi)) = robust_bbox(u).filter(|_| own != extra) else {
+            return own;
+        };
+        let c = (lo + hi) * 0.5;
+        self.list
+            .iter()
+            .skip(from)
+            .filter(|d| d.rot == 0.0)
+            .map(|d| d.offset)
+            .find(|o| (c.x + o.x).abs().max((c.y + o.y).abs()) <= SITE_M)
+            .unwrap_or(own)
+    }
+}
+
 /// Wall side relative to the traced line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -198,16 +229,19 @@ pub enum Side {
     Center,
     Left,
     Right,
+    /// The line and its parallel partner are the two faces: see [`both`].
+    Both,
 }
 
 impl Side {
-    pub const ALL: [Side; 4] = [Side::Cursor, Side::Center, Side::Left, Side::Right];
+    pub const ALL: [Side; 5] = [Side::Cursor, Side::Center, Side::Left, Side::Right, Side::Both];
     pub fn label(self) -> String {
         let k = match self {
             Side::Cursor => "dlg.dw.side.cursor",
             Side::Center => "dlg.dw.side.center",
             Side::Left => "dlg.dw.side.left",
             Side::Right => "dlg.dw.side.right",
+            Side::Both => "dwg_edit.side_both",
         };
         crate::tr(k, &[])
     }
@@ -631,6 +665,12 @@ pub struct Drawings {
     pub version: u64,
     /// Edit tools: field buffers and the draw mode.
     pub edit: edit::EditUi,
+    /// An exchange waiting for an answer: see [`Drawings::swap_asks`].
+    swap_ask: Option<swap::Ready>,
+    /// Two versions compared: see [`compare`].
+    pub cmp: compare::CmpUi,
+    /// Box and level the plan shows next.
+    pub jump: Option<((V2, V2), i64)>,
     next_id: u64,
     /// Finished edits waiting for the editor's undo stack: see [`Drawings::sync_undo`].
     steps: Vec<Step>,
@@ -693,11 +733,12 @@ pub fn dwg_unavailable() -> String {
 
 /// Read a .dxf/.dwg drawing: the reader detects the format from the content.
 pub fn read_drawing(path: &Path) -> Result<DxfDocument, String> {
-    read_drawing_with(path, &|| false)
+    read_drawing_with(path, &Default::default())
 }
 
-/// [`read_drawing`] with a stop check: a stop gives the error text `ddc_io::job::CANCELLED`.
-pub fn read_drawing_with(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocument, String> {
+/// [`read_drawing`] in a job: `c` carries the cancel (error text `ddc_io::job::CANCELLED`) and
+/// shows the bytes, then the sections, over its first 60 %.
+pub fn read_drawing_with(path: &Path, c: &ddc_io::job::Progress) -> Result<DxfDocument, String> {
     match ext_of(path).as_str() {
         "dxf" | "dwg" => {
             if !ddc_io::dxf::DWG_SUPPORTED && ext_of(path) == "dwg" {
@@ -706,7 +747,10 @@ pub fn read_drawing_with(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocu
                     return Err(dwg_unavailable());
                 }
             }
-            ddc_io::dxf::read_file_with(path, stop).map_err(|e| e.to_string())
+            ddc_io::dxf::read_file_part(path, c, 0.6).map_err(|e| {
+                // the refusal is a whole sentence: no format name before it
+                crate::fault::memory(&e.0).unwrap_or_else(|| e.to_string())
+            })
         }
         e => Err(crate::tr("dlg.dw.st.unknown_format", &[("ext", e)])),
     }
@@ -762,12 +806,22 @@ pub fn read_underlay_with(
         let bytes = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
         return picture_underlay(&bytes, &path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), pdf_ratio);
     }
-    let doc = read_drawing_with(path, &|| c.is_cancelled())?;
+    let doc = read_drawing_with(path, c)?;
+    c.phase("job.stage.meshes", 0.6, 1.0);
     let _solids = ddc_io::dxf::read_solids(&doc, c).map_err(|e| e.to_string())?;
     let unit = unit.unwrap_or_else(|| dm::guess_unit(&doc));
     let mut u = Underlay::from_dxf(&doc, unit);
     u.load_images(path.parent(), &|b| crate::mat_tex::decode_image(b).is_some());
     Ok((u, unit))
+}
+
+/// Pages of a `.pdf` file; None for other files and unreadable ones.
+pub fn pdf_pages(path: &Path) -> Option<usize> {
+    if ext_of(path) != "pdf" {
+        return None;
+    }
+    let bytes = ddc_model::fs::read(path).ok()?;
+    Some(ddc_io::pdf::import::PdfFile::parse(&bytes).ok()?.page_count())
 }
 
 /// A scan (picture bytes and its place on the sheet in mm) added to `u` as its one picture.
@@ -785,34 +839,113 @@ fn add_scan(u: &mut Underlay, scan: Option<(Vec<u8>, [f64; 4])>, name: &str, rat
     Some(())
 }
 
-/// Dots per inch a picture file states (PNG pHYs, JPEG JFIF); 96 when it states none.
+/// The data of the first PNG chunk of this kind ahead of the pixels.
+fn png_chunk<'a>(b: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
+    let mut at = 8usize;
+    loop {
+        let head = b.get(at..at.checked_add(8)?)?;
+        let n = u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize;
+        if &head[4..] == kind {
+            return b.get(at + 8..(at + 8).checked_add(n)?);
+        }
+        if &head[4..] == b"IDAT" {
+            return None;
+        }
+        at = at.checked_add(n)?.checked_add(12)?;
+    }
+}
+
+/// `(marker, data)` of the JPEG segments ahead of the scan.
+fn jpeg_segments(b: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
+    let mut at = 2usize;
+    std::iter::from_fn(move || {
+        let head = b.get(at..at + 4)?;
+        if head[0] != 0xFF || head[1] == 0xDA {
+            return None;
+        }
+        let n = usize::from(u16::from_be_bytes([head[2], head[3]]));
+        let data = b.get(at + 4..at + 2 + n)?;
+        at += 2 + n;
+        Some((head[1], data))
+    })
+}
+
+/// XResolution of an Exif block, in dots per inch.
+fn exif_dpi(tiff: &[u8]) -> Option<f64> {
+    let le = tiff.starts_with(b"II");
+    let u16_at = |at: usize| -> Option<u16> {
+        let v = tiff.get(at..at.checked_add(2)?)?.try_into().ok()?;
+        Some(if le { u16::from_le_bytes(v) } else { u16::from_be_bytes(v) })
+    };
+    let u32_at = |at: usize| -> Option<usize> {
+        let v = tiff.get(at..at.checked_add(4)?)?.try_into().ok()?;
+        Some(if le { u32::from_le_bytes(v) } else { u32::from_be_bytes(v) } as usize)
+    };
+    let ifd = u32_at(4)?;
+    let (mut x, mut unit) = (None, 2);
+    for k in 0..usize::from(u16_at(ifd)?) {
+        let e = ifd.checked_add(2 + 12 * k)?;
+        match u16_at(e)? {
+            0x011A => {
+                let at = u32_at(e + 8)?;
+                x = Some(u32_at(at)? as f64 / u32_at(at.checked_add(4)?)? as f64);
+            }
+            0x0128 => unit = u16_at(e + 8)?,
+            _ => {}
+        }
+    }
+    match unit {
+        2 => x,
+        3 => x.map(|x| x * 2.54),
+        _ => None,
+    }
+}
+
+/// Dots per inch a picture file states (PNG pHYs, JPEG JFIF or Exif); 96 when it states none.
 pub fn picture_dpi(b: &[u8]) -> f64 {
     let dpi = if b.starts_with(&[0x89, b'P', b'N', b'G']) {
-        b.windows(4).take(200).position(|w| w == b"pHYs").and_then(|i| {
-            let d = b.get(i + 4..i + 13)?;
+        png_chunk(b, b"pHYs").and_then(|d| {
+            let d = d.get(..9)?;
             let ppu = f64::from(u32::from_be_bytes([d[0], d[1], d[2], d[3]]));
             (d[8] == 1).then_some(ppu * 0.0254)
         })
-    } else if b.starts_with(&[0xFF, 0xD8, 0xFF, 0xE0]) && b.get(6..11) == Some(b"JFIF\0") {
-        let d = b.get(11..18);
-        d.and_then(|d| {
-            let x = f64::from(u16::from_be_bytes([d[3], d[4]]));
-            match d[2] {
+    } else if b.starts_with(&[0xFF, 0xD8]) {
+        let jfif = jpeg_segments(b).find(|s| s.0 == 0xE0 && s.1.starts_with(b"JFIF\0")).and_then(|(_, d)| {
+            let x = f64::from(u16::from_be_bytes([*d.get(8)?, *d.get(9)?]));
+            match d.get(7)? {
                 1 => Some(x),
                 2 => Some(x * 2.54),
                 _ => None,
             }
-        })
+        });
+        jfif.or_else(|| jpeg_segments(b).find(|s| s.0 == 0xE1 && s.1.starts_with(b"Exif\0\0")).and_then(|(_, d)| exif_dpi(&d[6..])))
     } else {
         None
     };
     dpi.filter(|d| d.is_finite() && *d >= 10.0 && *d <= 5000.0).unwrap_or(96.0)
 }
 
+/// Pixel size a PNG or JPEG header states.
+fn picture_size(b: &[u8]) -> Option<(u32, u32)> {
+    if b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        let d = png_chunk(b, b"IHDR")?.get(..8)?;
+        return Some((u32::from_be_bytes([d[0], d[1], d[2], d[3]]), u32::from_be_bytes([d[4], d[5], d[6], d[7]])));
+    }
+    let frame = |m: u8| (0xC0..=0xCF).contains(&m) && ![0xC4, 0xC8, 0xCC].contains(&m);
+    let d = jpeg_segments(b).find(|s| frame(s.0))?.1.get(1..5)?;
+    Some((u32::from(u16::from_be_bytes([d[2], d[3]])), u32::from(u16::from_be_bytes([d[0], d[1]]))))
+}
+
 /// A png or jpg as an underlay: a sheet of its pixel size at its dots per inch (96 when it
 /// states none), read at the sheet scale 1:`ratio` like a PDF page.
 fn picture_underlay(bytes: &[u8], name: &str, ratio: f64) -> Result<(Underlay, f64), String> {
-    let (w, h, _) = crate::mat_tex::decode_image(bytes).ok_or_else(|| crate::tr("dlg.dw.st.unknown_format", &[("ext", "png/jpg")]))?;
+    let (w, h, _) = crate::mat_tex::decode_image(bytes).ok_or_else(|| {
+        let max = crate::mat_tex::MAX_SIDE;
+        match picture_size(bytes).filter(|(w, h)| *w > max || *h > max) {
+            Some((w, h)) => crate::tr("dlg.dw.picture_too_big", &[("w", &w.to_string()), ("h", &h.to_string()), ("max", &max.to_string())]),
+            None => crate::tr("dlg.dw.st.unknown_format", &[("ext", "png/jpg")]),
+        }
+    })?;
     let mm = 25.4 / picture_dpi(bytes);
     let mut u = Underlay::default();
     add_scan(&mut u, Some((bytes.to_vec(), [0.0, 0.0, f64::from(w) * mm, f64::from(h) * mm])), name, ratio);
@@ -923,13 +1056,14 @@ impl Drawings {
         self.pick_mode = false;
         self.pick = None;
         self.edit.draw = None;
+        self.edit.align.run = None;
         self.tool_sig = None;
     }
 
     /// Once per frame: if the layers window is closed or the tool changed, tracing and selection
     /// are turned off (returns a message for the status line).
     pub fn sync_tool(&mut self, sig: ToolSig) -> Option<String> {
-        if self.trace.is_none() && !self.pick_mode && self.edit.draw.is_none() {
+        if self.trace.is_none() && !self.pick_mode && self.edit.draw.is_none() && self.edit.align.run.is_none() {
             self.tool_sig = None;
             return None;
         }
@@ -1051,32 +1185,7 @@ impl Drawings {
             .enumerate()
             .map(|(k, l)| (l.name.clone(), k))
             .collect();
-        let mut summary = crate::tr(
-            "dlg.dw.summary",
-            &[
-                ("name", name),
-                ("lines", &u.lines.len().to_string()),
-                ("arcs", &u.arcs.len().to_string()),
-                ("texts", &u.texts.len().to_string()),
-                ("fills", &u.fills.len().to_string()),
-                ("layers", &layers.len().to_string()),
-                ("unit", &(unit * 1000.0).to_string()),
-            ],
-        );
-        if u.paper_skipped > 0 {
-            let n = u.layouts.len().saturating_sub(1).to_string();
-            summary += &crate::tr("dlg.dw.summary_paper", &[("n", &n)]);
-        }
-        if !u.unknown.is_empty() {
-            let mut v: Vec<(&String, &usize)> = u.unknown.iter().collect();
-            v.sort_by(|a, b| b.1.cmp(a.1));
-            let list: Vec<String> = v.iter().take(8).map(|(k, n)| format!("{k} ×{n}")).collect();
-            summary += &crate::tr("dlg.dw.summary_unknown", &[("list", &list.join(", "))]);
-            if v.len() > 8 {
-                let more = (v.len() - 8).to_string();
-                summary += &crate::tr("dlg.dw.summary_more", &[("n", &more)]);
-            }
-        }
+        let summary = summary(name, &u, layers.len(), unit);
         let id = self.new_id();
         self.list.push(Drawing {
             id,
@@ -1099,6 +1208,7 @@ impl Drawings {
             saved_gen: 0,
             next_gen: 0,
             parked: HashMap::new(),
+            kept: Default::default(),
         });
         self.sel = self.list.len() - 1;
         self.touch();
@@ -1161,6 +1271,9 @@ impl Drawings {
     /// Tracing: a wall of the current type along the line under the cursor. `true` if the click was handled.
     pub fn trace_click(&mut self, ed: &mut Editor, p: V2, tol: f64) -> bool {
         let Some(tr) = self.trace else { return false };
+        if tr.side == Side::Both {
+            return self.both_click(ed, p, tol);
+        }
         let Some((a, b)) = self.pick_line(ed.level, p, tol) else {
             ed.status = Some(crate::tr("dlg.dw.st.trace_no_line", &[]));
             return true;
@@ -1575,6 +1688,7 @@ impl Drawings {
                     saved_gen: d.saved_gen,
                     next_gen: d.next_gen,
                     parked: d.parked.clone(),
+                    kept: d.kept.clone(),
                 };
                 let source = d.id;
                 let id = self.new_id();
@@ -1938,6 +2052,37 @@ fn compose_xf(offset: V2, r0: f64, c: V2, rot: f64, d: V2) -> (V2, f64) {
     )
 }
 
+/// What a placed file brought, and what of it is not shown.
+fn summary(name: &str, u: &Underlay, layers: usize, unit: f64) -> String {
+    let mut summary = crate::tr(
+        "dlg.dw.summary",
+        &[
+            ("name", name),
+            ("lines", &u.lines.len().to_string()),
+            ("arcs", &u.arcs.len().to_string()),
+            ("texts", &u.texts.len().to_string()),
+            ("fills", &u.fills.len().to_string()),
+            ("layers", &layers.to_string()),
+            ("unit", &(unit * 1000.0).to_string()),
+        ],
+    );
+    if u.paper_skipped > 0 {
+        let n = u.layouts.len().saturating_sub(1).to_string();
+        summary += &crate::tr("dlg.dw.summary_paper", &[("n", &n)]);
+    }
+    if !u.unknown.is_empty() {
+        let mut v: Vec<(&String, &usize)> = u.unknown.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1));
+        let list: Vec<String> = v.iter().take(8).map(|(k, n)| format!("{k} ×{n}")).collect();
+        summary += &crate::tr("dlg.dw.summary_unknown", &[("list", &list.join(", "))]);
+        if v.len() > 8 {
+            let more = (v.len() - 8).to_string();
+            summary += &crate::tr("dlg.dw.summary_more", &[("n", &more)]);
+        }
+    }
+    summary
+}
+
 /// DXF layer names are case-insensitive: a primitive's layer is mapped to the name in the layer table.
 fn canon_layers(u: &mut Underlay) {
     let canon: HashMap<String, String> = u
@@ -1967,7 +2112,7 @@ pub fn trace_axis(a: V2, b: V2, cursor: V2, half: f64, tr: Trace) -> (V2, V2) {
     let n = v2(-d.y, d.x) * (1.0 / d.len().max(1e-12));
     let left = (cursor - a).dot(n) >= 0.0;
     let k = match tr.side {
-        Side::Center => tr.offset,
+        Side::Center | Side::Both => tr.offset,
         Side::Left => half + tr.offset,
         Side::Right => -(half + tr.offset),
         Side::Cursor if left => half + tr.offset,
@@ -2043,6 +2188,75 @@ fn layer_color(
     c
 }
 
+/// Triangles of the area `rings` enclose by the even-odd rule: strips between the heights of the
+/// corners, each running on while the same two edges bound it.
+fn even_odd(rings: &[Vec<Pos2>]) -> Vec<[Pos2; 3]> {
+    use std::collections::BTreeMap;
+    let mut edges: Vec<(Pos2, Pos2)> = vec![];
+    for r in rings {
+        for (i, a) in r.iter().enumerate() {
+            let b = r[(i + 1) % r.len()];
+            if a.is_finite() && b.is_finite() && a.y != b.y {
+                edges.push(if a.y < b.y { (*a, b) } else { (b, *a) });
+            }
+        }
+    }
+    edges.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
+    let mut ys: Vec<f32> = edges.iter().flat_map(|e| [e.0.y, e.1.y]).collect();
+    ys.sort_by(f32::total_cmp);
+    ys.dedup();
+    let x_at = |i: usize, y: f32| -> f32 {
+        let (a, b) = edges[i];
+        if y <= a.y {
+            a.x
+        } else if y >= b.y {
+            b.x
+        } else {
+            a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y))
+        }
+    };
+    let mut out = vec![];
+    let mut strip = |(l, r): (usize, usize), y0: f32, y1: f32| {
+        let (a, b) = (Pos2::new(x_at(l, y0), y0), Pos2::new(x_at(r, y0), y0));
+        let (c, d) = (Pos2::new(x_at(r, y1), y1), Pos2::new(x_at(l, y1), y1));
+        if a != b {
+            out.push([a, b, c]);
+        }
+        if c != d {
+            out.push([a, c, d]);
+        }
+    };
+    let (mut next, mut active) = (0, Vec::<usize>::new());
+    // edge pair -> height its strip began at
+    let mut open: BTreeMap<(usize, usize), f32> = BTreeMap::new();
+    for w in ys.windows(2) {
+        let (y0, y1) = (w[0], w[1]);
+        active.retain(|&i| edges[i].1.y > y0);
+        while next < edges.len() && edges[next].0.y <= y0 {
+            active.push(next);
+            next += 1;
+        }
+        let mid = y0 + (y1 - y0) * 0.5;
+        active.sort_by(|&a, &b| x_at(a, mid).total_cmp(&x_at(b, mid)));
+        let now: BTreeMap<(usize, usize), f32> = active
+            .chunks_exact(2)
+            .map(|p| ((p[0], p[1]), open.get(&(p[0], p[1])).copied().unwrap_or(y0)))
+            .collect();
+        for (k, from) in &open {
+            if !now.contains_key(k) {
+                strip(*k, *from, y0);
+            }
+        }
+        open = now;
+    }
+    if let Some(y) = ys.last() {
+        for (k, from) in &open {
+            strip(*k, *from, *y);
+        }
+    }
+    out
+}
+
 /// Fills, lines and arcs of a drawing as shapes in the screen space of `to_s`; `out` gets the
 /// shape, whether it is a fill, and an anchor point. `clip` None keeps everything (cache builds).
 fn emit_geometry(
@@ -2064,7 +2278,26 @@ fn emit_geometry(
         let pen = d.u.pen(f.pen);
         let c = color(&f.layer, pen.color);
         if f.solid {
-            if let Some(outer) = f.loops.first() {
+            if f.loops.len() > 1 {
+                let rings: Vec<Vec<Pos2>> = f
+                    .loops
+                    .iter()
+                    .map(|r| r.iter().map(|q| to_s(v2(q.0, q.1))).collect())
+                    .collect();
+                let all: Vec<Pos2> = rings.iter().flatten().copied().collect();
+                if all.is_empty() || !seen(Rect::from_points(&all)) {
+                    continue;
+                }
+                let mut mesh = egui::Mesh::default();
+                for t in even_odd(&rings) {
+                    let n = mesh.vertices.len() as u32;
+                    for q in t {
+                        mesh.colored_vertex(q, c.gamma_multiply(0.85));
+                    }
+                    mesh.add_triangle(n, n + 1, n + 2);
+                }
+                out(egui::Shape::mesh(mesh), true, all[0]);
+            } else if let Some(outer) = f.loops.first() {
                 let ring: Vec<V2> = outer.iter().map(|q| v2(q.0, q.1)).collect();
                 let pts: Vec<Pos2> = ring.iter().map(|q| to_s(*q)).collect();
                 if pts.is_empty() || !seen(Rect::from_points(&pts)) {
@@ -2253,6 +2486,62 @@ mod tests {
                 .abs()
                 < 1e-12
         );
+    }
+
+    /// Area the solid fills of one drawing cover on the screen at 1 px per metre.
+    fn filled(loops: &[&[(f64, f64)]]) -> f64 {
+        let mut u = Underlay::default();
+        u.fills.push(dm::UFill {
+            layer: "0".into(),
+            loops: loops.iter().map(|l| l.to_vec()).collect(),
+            solid: true,
+            pattern: "SOLID".into(),
+            segs: vec![],
+            pen: 0,
+        });
+        let mut ds = Drawings::default();
+        ds.add_underlay(u, 1.0, "h", None, 1, Origin::AsIs, v2(0.0, 0.0));
+        let mut area = 0.0;
+        let to_s = |q: V2| Pos2::new(q.x as f32, -q.y as f32);
+        emit_geometry(&ds.list[0], &to_s, 1.0, None, Color32::WHITE, Color32::BLACK, &mut |sh, _, _| {
+            if let egui::Shape::Mesh(m) = sh {
+                for t in m.indices.chunks(3) {
+                    let [a, b, c] = [0, 1, 2].map(|k| m.vertices[t[k] as usize].pos);
+                    area += f64::from((b - a).x * (c - a).y - (b - a).y * (c - a).x).abs() / 2.0;
+                }
+            }
+        });
+        area
+    }
+
+    #[test]
+    fn a_solid_hatch_leaves_its_island_open_and_fills_every_outline() {
+        let sq = |x: f64, y: f64, s: f64| [(x, y), (x + s, y), (x + s, y + s), (x, y + s)];
+        let near = |got: f64, want: f64| assert!((got - want).abs() < 1e-3, "{got} for {want}");
+        near(filled(&[&sq(0.0, 0.0, 10.0)]), 100.0);
+        // 10 x 10 with a 4 x 4 island: 100 - 16
+        near(filled(&[&sq(0.0, 0.0, 10.0), &sq(3.0, 3.0, 4.0)]), 84.0);
+        // a 2 x 2 column inside the island: 84 + 4
+        near(filled(&[&sq(0.0, 0.0, 10.0), &sq(3.0, 3.0, 4.0), &sq(4.0, 4.0, 2.0)]), 88.0);
+        // two outlines side by side, one of them a triangle: 25 + 6 * 4 / 2
+        near(filled(&[&sq(0.0, 0.0, 5.0), &[(20.0, 0.0), (26.0, 0.0), (23.0, 4.0)]]), 37.0);
+    }
+
+    #[test]
+    fn a_placed_drawing_reports_its_bytes_and_obeys_the_memory_rules() {
+        use ddc_io::job::Progress;
+        let p = std::env::temp_dir().join(format!("ddc-w10-under-{}.dxf", std::process::id()));
+        let line = "0\nLINE\n8\n0\n10\n0\n20\n0\n11\n1\n21\n0\n";
+        std::fs::write(&p, format!("0\nSECTION\n2\nENTITIES\n{line}0\nENDSEC\n0\nEOF\n")).unwrap();
+        let c = Progress::new();
+        let (u, _) = read_underlay_with(&p, Some(1.0), 100.0, 0, &c).unwrap();
+        assert_eq!(u.lines.len(), 1);
+        assert_eq!(c.trail(), ["job.stage.read", "job.stage.parse", "job.stage.meshes"]);
+        let c = Progress::new();
+        c.set_memory_floor(u64::MAX);
+        assert!(read_underlay_with(&p, Some(1.0), 100.0, 0, &c).is_err());
+        assert!(c.out_of_memory());
+        let _ = std::fs::remove_file(&p);
     }
 
     #[test]
@@ -3053,6 +3342,7 @@ impl Drawing {
             saved_gen: self.gen,
             next_gen: self.gen,
             parked: Default::default(),
+            kept: Default::default(),
         }
     }
 }

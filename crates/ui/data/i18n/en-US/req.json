@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Export report…",
  "req.exported": "Report saved",
- "req.failed": "The check could not run.",
+ "req.failed": "The check could not run. Try again; if it repeats, report it from Help.",
  "req.fix": "Create fix draft ({n})",
  "req.fix_prompt": "{n} values fail the information requirements and have an automatic fix. Run check_requirements, draft apply_fix for the fixable findings and list the rest for manual work. Elements: {els}",
  "req.fix_tip": "The AI assistant drafts the automatic fixes; nothing changes until you apply the card",

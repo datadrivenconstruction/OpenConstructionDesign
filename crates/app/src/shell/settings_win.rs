@@ -271,7 +271,7 @@ fn row(
         );
         side.set_min_height(line);
         side.spacing_mut().interact_size.y = line;
-        add(&mut side);
+        widgets::field::in_row_named(label, || add(&mut side));
         ui.allocate_rect(side.min_rect(), Sense::hover());
     });
     ui.add_space(space::MD);
@@ -304,6 +304,7 @@ const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
 const TOUCHPAD: K = K("settings.nav_touchpad", "settings.nav_touchpad_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const NOTE: K = K("settings.agent_note", "settings.agent_note_desc");
+const LOCK_NAME: K = K("settings.lock_name", "settings.lock_name_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
 const ANGLE: K = K("snap_refine.settings.angle_step", "snap_refine.settings.angle_step_desc");
@@ -367,6 +368,7 @@ const ALL_ROWS: &[K] = &[
     TOUCHPAD,
     START,
     NOTE,
+    LOCK_NAME,
     RESET_PANELS,
     SNAP,
     ANGLE,
@@ -422,7 +424,7 @@ fn drop_down(
     items: &[String],
 ) -> bool {
     let v: Vec<&str> = items.iter().map(String::as_str).collect();
-    let r = widgets::dropdown(ui, th, id, sel, &v, None);
+    let r = ddc_ui::widgets::field::in_row_named(name, || widgets::dropdown(ui, th, id, sel, &v, None));
     // the list is named by its row, so a screen reader says what it picks
     ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
     r.changed()
@@ -634,6 +636,20 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     });
     row_k(ui, th, c, f, NOTE, |ui| {
         widgets::toggle_bare(ui, th, &mut p.star.agent_note, &c.t("settings.agent_note_on"));
+    });
+    row_k(ui, th, c, f, LOCK_NAME, |ui| {
+        let mut on = p.lock_name_show == Some(true);
+        if widgets::toggle_bare(ui, th, &mut on, &c.t("settings.lock_name_on")).changed() {
+            crate::project_ui::lock_name::choose(p, on);
+        }
+        if on {
+            let id = egui::Id::new(LOCK_NAME.0);
+            ddc_ui::widgets::field::TextField::new(&mut p.lock_name)
+                .id(id)
+                .labelled_by(id.with("lbl"), &c.t("lock_name.field"))
+                .width(FIELD_W)
+                .show(ui, th);
+        }
     });
     #[cfg(feature = "link")]
     row_k(ui, th, c, f, K("erp.settings", "erp.settings_desc"), |ui| {
@@ -1206,7 +1222,7 @@ fn library(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<O
             out.push(Out::Run("mgr.library"));
         }
     });
-    if let Some(dir) = crate::complib::user_dir() {
+    if let Some(dir) = crate::complib::user_dir().filter(|_| !crate::web_library::active()) {
         let desc = format!("{}
 {}", c.t(LIB_DIR.1), dir.display());
         row(ui, th, f, &c.t(LIB_DIR.0), &desc, |ui| {
@@ -1287,6 +1303,17 @@ fn nav_row(
 }
 
 impl EditorApp {
+    /// The window with the snap row alone; a click on a page in the list shows all of it.
+    pub(super) fn snap_settings(&mut self) {
+        self.open_settings(PAGE_INTERFACE);
+        self.chrome.settings.query = self.sh.cat.t(SNAP.0);
+    }
+
+    /// The units are the project's (sheets and exports read them), so the switch stores them there.
+    pub(super) fn settings_units(&mut self, u: Units) {
+        self.ed.set_project_units(u);
+    }
+
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
         let mut open = true;
         let before = self.prefs.clone();
@@ -1349,12 +1376,16 @@ impl EditorApp {
                         let (hint, tip) = (c.t("settings.search"), c.t("browser.reset_search"));
                         let id = egui::Id::new("settings.search");
                         let glyph = space::SM;
+                        let text_x = glyph + ICON_SM + space::SM;
+                        // the whole hint in every language, as far as the row has room
+                        let need = text_x + ddc_ui::widgets::form::text_w(ui, th, &hint) + th.d().pad_x + space::SM;
+                        let field_w = need.ceil().max(FIELD_W).min(ui.available_width());
                         let out = ddc_ui::widgets::field::TextField::new(q)
                             .id(id)
                             .hint(&hint)
                             .labelled_by(id.with("lbl"), &hint)
-                            .width(FIELD_W)
-                            .search("find", glyph, glyph + ICON_SM + space::SM, &tip)
+                            .width(field_w)
+                            .search("find", glyph, text_x, &tip)
                             .show(ui, th);
                         if first {
                             out.response.request_focus();
@@ -1387,14 +1418,14 @@ impl EditorApp {
                 crate::ui_kit::column(ui, |ui| {
                     ui.set_width(body_w);
                     let th = self.sh.theme.clone();
-                    // a short page ends the window under its last row; past the cap it scrolls
+                    // every page has the class height, so the window stays put; a long one scrolls
                     let shown = egui::ScrollArea::vertical()
                         .id_salt("settings.body")
                         .max_height(h)
                         // a long page scrolls at the class height, not at what the window area
                         // had free on its first frame (that cut the second row of cards)
                         .min_scrolled_height(h)
-                        .auto_shrink([false, true])
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
                             // what the bar's gutter leaves, never under the bar
                             ui.set_max_width(ui.available_width().min(body_w));
@@ -1475,7 +1506,7 @@ impl EditorApp {
                     }
                 }
                 Out::UseLayout(n) => self.chrome.settings.use_layout = Some(n),
-                Out::Units(u) => self.ed.set_units(u),
+                Out::Units(u) => self.settings_units(u),
                 Out::Lang => self.lang_changed(),
                 Out::Scale => self.sh.theme.set_scale(self.prefs.ui_scale),
                 Out::Degrade => {
@@ -1503,7 +1534,7 @@ impl EditorApp {
                 }
                 Out::Reveal(dir) => {
                     if open_folder(&dir).is_err() {
-                        let text = self.sh.cat.t("save.warn.open_folder");
+                        let text = format!("{}: {}", self.sh.cat.t("save.warn.open_folder"), dir.display());
                         self.sh
                             .toasts
                             .push(ddc_ui::notify::Level::Warning, text, None);
@@ -1549,6 +1580,9 @@ pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, page: u8, q
 }
 
 fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
+    if crate::file_pick::refuse_in_browser() {
+        return Ok(());
+    }
     let tool = if cfg!(windows) {
         "explorer"
     } else {
@@ -1590,6 +1624,15 @@ pub fn step_scale(cur: f32, up: bool) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_units_switch_is_stored_in_the_project() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.settings_units(crate::units::Units::Imperial);
+        assert_eq!(a.ed.model.display_units().unwrap().as_deref(), Some("imperial"));
+        a.settings_units(crate::units::Units::Metric);
+        crate::units::set_active_units(crate::units::Units::Metric);
+    }
+
     #[test]
     fn system_language_of_a_mac_and_of_linux() {
         use super::{lang_from_apple, lang_from_env};
@@ -1880,5 +1923,18 @@ mod tests {
         assert!(at(1).ends_with("234.6 mm"), "{}", at(1));
         assert!(at(2).ends_with("234.57 mm"), "{}", at(2));
         assert!(at(3).ends_with("234.568 mm"), "{}", at(3));
+    }
+}
+
+#[cfg(test)]
+mod page_folder_tests {
+    #[test]
+    fn opening_the_settings_folder_says_why_in_a_page() {
+        crate::web_files::play(true);
+        crate::file_pick::refused();
+        assert!(super::open_folder(std::path::Path::new("x")).is_ok());
+        let said = crate::file_pick::refused();
+        crate::web_files::play(false);
+        assert!(said);
     }
 }

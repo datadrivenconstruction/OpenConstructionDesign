@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "O que o assistente de IA e os agentes podem alterar",
+ "ai.access.hint": "Podem sempre ler tudo. Um tipo sem marca não é adicionado, alterado nem eliminado por eles; você pode continuar a editá-lo. Guardado no projeto.",
+ "ai.access.refused": "{what} fica como está: o assistente de IA e os agentes não podem alterar este tipo ({kind}). Permita-o nas definições do assistente de IA, página Projeto: {setting}"
+}

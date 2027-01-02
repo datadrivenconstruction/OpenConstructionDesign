@@ -200,4 +200,10 @@ mod tests {
         );
         assert_eq!(once(&ed, Some(file), Lang::En), None);
     }
+
+    #[test]
+    fn the_notice_says_what_an_import_keeps_of_the_map_position() {
+        let note = note(5_000_000.0, Lang::En).expect("a notice");
+        assert!(note.contains("move the model near zero") && note.contains("(IfcMapConversion)"), "{note}");
+    }
 }

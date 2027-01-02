@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "วัดถึง {name} ซึ่งเป็นระดับด้านบน",
  "level_props.level.plan_sheet": "สร้างแผ่นงานผังพื้น",
  "level_props.level.plan_sheet_tip": "วางผังพื้นของระดับใหม่บนแผ่นงานของตัวเอง เลิกทำครั้งเดียวจะลบทั้งสองอย่าง",
+ "level_props.level.copy": "คัดลอกสิ่งที่อยู่บน {name}",
  "level_props.sheets.pick": "เลือกอย่างน้อยหนึ่งระดับ"
 }

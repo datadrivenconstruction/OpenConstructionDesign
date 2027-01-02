@@ -3,6 +3,7 @@
 //! Delete of 3D picks that have no editor selection (stairs, railings, core and extension
 //! families): every pick is deleted through the model, or refused with a reason.
 
+use crate::fault::Said as _;
 use super::pick::{Cat, Target};
 use crate::editor::{Editor, OpFn};
 use crate::scene_ids::{EXT_ROOF_EDGE, EXT_SOLID};
@@ -60,7 +61,7 @@ pub fn delete_targets(ed: &mut Editor, ts: &[Target]) -> bool {
             let why = crate::tr(NOTHING, &[]);
             crate::tr("elem.not_deleted", &[("e", why.as_str())])
         }
-        Err(e) => crate::tr("elem.not_deleted", &[("e", e.to_string().as_str())]),
+        Err(e) => crate::tr("elem.not_deleted", &[("e", e.in_words().as_str())]),
     });
     true
 }

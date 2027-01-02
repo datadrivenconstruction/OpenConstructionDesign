@@ -260,9 +260,10 @@ def wall_attach(g):
 
 @glyph("switch-join")
 def switch_join(g):
-    g.poly([(2, 3), (24, 3), (24, 11), (17, 11), (17, 30), (9, 30), (9, 11), (2, 11)], "body")
-    free(g, [(25, 14), (31, 20), (27, 20), (27, 23), (31, 23), (25, 30), (19, 23), (23, 23), (23, 20), (19, 20)],
-         "act")
+    """A corner of two walls in one piece, one running through, and the arrow that changes places."""
+    g.poly([(2, 2), (12, 2), (12, 20), (30, 20), (30, 30), (2, 30)], "body")
+    g.rect(2, 2, 12, 30, "act", radius=False)
+    free(g, [(30, 2), (30, 11), (27, 8), (21, 14), (24, 17), (15, 17), (15, 8), (18, 11), (24, 5), (21, 2)], "ink")
 
 
 @glyph("demolish")
@@ -285,6 +286,14 @@ def distribute(g):
 def divide(g):
     g.rect(2, 14, 30, 18, "ink", radius=False)
     many(g, "act", [box(x, 7, x + 4, 25) for x in (9, 19)])
+
+
+@glyph("wall-unite")
+def wall_unite(g):
+    """Two pieces above, the one wall they make below."""
+    g.rect(2, 3, 13, 11, "body")
+    g.rect(19, 3, 30, 11, "body")
+    g.rect(2, 19, 30, 29, "act")
 
 
 @glyph("flip")

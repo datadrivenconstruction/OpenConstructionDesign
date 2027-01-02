@@ -14,7 +14,7 @@ use ddc_ui::widgets::Button;
 use crate::editor::{OpFn, Sel};
 use crate::family_part_ask::{button, name_off, this_one};
 use crate::family_make::{refs, t};
-use crate::isolate::Temp;
+use crate::isolate::TempMode;
 use crate::shell::EditorApp;
 
 struct Editing {
@@ -24,10 +24,22 @@ struct Editing {
     /// Editor undo depth before the session: Cancel undoes down to it.
     depth: usize,
     /// Temporary hide/isolate before the session; it comes back when the session ends.
-    temp: Temp,
+    temp: TempMode,
     /// The family has other instances: Finish waits for "all or only this one as a new type",
     /// with the new type name field.
     ask: Option<(usize, String)>,
+    /// Came back from a recovery copy: its steps are in the journal, not in the editor's history.
+    restored: bool,
+}
+
+/// The open edit as plain data, for the recovery copy.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct KeptEdit {
+    family: i64,
+    inst: i64,
+    mark: i64,
+    members: Vec<(String, i64)>,
+    top: Vec<(String, i64)>,
 }
 
 thread_local! {
@@ -38,6 +50,37 @@ thread_local! {
 
 pub(crate) fn editing() -> bool {
     STATE.with(|s| s.borrow().is_some())
+}
+
+/// Tells one open edit from another.
+pub(crate) fn session_key() -> Option<(i64, i64)> {
+    STATE.with(|s| s.borrow().as_ref().map(|e| (e.ses.inst, e.ses.mark)))
+}
+
+pub(crate) fn kept() -> Option<KeptEdit> {
+    let named = |v: &[(&'static str, i64)]| v.iter().map(|(k, id)| (k.to_string(), *id)).collect();
+    STATE.with(|s| {
+        s.borrow().as_ref().map(|e| KeptEdit {
+            family: e.ses.family,
+            inst: e.ses.inst,
+            mark: e.ses.mark,
+            members: named(&e.ses.members),
+            top: named(&e.ses.top),
+        })
+    })
+}
+
+/// Goes on with the edit a recovery copy was taken in.
+pub(crate) fn resume(a: &mut EditorApp, k: KeptEdit) {
+    match a.ed.model.family_edit_resume(k.family, k.inst, k.mark, &k.members, &k.top) {
+        Ok(Some(ses)) => {
+            enter(a, ses, 0, true);
+            // a part deleted while editing is no element any more; Finish finds the others itself
+            a.ed.selection.clear();
+        }
+        Ok(None) => {}
+        Err(e) => crate::constraints_ui::show(&mut a.ed, &e),
+    }
 }
 
 fn edit(a: &mut EditorApp) {
@@ -77,8 +120,13 @@ fn edit(a: &mut EditorApp) {
     let Some(ses) = out.lock().ok().and_then(|mut g| g.take()) else {
         return;
     };
-    let temp = a.plan.b.vis.temp.clone();
-    a.plan.b.vis.hide(&[Sel::Comp(inst)]);
+    enter(a, ses, depth, false);
+}
+
+/// The parts are in the model: the instance hides and the bar shows.
+fn enter(a: &mut EditorApp, ses: InPlace, depth: usize, restored: bool) {
+    let temp = a.plan.b.vis.temp_mode();
+    a.plan.b.vis.hide(&[Sel::Comp(ses.inst)]);
     a.ed.selection = ses
         .members
         .iter()
@@ -88,7 +136,7 @@ fn edit(a: &mut EditorApp) {
     a.ed.revision += 1;
     a.ed.status = Some(t("fam_inplace.edit_hint"));
     let name = a.ed.model.family(ses.family).map(|f| f.name).unwrap_or_default();
-    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, name, depth, temp, ask: None }));
+    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, name, depth, temp, ask: None, restored }));
 }
 
 /// An open edit is unsaved work like any draft: New, Open and Close ask about it.
@@ -126,7 +174,7 @@ pub(crate) fn discard(a: &mut EditorApp) {
 /// Another model is in: the session held ids of the old one, so nothing of it is applied.
 pub(crate) fn swapped(a: &mut EditorApp) {
     if let Some(e) = STATE.with(|s| s.borrow_mut().take()) {
-        a.plan.b.vis.temp = e.temp;
+        a.plan.b.vis.set_temp_mode(e.temp);
     }
 }
 
@@ -145,7 +193,7 @@ pub(crate) fn finish_for_test(a: &mut EditorApp) {
 /// Ends the session: the instance shows again.
 fn end(a: &mut EditorApp) -> Option<Editing> {
     let e = STATE.with(|s| s.borrow_mut().take())?;
-    a.plan.b.vis.temp = e.temp.clone();
+    a.plan.b.vis.set_temp_mode(e.temp.clone());
     a.ed.selection.clear();
     a.view.e3.sel.clear();
     a.ed.revision += 1;
@@ -199,11 +247,18 @@ pub(crate) fn finish_op(
 
 /// Undoes every step of the session; the family and its instances are as before.
 fn cancel(a: &mut EditorApp) -> bool {
+    let from = STATE.with(|s| s.borrow().as_ref().filter(|e| e.restored).map(|e| e.ses.mark));
+    if let Some(mark) = from {
+        if let Err(e) = a.ed.back_to_op(mark) {
+            crate::constraints_ui::show(&mut a.ed, &e);
+            return false;
+        }
+    }
     let Some(e) = end(a) else {
         a.ed.status = Some(t("fam_inplace.not_editing"));
         return false;
     };
-    while a.ed.undo_depth() > e.depth {
+    while !e.restored && a.ed.undo_depth() > e.depth {
         let before = a.ed.undo_depth();
         a.ed.undo();
         if a.ed.undo_depth() >= before {
@@ -327,9 +382,11 @@ mod tests {
     #[test]
     fn a_window_leads_to_the_family_in_it() {
         let (ed, opening, comp) = crate::edit3d::pick::tests::family_window(&window(WindowKind::Fixed));
-        let vals = crate::fam_swap_ui::params_of(&ed, comp).unwrap();
+        let m = &ed.model;
+        let f = m.family(crate::fam_params_ui::family_of(m, comp).unwrap()).unwrap();
+        let s = m.component(comp).unwrap();
+        let shown = crate::fam_params_ui::shown(&f, "Width", &m.comp_type_values(s.ctype).unwrap(), &s.values);
         let width: f64 = ed.model.sql().query_row("SELECT width FROM opening WHERE id=?1", [opening], |r| r.get(0)).unwrap();
-        let shown = &vals.iter().find(|v| v.0 == "Width").expect("the width is listed").1;
         assert!(shown.starts_with(&format!("{:.0}", width * 1000.0)), "{shown}");
         let mut a = EditorApp::new(ed, None, "test".into());
         a.ed.selection = vec![Sel::Opening(opening)];

@@ -8,6 +8,7 @@
  "clip.why.rebar": "Výztuž žije ve svém hostiteli: zkopírujte hostitele s ní, nebo přesuňte výztuž pomocí Jiný hostitel…",
  "clip.why.refs": "Kóta potřebuje prvky, které měří: zkopírujte je spolu s ní",
  "clip.why.rooms": "Zóna je seznam místností: kopírujte její místnosti spolu s ní",
+ "clip.why.taken": "Stejné prvky tam už stojí; nic nebylo přidáno",
  "clip.why.same_level": "Prvky jsou již na této úrovni: zvolte jinou",
  "clip.why.view": "Anotace řezu nebo listu zůstává ve svém pohledu",
  "clip.why.area": "Plochy, které by překryly jinou plochu téhož schématu, byly vynechány"

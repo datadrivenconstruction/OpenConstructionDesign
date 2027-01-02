@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "בתור אחרי המשימה הפועלת: {n}",
- "import_queue.queue_full": "התור מלא, {n} קבצים לא נוספו",
+ "import_queue.queue_full": "התור מלא, {n} קבצים לא נוספו. הוסיפו את השאר לאחר שאלה ייובאו.",
  "import_queue.changed": "{name} עודכן אחרי שהפרויקט נוצר. נפתח הפרויקט הקודם.",
  "import_queue.import_again": "ייבוא מחדש",
  "import_queue.kept": "הייבוא שהסתיים נשמר",

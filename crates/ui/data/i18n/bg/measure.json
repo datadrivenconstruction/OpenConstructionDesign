@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Верига от точки",
  "measure.orphan": "Загубена препратка",
  "measure.not_planar": "Лицата не са успоредни",
- "measure.unsupported": "Това не може да се измери",
+ "measure.unsupported": "Това не може да се измери. Изберете друг елемент.",
  "cmd.ann.measure_distance": "Измерване на разстояние",
  "cmd.ann.measure_gap": "Измерване на междина между лица",
  "cmd.ann.measure_angle": "Измерване на ъгъл",

@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Preopterećenje: {current} A na osiguraču {breaker} A",
  "mep.circuit.drop": "Pad napona {pct} % iznad {max} % na comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} nije spojen na razdjelnik",
+ "mep.circuit.crowded": "Cijev ili kanal ovog strujnog kruga prepuni su: kabeli ({cables}) popunjavaju {pct} %. Odaberite veću dimenziju ili ponovno isplanirajte ožičenje.",
  "mep.circuit.shared": "Strujnih krugova na zajedničkoj trasi: {circuits}. Kabel podnosi {amps} A, manje od osigurača {breaker} A. Dovoljan bi bio presjek {section} mm². Pretpostavka: ovaj strujni krug na nazivnoj struji prekidača, susjedni na svojoj projektnoj struji.",
  "mep.circuit.shared_count": "Strujnih krugova na zajedničkoj trasi: {circuits}. Kabel podnosi {amps} A, manje od osigurača {breaker} A. Dovoljan bi bio presjek {section} mm².",
  "mep.circuit.shared_none": "Strujnih krugova na zajedničkoj trasi: {circuits}. Ni za jedan kabel s popisa nije pokazano da podnosi osigurač {breaker} A. Podijelite trasu. Pretpostavka: ovaj strujni krug na nazivnoj struji prekidača, susjedni na svojoj projektnoj struji.",

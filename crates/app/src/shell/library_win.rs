@@ -11,8 +11,10 @@ use std::sync::Arc;
 
 use super::library_ai;
 use super::library_card;
+use super::library_fav::{self, Marks, Shelf};
 use super::param_editor::Draft;
 use crate::complib::{Entry, FileRefusal, Ready, Source};
+use crate::family_keep::{Ask, How, View};
 use crate::tools::component::Pick;
 use crate::ui_kit as kit;
 use ddc_geom::component::{thumb, Family, Hosting, Lod, Value};
@@ -21,6 +23,10 @@ use ddc_ui::widgets::{self, Cell, Column, RowState, Table, TextField, Tone};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, Layout};
 use crate::ui_kit::KitScroll;
+
+/// The details open this many seconds after the click that picks a card: a second click of a double
+/// click must still meet the same card.
+const DETAILS_WAIT: f64 = 0.35;
 
 /// Width of the count column of the source and category lists.
 const COUNT_W: f32 = 40.0;
@@ -39,6 +45,13 @@ const THUMBS_PER_FRAME: usize = 6;
 pub struct Library {
     pub query: String,
     pub source: Source,
+    /// Favourites or recent families shown in place of the source.
+    pub shelf: Option<Shelf>,
+    pub marks: Marks,
+    /// The details stand beside the cards; before the first pick the cards have the whole width.
+    details_open: bool,
+    /// Time from which the details may open after a click.
+    details_from: Option<f64>,
     /// Category filter (`Category::name`); None — all.
     pub category: Option<String>,
     pub pick: Option<String>,
@@ -64,6 +77,21 @@ pub struct Library {
     pub load_cancel: bool,
     /// «Download»: (family, definition) to save to a file; handled by the browser.
     pub download: Option<(String, Arc<str>)>,
+    /// The picked family in the project beside the one of My library.
+    pub kept: Option<View>,
+    /// A choice between them (handled by the browser).
+    pub ask: Option<(String, Ask)>,
+    /// Families of the file under preview My library has with another content, and the choice.
+    pub clash: Vec<String>,
+    pub how: Option<How>,
+}
+
+impl Library {
+    /// Shows `source` in place of any other list.
+    pub fn open_source(&mut self, source: Source) {
+        self.source = source;
+        self.shelf = None;
+    }
 }
 
 /// This frame's picture of a family file job.
@@ -205,10 +233,17 @@ pub fn search_id() -> egui::Id {
     egui::Id::new("c.lib.search")
 }
 
-fn matches(f: &Family, q: &str) -> bool {
+/// Every word of the lower-case query is found in the family; an empty query finds all.
+fn found(cat: &Catalog, f: &Family, q: &str) -> bool {
+    q.split_whitespace().all(|w| matches(cat, f, w))
+}
+
+fn matches(words: &Catalog, f: &Family, q: &str) -> bool {
     let has = |s: &str| s.to_lowercase().contains(q);
+    let cat = f.category.name();
     crate::fam_label::matches(&f.name, q)
-        || f.category.name().contains(q)
+        || cat.contains(q)
+        || category_key(cat).is_some_and(|k| has(&words.t(k)) || has(&crate::tr_lang(false, k, &[])))
         || has(&f.ifc.0)
         || f.types.iter().any(|t| has(&t.name))
         || f.params.iter().any(|p| has(&p.name))
@@ -216,8 +251,8 @@ fn matches(f: &Family, q: &str) -> bool {
 
 /// Entries of the picked source and category that match the query (name, category, IFC class,
 /// type or parameter name), by category, then name.
-pub fn filtered(entries: &[Entry], lib: &Library) -> Vec<usize> {
-    let mut out = in_source(entries, lib);
+pub fn filtered(cat: &Catalog, entries: &[Entry], lib: &Library) -> Vec<usize> {
+    let mut out = in_source(cat, entries, lib);
     out.retain(|&i| {
         lib.category
             .as_deref()
@@ -227,10 +262,15 @@ pub fn filtered(entries: &[Entry], lib: &Library) -> Vec<usize> {
 }
 
 /// Entries of the picked source that match the query, any category.
-fn in_source(entries: &[Entry], lib: &Library) -> Vec<usize> {
+fn in_source(cat: &Catalog, entries: &[Entry], lib: &Library) -> Vec<usize> {
     let q = lib.query.trim().to_lowercase();
+    if let Some(s) = lib.shelf {
+        let mut out = lib.marks.entries(s, entries);
+        out.retain(|&i| found(cat, &entries[i].fam, &q));
+        return out;
+    }
     let mut out: Vec<usize> = (0..entries.len())
-        .filter(|&i| entries[i].source == lib.source && (q.is_empty() || matches(&entries[i].fam, &q)))
+        .filter(|&i| entries[i].source == lib.source && found(cat, &entries[i].fam, &q))
         .collect();
     let key = |i: usize| (entries[i].fam.category.name(), entries[i].fam.name.as_str());
     out.sort_by(|&a, &b| key(a).cmp(&key(b)));
@@ -245,6 +285,9 @@ pub fn imported_first(lib: &Library) -> Option<Entry> {
 /// The picked entry of the picked source.
 pub fn picked<'a>(entries: &'a [Entry], lib: &Library) -> Option<&'a Entry> {
     let n = lib.pick.as_deref()?;
+    if let Some(s) = lib.shelf {
+        return lib.marks.entries(s, entries).into_iter().map(|i| &entries[i]).find(|e| e.fam.name == n);
+    }
     entries.iter().find(|e| e.source == lib.source && e.fam.name == n)
 }
 
@@ -303,6 +346,7 @@ pub fn show(
         // a file being previewed owns the right pane: its first family, not the old pick
         let held = imported_first(lib);
         let picked = held.as_ref().or_else(|| picked(entries, lib));
+        let opened = details_turn(ui, lib, picked.is_some());
         let side = crate::ui_kit::text_side(ui);
         ui.with_layout(Layout::bottom_up(side), |ui| {
             let foot = footer(ui, cat, picked, lib, edit);
@@ -321,8 +365,15 @@ pub fn show(
                     let side = side_w(ui, th, cat, entries);
                     pane(ui, side, &mut |ui| sources(ui, th, cat, entries, lib));
                     ui.separator();
+                    if !lib.details_open {
+                        let w = ui.available_width();
+                        let cards = pane(ui, w, &mut |ui| grid(ui, th, cat, entries, lib, false));
+                        let none = egui::Rect::from_min_max(cards.right_top(), cards.right_bottom());
+                        note_rects(ui.ctx(), [cards, none, foot]);
+                        return;
+                    }
                     let mid = (ui.available_width() - DETAILS_W - space::MD).max(CARD_W);
-                    let cards = pane(ui, mid, &mut |ui| grid(ui, th, cat, entries, lib));
+                    let cards = pane(ui, mid, &mut |ui| grid(ui, th, cat, entries, lib, opened));
                     ui.separator();
                     let w = ui.available_width();
                     let det = pane(ui, w, &mut |ui| details(ui, th, cat, entries, picked, lib));
@@ -334,6 +385,24 @@ pub fn show(
     open
 }
 
+/// Opens or closes the details pane; true in the frame that opened it.
+fn details_turn(ui: &egui::Ui, lib: &mut Library, picked: bool) -> bool {
+    if !picked {
+        (lib.details_open, lib.details_from) = (false, None);
+        return false;
+    }
+    if lib.details_open {
+        return false;
+    }
+    let (now, down) = ui.input(|i| (i.time, i.pointer.any_down()));
+    let wait = lib.details_from.map_or(0.0, |t| t - now);
+    if wait > 0.0 {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(wait));
+    }
+    lib.details_open = wait <= 0.0 && !down;
+    lib.details_open
+}
+
 /// Width of the left pane: every source and category name whole beside its count, up to a
 /// third of the dialog.
 fn side_w(ui: &egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry]) -> f32 {
@@ -341,6 +410,7 @@ fn side_w(ui: &egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry]) -> f32 {
     let names = Source::ALL
         .iter()
         .map(|s| cat.t(s.key()))
+        .chain([cat.t("complib.fav"), cat.t("fe.start.recent")])
         .chain(entries.iter().map(|e| category_label(cat, e.fam.category.name())));
     let widest = names
         .map(|n| ui.painter().layout_no_wrap(n, font.clone(), th.c("text.primary")).size().x)
@@ -417,7 +487,8 @@ fn footer(
                     *edit = Some(Draft::from_family(&e.fam));
                 }
             }
-            let can = crate::complib::user_dir().is_some();
+            // a page without a library folder takes the family into the project
+            let can = crate::complib::user_dir().is_some() || crate::web_files::in_browser();
             let file = ui
                 .add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("ux_library.from_file")))
                 .inner
@@ -456,7 +527,7 @@ const PREVIEW: f32 = 64.0;
 fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     let Some(imp) = &lib.import else { return };
     let s = th.sem();
-    let (mut add, mut close) = (false, false);
+    let (mut add, mut close, mut how) = (false, false, None);
     widgets::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -467,7 +538,18 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
                 paint_thumb(ui, th, (e.hash, THUMB), r, &mut budget, || type_rgba(&e.fam, None, THUMB));
             }
             ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
-                if fams.is_some() {
+                if fams.is_some() && !lib.clash.is_empty() {
+                    let b = kit::secondary_button(ui, cat.t("family_keep.both"));
+                    if b.on_hover_text(cat.t("family_keep.both_tip")).clicked() {
+                        how = Some(How::Both);
+                    }
+                    if kit::secondary_button(ui, cat.t("family_keep.replace")).clicked() {
+                        how = Some(How::Replace);
+                    }
+                    add = how.is_some();
+                } else if fams.is_some() && crate::complib::user_dir().is_none() {
+                    add = kit::secondary_button(ui, cat.t("type_dialog.library.load_into_project")).clicked();
+                } else if fams.is_some() {
                     let a = kit::secondary_button(ui, cat.t("ux_library.add"));
                     add = a.on_hover_text(cat.t("ux_library.add_tip")).clicked();
                 }
@@ -480,6 +562,10 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
                         widgets::wrapped_label(ui, &title, th.font(Role::Body), s.text_primary, 1);
                         let list: Vec<String> = f.iter().map(|e| card_tip(cat, &e.fam)).collect();
                         widgets::wrapped_label(ui, &list.join("; "), th.font(Role::Small), s.text_secondary, 2);
+                        if !lib.clash.is_empty() {
+                            let clash = cat.tf("family_keep.clash", &[("names", &lib.clash.join(", "))]);
+                            widgets::wrapped_label(ui, &clash, th.font(Role::Small), s.text_primary, 2);
+                        }
                     }
                     None => {
                         let why = imp.got.as_ref().err().map_or("", String::as_str);
@@ -494,6 +580,7 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     }
     if add {
         lib.import_ok = true;
+        lib.how = how;
     }
 }
 
@@ -566,27 +653,52 @@ pub(super) fn pick_list(
     out.clicked.or(out.moved.map(|m| step(on, m, rows.len())))
 }
 
-/// Left pane: sources, then the categories of the picked source.
+/// Families of a source the query finds: a hit in another source shows in the list of sources.
+fn source_hits(cat: &Catalog, entries: &[Entry], source: Source, query: &str) -> usize {
+    let q = query.trim().to_lowercase();
+    entries.iter().filter(|e| e.source == source && found(cat, &e.fam, &q)).count()
+}
+
+/// Rows over the sources: favourites, and the families used last once there are any.
+fn shelves(marks: &Marks) -> Vec<Shelf> {
+    let recent = (!marks.recent.is_empty()).then_some(Shelf::Recent);
+    std::iter::once(Shelf::Favourites).chain(recent).collect()
+}
+
+/// Left pane: favourites and recent, sources, then the categories of the picked list.
 fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library) {
     egui::ScrollArea::vertical()
         .id_salt("c.lib.side")
         .auto_shrink([false, false])
         .kit_show(ui, |ui| {
-            let rows: Vec<(String, usize)> = Source::ALL
+            let shelves = shelves(&lib.marks);
+            let q = lib.query.trim().to_lowercase();
+            let mut rows: Vec<(String, usize)> = shelves
                 .iter()
-                .map(|s| (cat.t(s.key()), entries.iter().filter(|e| e.source == *s).count()))
+                .map(|s| {
+                    let key = if *s == Shelf::Recent { "fe.start.recent" } else { "complib.fav" };
+                    let hits = lib.marks.entries(*s, entries).into_iter().filter(|&i| found(cat, &entries[i].fam, &q));
+                    (cat.t(key), hits.count())
+                })
                 .collect();
-            let on = Source::ALL.iter().position(|s| *s == lib.source);
+            rows.extend(Source::ALL.iter().map(|s| (cat.t(s.key()), source_hits(cat, entries, *s, &lib.query))));
+            let on = match lib.shelf {
+                Some(s) => shelves.iter().position(|x| *x == s),
+                None => Source::ALL.iter().position(|s| *s == lib.source).map(|p| p + shelves.len()),
+            };
             if let Some(r) = pick_list(ui, th, "c.lib.src", &cat.t("complib.source"), &rows, on) {
-                if Source::ALL[r] != lib.source {
-                    lib.source = Source::ALL[r];
+                if Some(r) != on {
+                    match shelves.get(r) {
+                        Some(s) => lib.shelf = Some(*s),
+                        None => lib.open_source(Source::ALL[r - shelves.len()]),
+                    }
                     lib.category = None;
                     lib.pick = None;
                     lib.ty = None;
                 }
             }
             ui.add_space(space::MD);
-            let idx = in_source(entries, lib);
+            let idx = in_source(cat, entries, lib);
             let mut cats: Vec<(&'static str, usize)> = vec![];
             for &i in &idx {
                 let c = entries[i].fam.category.name();
@@ -608,16 +720,21 @@ fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib:
         });
 }
 
-/// Centre pane: the cards of the filtered entries.
-fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library) {
+/// Centre pane: the cards of the filtered entries; `reveal` brings the picked one back into sight after the columns changed.
+fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library, reveal: bool) {
+    if lib.source == Source::User && entries.iter().any(|e| e.source == Source::User) {
+        folder_row(ui, cat, lib);
+    }
     egui::ScrollArea::vertical()
         .id_salt("c.lib.list")
         .auto_shrink([false, false])
         .kit_show(ui, |ui| {
-            let idx = filtered(entries, lib);
+            let idx = filtered(cat, entries, lib);
             if idx.is_empty() {
                 let none_here = !entries.iter().any(|e| e.source == lib.source);
-                if lib.source == Source::User && none_here {
+                if lib.shelf == Some(Shelf::Favourites) && lib.query.trim().is_empty() {
+                    kit::empty_note(ui, cat.t("complib.fav_empty"), None);
+                } else if lib.shelf.is_none() && lib.source == Source::User && none_here {
                     empty_user(ui, th, cat, lib);
                 } else {
                     empty_list(ui, th, cat, lib);
@@ -633,12 +750,21 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                     let id = ui.id().with(("c.lib.card", i));
                     let on = lib.pick.as_deref() == Some(e.fam.name.as_str());
                     let r = card(ui, th, cat, e, on, id, &mut budget);
+                    if library_fav::star(ui, th, cat, &r, lib.marks.is_fav(&e.fam.name)) {
+                        lib.marks.toggle(&e.fam.name);
+                    }
                     // the size chosen in the details of this family, else its first one
                     let what = pick_of(e, lib.ty.as_deref().filter(|_| on));
                     if let Some(pk) = what.clone() {
                         r.dnd_set_drag_payload(pk);
                     }
+                    if on && reveal {
+                        ui.scroll_to_rect(r.rect, None);
+                    }
                     if r.clicked() || r.drag_started() {
+                        if !lib.details_open {
+                            lib.details_from = Some(ui.input(|i| i.time) + DETAILS_WAIT);
+                        }
                         if !on {
                             lib.ty = None;
                         }
@@ -650,6 +776,28 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                 }
             });
         });
+}
+
+/// Where the files of My library lie, and the way there.
+fn folder_row(ui: &mut egui::Ui, cat: &Catalog, lib: &mut Library) {
+    let Some(dir) = crate::complib::user_dir() else { return };
+    if crate::web_library::active() {
+        kit::elided_weak(ui, &cat.t("family_keep.browser")).on_hover_text(cat.t("family_keep.browser"));
+        ui.add_space(space::SM);
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            if kit::secondary_button(ui, cat.t("complib.open_folder")).clicked() {
+                lib.open_dir = true;
+            }
+            crate::ui_kit::column_left_over(ui, |ui| {
+                let path = dir.display().to_string();
+                kit::elided_weak(ui, &path).on_hover_text(&path);
+            });
+        });
+    });
+    ui.add_space(space::SM);
 }
 
 /// Name of a family in the UI language: built-in families have a catalog entry (`fam.name.*`,
@@ -757,7 +905,7 @@ fn card(
 }
 
 /// Label under the pointer while a card is dragged, on the menu layer above every view.
-fn ghost(ctx: &egui::Context, th: &Theme, text: &str) {
+pub(super) fn ghost(ctx: &egui::Context, th: &Theme, text: &str) {
     let Some(at) = ctx.pointer_hover_pos() else { return };
     let layer = egui::LayerId::new(ddc_ui::z::Z::Menu.order(), egui::Id::new("c.lib.ghost"));
     let p = ctx.layer_painter(layer);
@@ -822,6 +970,11 @@ fn paint_thumb(
 /// The user library is empty: make a family, or open the folder families are put in.
 fn empty_user(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     let (title, hint) = (cat.t("complib.user_empty"), cat.t("complib.user_empty_hint"));
+    if crate::web_library::active() {
+        let hint = cat.t("family_keep.browser");
+        lib.from_file |= library_ai::empty(ui, th, cat, &title, &hint, &lib.query, &cat.t("ux_library.from_file"));
+        return;
+    }
     if library_ai::empty(ui, th, cat, &title, &hint, &lib.query, &cat.t("complib.open_folder")) {
         lib.open_dir = true;
     }
@@ -868,6 +1021,21 @@ fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], pick
         kit::empty_note(ui, cat.t("type_dialog.library.pick_a_family"), None);
         return;
     };
+    if lib.kept.is_some() && lib.import.is_none() && e.source != crate::complib::Source::Builtin {
+        // a low window: the block takes at most this much and scrolls inside
+        let most = ui.available_height() * 0.6;
+        egui::TopBottomPanel::bottom("c.lib.kept")
+            .frame(egui::Frame::NONE)
+            .show_separator_line(false)
+            .show_inside(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("c.lib.kept.scroll")
+                    .max_height(most)
+                    .min_scrolled_height(most)
+                    .auto_shrink([false, true])
+                    .kit_show(ui, |ui| library_card::kept(ui, th, cat, e, lib));
+            });
+    }
     egui::ScrollArea::vertical()
         .id_salt("c.lib.details")
         .auto_shrink([false, false])
@@ -977,6 +1145,14 @@ pub(crate) fn layout_probe(key: &str, ru: bool, case: Case) -> Shot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn filtered(entries: &[Entry], lib: &Library) -> Vec<usize> {
+        super::filtered(crate::catalog(), entries, lib)
+    }
+
+    fn source_hits(entries: &[Entry], source: Source, query: &str) -> usize {
+        super::source_hits(crate::catalog(), entries, source, query)
+    }
     use ddc_ui::Lang;
     use egui::accesskit::Role as Ak;
 
@@ -1448,6 +1624,8 @@ mod tests {
         lib.source = Source::Project;
         assert!(filtered(&es, &lib).is_empty(), "an empty project lists nothing");
         lib.source = Source::Builtin;
+        lib.query = crate::tr_lang(false, "library.cat.air_terminal", &[]);
+        assert!(!filtered(&es, &lib).is_empty(), "the category by the name on screen");
         lib.query = "ifclightfixture".into();
         let lights = filtered(&es, &lib);
         assert!(!lights.is_empty() && lights.iter().all(|&i| es[i].fam.ifc.0 == "IfcLightFixture"));
@@ -1547,6 +1725,164 @@ mod tests {
     }
 
     #[test]
+    fn the_search_takes_words_in_any_order_and_counts_every_source() {
+        let mut es = entries();
+        let mut mine = es[0].clone();
+        mine.source = Source::User;
+        mine.fam.name = "Garden bench 1200".into();
+        es.push(mine);
+        let mut lib = Library { query: "1200 bench".into(), source: Source::User, ..Default::default() };
+        assert_eq!(filtered(&es, &lib), [es.len() - 1]);
+        assert_eq!(source_hits(&es, Source::User, &lib.query), 1);
+        assert_eq!(source_hits(&es, Source::Builtin, &lib.query), 0);
+        lib.query = "1200 nothing".into();
+        assert!(filtered(&es, &lib).is_empty());
+        assert_eq!(source_hits(&es, Source::Builtin, ""), es.iter().filter(|e| e.source == Source::Builtin).count());
+    }
+
+    #[test]
+    fn the_star_of_a_card_keeps_the_family_among_the_favourites() {
+        let (cat, es) = (catalog(false), entries());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut lib = Library::default();
+        for _ in 0..3 {
+            esc_frame(&ctx, &cat, &es, &mut lib, false);
+        }
+        let first = &es[filtered(&es, &lib)[0]];
+        let label = card_label(&cat, &first.fam);
+        let card = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("c.lib.card").with(&label))).expect("card drawn");
+        let at = card.right_top() + egui::vec2(-16.0, 16.0);
+        let ev = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let mut th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let mut edit = None;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+        for events in [vec![egui::Event::PointerMoved(at)], vec![ev(true), ev(false)], vec![]] {
+            let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                show(ctx, &th, &cat, &es, &mut lib, &mut edit);
+            });
+        }
+        assert_eq!(lib.marks.fav, [first.fam.name.clone()]);
+        assert_eq!(lib.pick, None, "the star does not pick the card");
+        lib.shelf = Some(Shelf::Favourites);
+        let shown = filtered(&es, &lib);
+        assert_eq!(shown.len(), 1);
+        lib.pick = Some(first.fam.name.clone());
+        assert_eq!(picked(&es, &lib).map(|e| e.fam.name.as_str()), Some(first.fam.name.as_str()));
+    }
+
+    /// One frame of the window; the middle of every painted text.
+    fn texts(ctx: &egui::Context, cat: &Catalog, es: &[Entry], lib: &mut Library, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+        let mut th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+        let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+        let mut edit = None;
+        let out = ctx.run(raw, |ctx| {
+            let _ = th.apply(ctx);
+            show(ctx, &th, cat, es, lib, &mut edit);
+        });
+        let text = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.pos + t.galley.size() / 2.0)),
+            _ => None,
+        };
+        out.shapes.iter().filter_map(text).collect()
+    }
+
+    fn click(ctx: &egui::Context, cat: &Catalog, es: &[Entry], lib: &mut Library, at: egui::Pos2) {
+        let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![], vec![press(true)], vec![press(false)], vec![]] {
+            texts(ctx, cat, es, lib, events);
+        }
+    }
+
+    fn opened() -> (egui::Context, Catalog, Vec<Entry>) {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        (ctx, catalog(false), entries())
+    }
+
+    #[test]
+    fn the_sources_count_what_the_typed_words_find() {
+        let (ctx, cat, es) = opened();
+        let mut lib = Library::default();
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        let name = cat.t(Source::Builtin.key());
+        let count = |seen: &[(String, egui::Pos2)]| {
+            let at = seen.iter().find(|t| t.0 == name).unwrap_or_else(|| panic!("{seen:?}")).1;
+            let beside = seen.iter().filter(|t| (t.1.y - at.y).abs() < 6.0 && t.1.x > at.x);
+            let numbers = beside.filter_map(|t| Some((t.1.x, t.0.parse::<usize>().ok()?)));
+            numbers.min_by(|a, b| a.0.total_cmp(&b.0)).expect("a count beside the source").1
+        };
+        let all = source_hits(&es, Source::Builtin, "");
+        assert_eq!(count(&seen), all);
+        let hint = cat.t("type_dialog.library.search_families");
+        let field = seen.iter().find(|t| t.0 == hint).expect("the search").1;
+        click(&ctx, &cat, &es, &mut lib, field);
+        for word in ["do", "or"] {
+            texts(&ctx, &cat, &es, &mut lib, vec![egui::Event::Text(word.into())]);
+            let seen = texts(&ctx, &cat, &es, &mut lib, vec![]);
+            let want = source_hits(&es, Source::Builtin, &lib.query);
+            assert!(want > 0 && want < all, "{:?}: {want}", lib.query);
+            assert_eq!(count(&seen), want, "{:?}", lib.query);
+        }
+        assert_eq!(lib.query, "door");
+    }
+
+    #[test]
+    fn a_click_on_recent_shows_the_families_placed_last() {
+        let (ctx, cat, es) = opened();
+        let used = [format!("{} : x", es[3].fam.name), format!("{} : x", es[0].fam.name)];
+        let mut lib = Library { marks: Marks::read(&[], &used), ..Library::default() };
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        let row = cat.t("fe.start.recent");
+        let at = seen.iter().find(|t| t.0 == row).unwrap_or_else(|| panic!("{seen:?}")).1;
+        click(&ctx, &cat, &es, &mut lib, at);
+        assert_eq!(lib.shelf, Some(Shelf::Recent));
+        assert_eq!(filtered(&es, &lib), [3, 0], "the last placed first");
+    }
+
+    #[test]
+    fn a_click_on_a_card_opens_its_details_beside_the_cards() {
+        let (ctx, cat, es) = opened();
+        let mut lib = Library::default();
+        for _ in 0..3 {
+            texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        let list = || ctx.data(|d| d.get_temp::<[egui::Rect; 3]>(egui::Id::new("ux63a.rects"))).expect("rects")[0].width();
+        let wide = list();
+        let first = &es[filtered(&es, &lib)[0]];
+        let label = card_label(&cat, &first.fam);
+        let card = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("c.lib.card").with(&label))).expect("card drawn");
+        click(&ctx, &cat, &es, &mut lib, card.center());
+        assert_eq!(lib.pick.as_deref(), Some(first.fam.name.as_str()));
+        // the details wait for a second click: a second of frames
+        for _ in 0..60 {
+            texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        assert!(lib.details_open);
+        assert!(wide > list() + DETAILS_W, "{wide} {}", list());
+    }
+
+    #[test]
+    fn the_cards_have_the_whole_width_until_one_is_picked() {
+        let list = |case| layout_probe("component_library", false, case).rects.expect("rects")[0].width();
+        assert!(list(Case::Fresh) > list(Case::Picked) + DETAILS_W);
+    }
+
+    #[test]
     fn double_click_on_a_card_asks_to_place_its_first_type() {
         let (es, lib, _) = on_a_card(None, false);
         assert_eq!(lib.pick.as_deref(), Some(es.fam.name.as_str()));
@@ -1580,6 +1916,10 @@ mod tests {
         if let Some(t) = ty {
             lib.pick = Some(first.fam.name.clone());
             lib.ty = Some(first.fam.types[t].name.clone());
+            // the details open and the cards take their new places
+            for _ in 0..3 {
+                esc_frame(&ctx, &cat, &es, &mut lib, false);
+            }
         }
         let label = card_label(&cat, &first.fam);
         let at = ctx

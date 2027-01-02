@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "فائل کا راستہ",
- "dlg.imp.unsupported": ".{ext} فائلیں درآمد نہیں ہو سکتیں",
+ "dlg.imp.unsupported": ".{ext} فائلیں درآمد نہیں ہو سکتیں۔ معاون: {list}۔ فائل کو ان میں سے کسی ایک میں محفوظ کریں۔",
  "dlg.imp.module_missing": "{label} فائلیں کھولنے کے لیے ان کا ماڈیول انسٹال کریں",
  "dlg.imp.module_untrusted": "{label} ماڈیول انسٹال ہے، مگر اس کا دستخط تصدیق شدہ نہیں",
  "dlg.imp.ready": "تیار",

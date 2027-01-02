@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Эрежени өзгөртүү даярдалууда",
  "ai.tool.set_value_source": "Маани булагы коюлууда",
  "ai.tool.set_view_crop": "Көрүнүштүн кыркымы коюлууда",
+ "ai.tool.list_hidden": "Көрүнүш эмнени жашырганы каралууда",
+ "ai.tool.set_view_hidden": "Көрүнүштө элементтер жашырылууда",
  "ai.tool.set_view_visibility": "Көрүнүштөгү көрүнүү коюлууда",
  "ai.tool.site_context": "Участок чөйрөсү каралууда",
  "ai.tool.size_foundations": "Пайдубал өлчөмдөрү тандалууда",

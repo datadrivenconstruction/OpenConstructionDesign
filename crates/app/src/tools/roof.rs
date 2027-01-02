@@ -3,7 +3,7 @@
 //! Roof by footprint (RF): polyline sketch, each edge has a "defines slope" flag (Space
 //! toggles it on the last edge), Enter or a click on the first point finishes.
 
-use super::{ccw, ensure_slab_type, floor, tup, Active, Opts, Rec};
+use super::{ccw, floor, tup, Active, Opts, Rec};
 use crate::editor::Editor;
 use crate::sketch_mode::walls_error;
 use crate::snap::closest_on_segment;
@@ -26,7 +26,7 @@ pub fn mode_combo(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts) {
     };
     let mut next = mode;
     let items: Vec<String> = MODES.iter().map(|k| cat.t(k)).collect();
-    super::opt_field::pick(ui, "roof_mode", &mut next, &items, false);
+    ddc_ui::widgets::field::in_row_named(&cat.t("clash.mode"), || super::opt_field::pick(ui, "roof_mode", &mut next, &items, false));
     if next != mode {
         o.pick = next == 1;
         o.walls = next == 2;
@@ -50,11 +50,7 @@ fn half_thickness(ed: &Editor, wall_type: i64) -> f64 {
 
 /// Outer faces of the picked walls (thickest picked wall sets the offset from the axes).
 pub fn walls_ring(ed: &Editor, a: &Active) -> Result<Vec<V2>, WallsLoopError> {
-    let picked: Vec<_> = a
-        .picked
-        .iter()
-        .filter_map(|id| ed.walls.iter().find(|w| w.id == *id))
-        .collect();
+    let picked = super::floor::picked_walls(ed, a);
     let axes: Vec<(V2, V2)> = picked.iter().map(|w| (w.a, w.b)).collect();
     let half = picked
         .iter()
@@ -68,7 +64,8 @@ pub fn walls_ring(ed: &Editor, a: &Active) -> Result<Vec<V2>, WallsLoopError> {
 }
 
 pub fn from_walls(ed: &Editor, a: &Active) -> Result<Rec, String> {
-    let wall = |i: usize| a.picked.get(i).copied().unwrap_or(0);
+    let picked = super::floor::picked_walls(ed, a);
+    let wall = |i: usize| picked.get(i).map_or(0, |w| w.id);
     let ring = walls_ring(ed, a).map_err(|e| walls_error(e, &wall))?;
     rec(a, &ring)
 }
@@ -203,9 +200,9 @@ pub fn spec(a: &Active, pts: &[V2]) -> RoofSpec {
 
 pub fn rec(a: &Active, pts: &[V2]) -> Result<Rec, String> {
     let s = spec(a, pts);
-    let ty = a.type_name().to_string();
+    let ty = a.pick();
     Ok(Rec::new("roof", move |m| {
-        let (t, n) = ensure_slab_type(m, &ty)?;
+        let (t, n) = ty.slab(m)?;
         m.add_roof(&RoofSpec {
             slab_type: t,
             ..s.clone()

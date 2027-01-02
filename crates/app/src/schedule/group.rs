@@ -3,7 +3,7 @@
 //! Schedule grouping: rows ordered by the group columns (user sort kept within a group),
 //! a group header with the row count, and subtotals after each group.
 
-use super::{agg_col, cmp_val, fmt, partial, sum_col, Agg, Partial, Table};
+use super::{agg_col, cmp_val, fmt, partial, sum_col, Agg, Kind, Partial, Table, Val};
 use crate::units::Units;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -37,27 +37,41 @@ pub enum Common {
 }
 
 /// Stably reorders `ord` by the group columns (the sort order is preserved within groups).
-pub fn sort(tb: &Table, ord: &mut [u32], by: &[usize]) {
+pub fn sort(tb: &Table, ord: &mut [u32], by: &[usize], u: Units) {
     let by: Vec<usize> = by.iter().copied().filter(|&j| j < tb.cols.len()).collect();
     if by.is_empty() {
         return;
     }
-    ord.sort_by(|&a, &b| {
-        let (ra, rb) = (&tb.rows[a as usize], &tb.rows[b as usize]);
-        by.iter()
-            .map(|&j| cmp_val(&ra.vals[j], &rb.vals[j]))
-            .find(|o| o.is_ne())
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    let ranks: Vec<Vec<usize>> = by
+        .iter()
+        .map(|&j| {
+            let vals: Vec<&Val> = ord.iter().map(|&i| &tb.rows[i as usize].vals[j]).collect();
+            classes(tb.cols[j].kind, &vals, u)
+        })
+        .collect();
+    let mut at: Vec<usize> = (0..ord.len()).collect();
+    at.sort_by(|&a, &b| ranks.iter().map(|r| r[a]).cmp(ranks.iter().map(|r| r[b])));
+    let sorted: Vec<u32> = at.into_iter().map(|i| ord[i]).collect();
+    ord.copy_from_slice(&sorted);
+}
+
+/// The group of each value of one column, numbered in sort order: values of one group share it,
+/// so a difference no one can see never parts the groups below it.
+pub fn classes(k: Kind, vals: &[&Val], u: Units) -> Vec<usize> {
+    let mut at: Vec<usize> = (0..vals.len()).collect();
+    at.sort_by(|&a, &b| cmp_val(vals[a], vals[b]));
+    let mut out = vec![0; vals.len()];
+    for w in at.windows(2) {
+        out[w[1]] = out[w[0]] + usize::from(!same_group(k, vals[w[0]], vals[w[1]], u));
+    }
+    out
 }
 
 /// One group identity shared by `sort` and `lines`: values equal under the sort order
 /// (case-insensitive, leading zeros ignored) or numbers that display identically.
-fn same_group(tb: &Table, j: usize, a: &super::Val, b: &super::Val, u: Units) -> bool {
+fn same_group(k: Kind, a: &Val, b: &Val, u: Units) -> bool {
     match (a, b) {
-        (super::Val::N(_), super::Val::N(_)) => {
-            cmp_val(a, b).is_eq() || fmt(a, tb.cols[j].kind, u) == fmt(b, tb.cols[j].kind, u)
-        }
+        (Val::N(_), Val::N(_)) => cmp_val(a, b).is_eq() || fmt(a, k, u) == fmt(b, k, u),
         _ => cmp_val(a, b).is_eq(),
     }
 }
@@ -76,7 +90,7 @@ pub fn common_col(tb: &Table, rows: &[u32], j: usize, u: Units) -> Common {
     };
     let all = rows
         .iter()
-        .all(|&i| same_group(tb, j, first, &tb.rows[i as usize].vals[j], u));
+        .all(|&i| same_group(c.kind, first, &tb.rows[i as usize].vals[j], u));
     if all {
         Common::Same(fmt(first, c.kind, u))
     } else {
@@ -101,8 +115,7 @@ pub fn lines(tb: &Table, ord: &[u32], by: &[usize], subtotals: bool, u: Units) -
     let eq = |p: usize, q: usize, d: usize| -> bool {
         let j = by[d];
         same_group(
-            tb,
-            j,
+            tb.cols[j].kind,
             &tb.rows[ord[p] as usize].vals[j],
             &tb.rows[ord[q] as usize].vals[j],
             u,
@@ -161,7 +174,7 @@ pub fn lines(tb: &Table, ord: &[u32], by: &[usize], subtotals: bool, u: Units) -
 
 #[cfg(test)]
 mod tests {
-    use super::super::{col, Cat, Edit, Kind, Row, Val};
+    use super::super::{col, Cat, Edit, Row};
     use super::*;
 
     fn tb() -> Table {
@@ -186,6 +199,7 @@ mod tests {
             row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(),
             phases: vec![],
             format: vec![],
+            gaps: Default::default(),
         }
     }
 
@@ -193,7 +207,7 @@ mod tests {
     fn groups_with_subtotals() {
         let t = tb();
         let mut ord: Vec<u32> = vec![4, 3, 2, 1, 0]; // sorted by length, descending
-        sort(&t, &mut ord, &[0]);
+        sort(&t, &mut ord, &[0], Units::Metric);
         assert_eq!(ord, vec![3, 1, 2, 0, 4], "sort order inside a group");
         let ls = lines(&t, &ord, &[0], true, Units::Metric);
         assert_eq!(
@@ -231,7 +245,7 @@ mod tests {
         // formula error in the second group (rows 0 and 2)
         t.rows[0].vals[1] = Val::T("#division by 0".into());
         let mut ord: Vec<u32> = (0..5).collect();
-        sort(&t, &mut ord, &[0]);
+        sort(&t, &mut ord, &[0], Units::Metric);
         let subs: Vec<Vec<Option<f64>>> = lines(&t, &ord, &[0], true, Units::Metric)
             .into_iter()
             .filter_map(|l| match l {
@@ -257,7 +271,7 @@ mod tests {
         }
         t.cols.push(col("big", "Long", Kind::Text, Edit::No));
         let mut ord: Vec<u32> = (0..5).collect();
-        sort(&t, &mut ord, &[0, 2]);
+        sort(&t, &mut ord, &[0, 2], Units::Metric);
         let ls = lines(&t, &ord, &[0, 2], true, Units::Metric);
         let heads = ls.iter().filter(|l| matches!(l, Line::Head { .. })).count();
         // first group: yes, no · second: yes, no · third: yes
@@ -294,7 +308,7 @@ mod tests {
     fn group_case_variants_form_one_group_with_one_subtotal() {
         let t = text_tb(&[("Room A", 1.0), ("room a", 2.0), ("Room B", 7.0), ("Room A", 3.0)]);
         let mut ord: Vec<u32> = (0..4).collect();
-        sort(&t, &mut ord, &[0]);
+        sort(&t, &mut ord, &[0], Units::Metric);
         let ls = lines(&t, &ord, &[0], true, Units::Metric);
         let h = heads(&ls);
         assert_eq!(h.len(), 2, "{h:?}");
@@ -336,17 +350,39 @@ mod tests {
     fn group_leading_zero_numbers_one_head() {
         let t = text_tb(&[("1", 1.0), ("01", 2.0), ("2", 3.0), ("001", 4.0)]);
         let mut ord: Vec<u32> = (0..4).collect();
-        sort(&t, &mut ord, &[0]);
+        sort(&t, &mut ord, &[0], Units::Metric);
         let h = heads(&lines(&t, &ord, &[0], true, Units::Metric));
         assert_eq!(h.len(), 2, "{h:?}");
         assert_eq!(h[0].1, 3);
+    }
+
+    /// Lengths of 2 m and 2 m plus a rounding error both show as 2,000: one length group with the
+    /// types A (two rows, 4 m) and B (one row, 2 m) once each.
+    #[test]
+    fn numbers_that_look_alike_never_split_the_groups_below() {
+        let t = text_tb(&[("B", 2.0), ("A", 2.0 + 1e-10), ("A", 2.0), ("C", 1.0)]);
+        let mut ord: Vec<u32> = (0..4).collect();
+        sort(&t, &mut ord, &[1, 0], Units::Metric);
+        assert_eq!(ord, [3, 1, 2, 0], "the order of the rows stays inside a group");
+        let copied = super::super::tsv(&t, &ord, &[0], Units::Metric);
+        assert_eq!(copied, "Type\nC\nA\nA\nB", "copied rows follow the groups");
+        let ls = lines(&t, &ord, &[1, 0], true, Units::Metric);
+        assert_eq!(heads(&ls).iter().map(|h| h.1).collect::<Vec<_>>(), [1, 1, 3, 2, 1]);
+        let subs: Vec<(u8, usize, f64)> = ls
+            .iter()
+            .filter_map(|l| match l {
+                Line::Sub { depth, n, tot, .. } => Some((*depth, *n, tot[1]?.round())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(subs, [(1, 1, 1.0), (0, 1, 1.0), (1, 2, 4.0), (1, 1, 2.0), (0, 3, 6.0)]);
     }
 
     #[test]
     fn group_counts_sum_to_row_count() {
         let t = text_tb(&[("a", 1.0), ("A", 1.0), ("b", 1.0), ("B", 1.0), ("c", 1.0)]);
         let mut ord: Vec<u32> = (0..5).collect();
-        sort(&t, &mut ord, &[0]);
+        sort(&t, &mut ord, &[0], Units::Metric);
         let ls = lines(&t, &ord, &[0], true, Units::Metric);
         assert_eq!(heads(&ls).iter().map(|h| h.1).sum::<usize>(), 5);
         let sub_n: usize = ls
@@ -366,7 +402,7 @@ mod tests {
             r.vals.extend([Val::N(k), Val::T(m.into())]);
         }
         let mut ord: Vec<u32> = (0..4).collect();
-        sort(&t, &mut ord, &[0]);
+        sort(&t, &mut ord, &[0], Units::Metric);
         let m = Units::Metric;
         let commons: Vec<Vec<Common>> = lines(&t, &ord, &[0], true, m)
             .into_iter()

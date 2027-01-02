@@ -165,7 +165,17 @@ pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect) -> Option<egui::R
                     });
             });
         });
-    ctx.request_repaint_after(Duration::from_millis(250));
+    // the figures belong to the frame before: read again until they stand still
+    let now = (state_key(&stats), stats.drawn, stats.pending, stats.gpu_bytes, stats.uploaded_bytes);
+    let key = id.with("figures");
+    let was = ctx.data_mut(|d| {
+        let was = d.get_temp::<(&'static str, usize, usize, u64, u64)>(key);
+        d.insert_temp(key, now);
+        was
+    });
+    if stats.moving || stats.refining || was != Some(now) {
+        ctx.request_repaint_after(Duration::from_millis(250));
+    }
     Some(r.response.rect)
 }
 

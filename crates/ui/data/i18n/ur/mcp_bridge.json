@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI ایجنٹ کی رسائی",
+ "cmd.ai.mcp_settings": "AI ایجنٹ جوڑیں",
  "mcp.bar.agent": "AI ایجنٹ {name} · {n} بیچ",
  "mcp.bar.auto": "مسودوں میں بغیر پوچھے لاگو کریں",
  "mcp.bar.confirm": "مسودوں میں بھی پوچھیں",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "بند",
  "mcp.set.state_on": "{addr} پر سن رہا ہے",
  "mcp.set.state_starting": "شروع ہو رہا ہے",
- "mcp.set.title": "AI ایجنٹ کی رسائی",
+ "mcp.set.title": "AI ایجنٹ جوڑیں",
  "mcp.set.token": "ٹوکن",
  "mcp.set.token_off": "ٹوکن حاصل کرنے کے لیے آن کریں",
  "mcp.set.status": "حیثیت",
  "mcp.set.access": "رسائی",
  "mcp.set.config": "ترتیب",
- "mcp.set.policy": "لاگو کرنا"
+ "mcp.set.policy": "لاگو کرنا",
+ "start.connect_sub": "اپنے AI کلائنٹ کو اس ماڈل میں مسودے بنانے دیں"
 }

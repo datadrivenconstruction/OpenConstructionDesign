@@ -14,7 +14,7 @@ use std::rc::Rc;
 use super::*;
 use crate::sheets::LengthUnits;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
-use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALES};
+use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show};
 
 /// Disciplines a set can have sheets of.
 pub const DISCIPLINES: [&str; 3] = ["architecture", "structure", "services"];
@@ -75,14 +75,12 @@ pub fn left_out(m: &Model) -> Result<Vec<&'static str>, SheetError> {
         ("opening_types:", "openings", arch && full),
         ("structure:", "structure", on(1)),
         ("service:", "services", on(2)),
+        // only a model without equipment has nothing to cut: the sections can also be switched off
+        ("service_sections:", "plant_sections", on(2) && super::services::plant_sections(&super::services::units(m)?).is_none()),
     ];
     Ok(want.iter().filter(|w| w.2 && !keys.iter().any(|k| k.starts_with(w.0))).map(|w| w.1).collect())
 }
 
-/// Scales of a site plan, of an enlarged room and stair and of a junction, finest first.
-const SITE_SCALES: [f64; 5] = [100.0, 200.0, 250.0, 500.0, 1000.0];
-const ROOM_SCALES: [f64; 3] = [20.0, 25.0, 50.0];
-const STAIR_SCALES: [f64; 2] = [50.0, 100.0];
 /// Largest side of an enlarged room on paper, mm.
 const ROOM_MM: f64 = 190.0;
 /// What an enlarged part shows around the room or the stair, m.
@@ -188,7 +186,7 @@ impl Lay<'_> {
     /// alone. `title` is the catalog key with the place for the levels.
     fn levels(&self, v: Vec<Floor>, key: &str, title: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
         let items: Vec<&Item> = v.iter().map(|f| &f.item).collect();
-        let at: Vec<f64> = items.iter().map(|i| self.scale_of(i, &SCALES)).collect::<Result<_, _>>()?;
+        let at: Vec<f64> = items.iter().map(|i| self.scale_of(i, &ladder(self.ctx.units).scales)).collect::<Result<_, _>>()?;
         let apart = self.papers.len() == 1 || v.iter().any(|f| f.levels.len() > 1);
         let (pages, scales) = arrange(&items, &at, apart, self)?;
         let mut out = vec![];
@@ -319,6 +317,11 @@ impl Scope {
         Ok(n)
     }
 
+    /// The set has sheets of the building services.
+    pub fn services(&self) -> bool {
+        self.services
+    }
+
     /// The set has architectural sheets, so sections and elevations have a place.
     pub fn architecture(&self) -> bool {
         self.architecture
@@ -352,7 +355,7 @@ impl Scope {
     pub fn floors(&self, m: &Model, plans: &mut [(Item, Vec<i64>)], text: &dyn Fn(&str) -> String, units: LengthUnits) -> Result<(), SheetError> {
         if self.split_services {
             for (i, lvs) in plans {
-                show(m, &Content::Floor, &plan_ref(lvs[0]), None, SCALES[0], &mut i.draw, text, units)?;
+                show(m, &Content::Floor, &plan_ref(lvs[0]), None, ladder(units).scales[0], &mut i.draw, text, units)?;
             }
         }
         Ok(())
@@ -360,8 +363,12 @@ impl Scope {
 
     /// The tables of the set in sheet order; `model` are the schedules of the basic set.
     pub fn tables(&self, m: &Model, ctx: &Ctx, model: Vec<(String, Table)>) -> Result<Vec<(String, Table)>, SheetError> {
+        let lists = match self.services && self.schedules {
+            true => super::services::tables(m, ctx)?,
+            false => vec![],
+        };
         if !self.extended() || !self.schedules {
-            return Ok(model);
+            return Ok(model.into_iter().chain(lists).collect());
         }
         let mut out = vec![];
         let mut put = |k: &str| -> Result<(), SheetError> {
@@ -394,6 +401,7 @@ impl Scope {
                 out.push((k.to_string(), t));
             }
         }
+        out.extend(lists);
         Ok(out)
     }
 
@@ -531,8 +539,8 @@ fn site_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Option<ViewSh
     let Some((lv, _, z, d)) = on else {
         return Ok(None);
     };
-    let i = content_item(m, lay, *lv, &[*z], &Content::Site, SITE_SCALES[1], d, lay.text("dset.title.site"))?;
-    Ok(Some(lay.single(&i, &SITE_SCALES, "site".into(), Content::Site)?))
+    let i = content_item(m, lay, *lv, &[*z], &Content::Site, ladder(lay.ctx.units).site[1], d, lay.text("dset.title.site"))?;
+    Ok(Some(lay.single(&i, &ladder(lay.ctx.units).site, "site".into(), Content::Site)?))
 }
 
 fn roof_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan], ends: &[SectionSpec]) -> Result<Option<ViewSheet>, SheetError> {
@@ -544,9 +552,9 @@ fn roof_sheet(m: &Model, lay: &Lay, plans: &[LevelPlan], ends: &[SectionSpec]) -
     let Some((lv, _, z, d)) = plans.iter().rfind(walls).or(plans.last()).filter(|_| n > 0) else {
         return Ok(None);
     };
-    let mut i = content_item(m, lay, *lv, &[*z], &Content::Roof, SCALES[0], d, lay.text("dset.title.roof"))?;
+    let mut i = content_item(m, lay, *lv, &[*z], &Content::Roof, ladder(lay.ctx.units).scales[0], d, lay.text("dset.title.roof"))?;
     i.shows = ends.to_vec();
-    Ok(Some(lay.single(&i, &SCALES, "roof".into(), Content::Roof)?))
+    Ok(Some(lay.single(&i, &ladder(lay.ctx.units).scales, "roof".into(), Content::Roof)?))
 }
 
 fn has_rooms(d: &PlanView) -> bool {
@@ -589,7 +597,7 @@ fn ceiling_sheets(m: &Model, lay: &Lay, plans: &[LevelPlan], floors: &[(Item, Ve
             let names: Vec<&str> = own.iter().map(|p| p.1.as_str()).collect();
             let zs: Vec<f64> = own.iter().map(|p| p.2).collect();
             let title = lay.text("dset.title.ceiling").replace("{level}", &levels_name(&names));
-            let mut i = content_item(m, lay, on[0], &zs, &Content::Ceiling, SCALES[0], &f.draw, title)?;
+            let mut i = content_item(m, lay, on[0], &zs, &Content::Ceiling, ladder(lay.ctx.units).scales[0], &f.draw, title)?;
             if on.len() == lvs.len() {
                 i.marks.note = f.marks.note.clone();
             }
@@ -681,13 +689,16 @@ fn enlarged_parts(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<Enlar
     for r in wet_rooms(m, &levels, lay.ctx.text)?.into_iter().take(ROOMS_MAX) {
         let Some(k) = levels.iter().position(|l| *l == r.level) else { continue };
         let crop = around(r.bb);
-        out.push(Enlarge { plan: k, crop, title: title(&r.what, &plans[k].1), scale: finest(&crop, &ROOM_SCALES) });
+        out.push(Enlarge { plan: k, crop, title: title(&r.what, &plans[k].1), scale: finest(&crop, &ladder(lay.ctx.units).room) });
     }
     let mut seen: BTreeSet<(i64, i64)> = BTreeSet::new();
     for (k, (_, level, _, d)) in plans.iter().enumerate() {
         let mut by: BTreeMap<i64, [f64; 4]> = BTreeMap::new();
         for p in &d.prims {
-            if let ViewPrim::Edge { table: "stair", element, a, b, .. } = p {
+            if let ViewPrim::Edge { table: "stair", element, class, a, b } = p {
+                if *class == ddc_model::LineClass::Unbuilt {
+                    continue;
+                }
                 let bb = by.entry(*element).or_insert(NOWHERE);
                 grow(bb, [a.0, a.1]);
                 grow(bb, [b.0, b.1]);
@@ -700,7 +711,7 @@ fn enlarged_parts(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<Enlar
                     plan: k,
                     crop,
                     title: title(&lay.text("dset.title.stair"), level),
-                    scale: finest(&crop, &STAIR_SCALES),
+                    scale: finest(&crop, &ladder(lay.ctx.units).stair),
                 });
             }
         }
@@ -784,7 +795,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
     at.push(("top", top));
     // the larger scale where it takes no more sheets, the part it shows then a little narrower
     let mut best: Option<(bool, Vec<ViewSheet>)> = None;
-    for scale in DETAIL_SCALES {
+    for scale in ladder(lay.ctx.units).detail {
         let mm = scale / 1000.0;
         let (mut items, mut scales) = (vec![], vec![]);
         for (what, z) in &at {
@@ -861,7 +872,7 @@ fn framework(m: &Model, lay: &Lay, c: &Content, key: &str, title: &str) -> Resul
         }
         let d = raw_plan(m, lv)?;
         let mut shown = d.clone();
-        show(m, c, &plan_ref(lv), None, SCALES[0], &mut shown, lay.ctx.text, lay.ctx.units)?;
+        show(m, c, &plan_ref(lv), None, ladder(lay.ctx.units).scales[0], &mut shown, lay.ctx.text, lay.ctx.units)?;
         shown.bbox = extent(&shown);
         raw.push(d);
         plans.push((lv, name, z, shown));
@@ -874,7 +885,7 @@ fn framework(m: &Model, lay: &Lay, c: &Content, key: &str, title: &str) -> Resul
         let levels: Vec<i64> = g.iter().map(|&k| plans[k].0).collect();
         let name = levels_name(&names);
         let of = lay.text(title).replace("{level}", &name);
-        let item = content_item(m, lay, levels[0], &zs, c, SCALES[0], &raw[g[0]], of)?;
+        let item = content_item(m, lay, levels[0], &zs, c, ladder(lay.ctx.units).scales[0], &raw[g[0]], of)?;
         all.push(Floor { item, levels, name });
     }
     let mut out = lay.levels(all, key, title, c)?;
@@ -895,7 +906,7 @@ fn service_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
             go_on()?;
             let title = lay.text(&format!("dset.title.service_{domain}")).replace("{level}", &name);
             let c = Content::Service(domain.clone());
-            let item = content_item(m, lay, lv, &[z], &c, SCALES[0], &d, title)?;
+            let item = content_item(m, lay, lv, &[z], &c, ladder(lay.ctx.units).scales[0], &d, title)?;
             by.entry(domain).or_default().push(Floor { item, levels: vec![lv], name: name.clone() });
         }
     }

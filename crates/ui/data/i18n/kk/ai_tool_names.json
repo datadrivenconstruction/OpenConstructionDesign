@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Ереже өзгерісі дайындалуда",
  "ai.tool.set_value_source": "Мән көзі орнатылуда",
  "ai.tool.set_view_crop": "Көрініс қиюы орнатылуда",
+ "ai.tool.list_hidden": "Көрініс нені жасыратыны қаралуда",
+ "ai.tool.set_view_hidden": "Көріністе элементтер жасырылуда",
  "ai.tool.set_view_visibility": "Көріністегі көрінімділік орнатылуда",
  "ai.tool.site_context": "Учаске ортасы қаралуда",
  "ai.tool.size_foundations": "Іргетас өлшемдері таңдалуда",

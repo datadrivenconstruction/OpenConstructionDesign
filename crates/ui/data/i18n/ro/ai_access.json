@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Ce pot modifica asistentul AI și agenții",
+ "ai.access.hint": "Pot citi întotdeauna totul. Un tip nebifat nu este adăugat, modificat sau șters de ei; îl puteți edita în continuare personal. Se păstrează în proiect.",
+ "ai.access.refused": "{what} rămâne neschimbat: asistentul AI și agenții nu pot modifica acest tip ({kind}). Permiteți-l în setările asistentului AI, pagina Proiect: {setting}"
+}

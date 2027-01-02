@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Punktkæde",
  "measure.orphan": "Reference mistet",
  "measure.not_planar": "Fladerne er ikke parallelle",
- "measure.unsupported": "Kan ikke måle dette",
+ "measure.unsupported": "Kan ikke måle dette. Vælg et andet element.",
  "cmd.ann.measure_distance": "Mål afstand",
  "cmd.ann.measure_gap": "Mål mellemrum mellem flader",
  "cmd.ann.measure_angle": "Mål vinkel",

@@ -7,7 +7,7 @@
  "browser.place": "Posiziona sulla tavola",
  "sheets.tab": "Tavola · {number} {name}",
  "sheets.err.no_number": "Il numero della tavola è vuoto",
- "sheets.err.not_created": "tavola non creata",
+ "sheets.err.not_created": "tavola non creata. Riprovare; se si ripete, segnalarlo dalla Guida.",
  "sheets.default_set": "Emissione",
  "sheets.default_name": "Tavola",
  "sheets.print.none": "nessuna tavola da stampare",

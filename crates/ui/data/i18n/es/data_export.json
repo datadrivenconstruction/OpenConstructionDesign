@@ -58,5 +58,10 @@
  "data_export.dwgpick.layer": "Capa {layer}: primitivas seleccionadas {n}",
  "data_export.info.doc_lang_ui": "Como la interfaz",
  "data_export.info.doc_lang": "Idioma del dibujo",
- "data_export.info.length_unit": "Unidad de longitud (IFC)"
+ "data_export.info.length_unit": "Unidad de longitud (IFC)",
+ "data_export.links_left": "Los modelos vinculados no están en el archivo: {names}",
+ "data_export.left.items": "No escrito: {what}",
+ "data_export.left.rebar": "Conjuntos de armadura no escritos: {n}",
+ "data_export.left.cut": "Corte no escrito: {what}",
+ "data_export.left.open": "Cuerpo no cerrado: {what}"
 }

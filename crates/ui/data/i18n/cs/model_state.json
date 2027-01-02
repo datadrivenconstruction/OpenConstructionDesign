@@ -9,7 +9,7 @@
   "one": "Chyby: #",
   "other": "Chyby: #"
  },
- "ms.failed": "Kontroly nebylo možné spustit.",
+ "ms.failed": "Kontroly nebylo možné spustit. Zkuste to znovu; pokud se to opakuje, nahlaste to z nápovědy.",
  "ms.faults": "Chyby modelu",
  "ms.findings": {
   "one": "Nálezy: #",

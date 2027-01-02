@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Panel dinding tirai tanpa ruang",
- "warn.panel_no_room": "Panel di kolom {col}, baris {row} tidak punya ruang di samping mulion tepi, sehingga tidak dibuat dan tidak dihitung. Panel tetap tersimpan; lebarkan bidangnya untuk memunculkannya lagi."
+ "warn.panel_no_room": "Panel di kolom {col}, baris {row} tidak punya ruang di samping mulion tepi, sehingga tidak dibuat dan tidak dihitung. Panel tetap tersimpan; lebarkan bidangnya untuk memunculkannya lagi.",
+ "warn.roof_open": "Badan atap ini tidak tertutup di dekat {x}, {y}: volume dan hasil ekspornya bisa salah. Ubah sedikit kemiringan atau ukuran."
 }

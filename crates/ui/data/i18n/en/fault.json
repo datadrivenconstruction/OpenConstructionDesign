@@ -1,0 +1,19 @@
+{
+ "fault.refused": "The change was not made. Check the values and the selection, then try again.",
+ "fault.shape": "The change was not made: the shape would break (zero length or crossing lines). Move the points and try again.",
+ "fault.unsupported": "This element cannot be changed this way. Select another element or use another tool.",
+ "fault.modify": "The selection could not be modified. Check what is selected and try again.",
+ "fault.used": "Not deleted: other elements still use it. Remove or change them first.",
+ "fault.opening": "The change was not made: a door or window would no longer fit its host. Move or resize the opening first.",
+ "fault.newer": "This file was saved by a newer version of the program. Update the program to open it.",
+ "fault.db": "The project file could not be read or written. Check free disk space and that no other program holds the file, then try again.",
+ "fault.damaged": "The data is damaged and could not be read. Open an earlier copy of the file.",
+ "fault.io": "The file could not be read or written. Check that it exists, is not open in another program and that the folder allows writing.",
+ "fault.undo": "There is nothing to undo.",
+ "fault.cancelled": "Stopped. Nothing was changed.",
+ "fault.shared": "Other elements share this type. Change the type itself, or make a new type for this element.",
+ "fault.formula": "This size comes from a formula. Change the parameter the formula uses.",
+ "fault.family": "The family was not changed. Correct the formula or size named here.",
+ "fault.table": "The table was not imported. Correct the line named here and import it again.",
+ "fault.other": "The operation could not be completed. Save your work and try again."
+}

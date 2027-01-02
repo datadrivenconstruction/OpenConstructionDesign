@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Les poids de ce fichier ont été lus dans la mauvaise unité par une version antérieure et ne sont pas écrits : importez à nouveau le fichier",
  "ifc_patch.reason.no_export": "Ce nouvel élément n’a pas de représentation IFC. Enregistrez le projet pour le conserver",
  "ifc_patch.reason.new_kind": "Ce nouvel élément n’est pas écrit dans le fichier source. Enregistrez le projet pour le conserver, ou exportez le projet dans un nouveau fichier IFC",
+ "ifc_patch.reason.circuits": "Des circuits électriques de ce tableau ont été modifiés ou supprimés, et le fichier source contient toujours les anciens. Enregistrez le projet pour conserver la modification, ou exportez le projet dans un nouveau fichier IFC",
+ "ifc_patch.reason.zone": "La zone de cette pièce a été modifiée, et le fichier source ne contient pas la modification. Enregistrez le projet pour conserver la modification, ou exportez le projet dans un nouveau fichier IFC",
  "ifc_patch.reason.openings": "Des ouvertures ou des verrières de cet élément ont été modifiées ou supprimées, et le fichier source contient toujours les anciennes. Enregistrez le projet pour conserver la modification, ou exportez le projet dans un nouveau fichier IFC",
  "ifc_patch.reason.link": "L’élément est dans le fichier, mais le lien vers son matériau ou son type n’est pas écrit ; il figure comme non écrit",
  "ifc_patch.drop": "Abandonner",

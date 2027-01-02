@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Мери се до {name}, нивото отгоре.",
  "level_props.level.plan_sheet": "Създаване на лист с план",
  "level_props.level.plan_sheet_tip": "Поставя плана на новото ниво на отделен лист. Една отмяна премахва и двете.",
+ "level_props.level.copy": "Копирай всичко от {name}",
  "level_props.sheets.pick": "Изберете поне едно ниво"
 }

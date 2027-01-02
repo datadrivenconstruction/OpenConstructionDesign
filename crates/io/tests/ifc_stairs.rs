@@ -3,8 +3,10 @@
 //! Stairs, ramps and railings through IFC: classes, parts, exact return, fitted foreign stairs,
 //! and a warning (never silence) for what cannot be written or read natively.
 
+use std::collections::BTreeSet;
+
 use ddc_geom::stair::Shape;
-use ddc_io::ifc::{export_ifc, export_ifc_with_warnings, import_ifc};
+use ddc_io::ifc::{export_ifc, export_ifc_with, export_ifc_with_warnings, import_ifc, IfcOptions, IfcSchema, LengthUnit};
 use ddc_model::{Model, RailingHost, RailingSpec, RampSpec, StairSpec};
 
 fn count(t: &str, ent: &str) -> usize {
@@ -262,6 +264,25 @@ fn a_spiral_stair_goes_out_as_treads_and_its_post() {
     }
 }
 
+/// The volumes of the parts add up to the volume the schedule shows: flights, landing, stringers.
+#[test]
+fn the_part_volumes_of_a_stair_add_up_to_its_volume() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let b = m.add_level("L2", 3.0).unwrap();
+    let mut l = StairSpec::straight(a, b, (1.0, 1.0), 0.0);
+    l.shape = Shape::L { left: true, first: Some(8) };
+    let id = m.add_stair(&l).unwrap();
+    let t = export_ifc(&m).unwrap();
+    let sum: f64 = t
+        .lines()
+        .filter(|l| l.contains("=IFCQUANTITYVOLUME('NetVolume'"))
+        .map(|l| l.rsplit(',').nth(1).unwrap().parse::<f64>().unwrap())
+        .sum();
+    let want = m.stair_quantities(id).unwrap().volume;
+    assert!((sum - want).abs() < 1e-4, "{sum} {want}");
+}
+
 /// A railing on a floor edge goes out on the edge as it is after the floor was reshaped.
 #[test]
 fn a_hosted_railing_is_written_where_its_host_is_now() {
@@ -281,4 +302,163 @@ fn a_hosted_railing_is_written_where_its_host_is_now() {
     let path = back.railing_path(id).unwrap();
     assert_eq!(path, m.railing_path(r).unwrap());
     assert!(path.len() == 2 && path.iter().all(|p| (p.1 + 1.95).abs() < 1e-9), "{path:?}");
+}
+
+#[test]
+fn a_stair_from_another_file_has_its_height_in_every_length_unit() {
+    let src = straight_only();
+    for unit in [LengthUnit::Metre, LengthUnit::Millimetre, LengthUnit::Centimetre, LengthUnit::Foot, LengthUnit::Inch] {
+        let opts = IfcOptions { length_unit: Some(unit), ..Default::default() };
+        let t = export_ifc_with(&src, &opts).unwrap().0.replace("'DDC_Stair'", "'Other_Stair'");
+        let mut back = Model::open(":memory:").unwrap();
+        let rep = import_ifc(&mut back, t.as_bytes()).unwrap();
+        assert_eq!((rep.stairs, rep.meshes), (1, 0), "{unit:?}");
+        // 3 m in 17 risers of 176.5 mm; the body ends one riser below, at 2.8235
+        let got = back.stair_layout(ids(&back, "stair")[0]).unwrap();
+        assert_eq!(got.risers, 17, "{unit:?}");
+        let rise = got.z.1 - got.z.0;
+        assert!((rise - 3.0).abs() < 1e-3, "{unit:?}: rise {rise}");
+        assert!((rise / 17.0 - 0.17647).abs() < 1e-4, "{unit:?}");
+        assert!((got.flights[0].width - 1.2).abs() < 1e-3, "{unit:?}: width {}", got.flights[0].width);
+    }
+}
+
+/// Every shape of stair, railings on both sides and on a path, ramps with a bend and without a top
+/// level; each kind with a type.
+fn every_shape() -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let b = m.add_level("L2", 3.0).unwrap();
+    let c = m.add_level("L1.5", 0.5).unwrap();
+    // 2.7 m between the offsets: 15 risers of 180 mm
+    let mut s = StairSpec::straight(a, b, (1.0, 1.0), 0.3);
+    (s.base_offset, s.top_offset, s.width) = (0.1, -0.2, 1.1);
+    (s.tread, s.stringer) = (Some(0.28), Some((0.05, 0.3)));
+    let first = m.add_stair(&s).unwrap();
+    for (at, shape, post) in [
+        ((10.0, 0.0), Shape::L { left: true, first: Some(8) }, false),
+        ((20.0, 0.0), Shape::L { left: false, first: None }, false),
+        ((30.0, 0.0), Shape::U { left: false, first: Some(9), gap: 0.2 }, false),
+        ((40.0, 0.0), Shape::Spiral { radius: 1.2, core: 0.1, turn: 7.2 }, true),
+    ] {
+        let mut s = StairSpec::straight(a, b, at, 0.0);
+        (s.shape, s.post) = (shape, post);
+        m.add_stair(&s).unwrap();
+    }
+    m.add_stair_railings(first, &RailingSpec::new(a, RailingHost::Path(vec![]))).unwrap();
+    let path = vec![(0.0, 15.0, 0.0), (4.0, 15.0, 0.0), (4.0, 17.5, 0.0)];
+    m.add_railing(&RailingSpec::new(a, RailingHost::Path(path))).unwrap();
+    m.add_ramp(&RampSpec::new(a, Some(c), vec![(0.0, 30.0), (4.0, 30.0), (4.0, 36.0)])).unwrap();
+    let mut free = RampSpec::new(a, None, vec![(20.0, 30.0), (24.0, 30.0)]);
+    free.top_offset = 0.25;
+    m.add_ramp(&free).unwrap();
+    for kind in ["stair", "railing", "ramp"] {
+        let ty = m.elem_type_add(kind, &format!("Type of {kind}")).unwrap();
+        for id in ids(&m, kind) {
+            m.set_elem_type(kind, id, Some(ty)).unwrap();
+        }
+    }
+    m
+}
+
+/// GlobalIds of every element of a class.
+fn guids(t: &str, class: &str) -> BTreeSet<String> {
+    let key = format!("={class}('");
+    t.lines().filter_map(|l| l.split_once(&key)).map(|(_, r)| r[..22].to_string()).collect()
+}
+
+fn types(m: &Model, table: &str) -> Vec<String> {
+    let q = format!("SELECT coalesce((SELECT name FROM elem_type t WHERE t.id=e.etype), '') FROM {table} e ORDER BY id");
+    let mut st = m.sql().prepare(&q).unwrap();
+    let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    v
+}
+
+fn level_name(m: &Model, id: i64) -> String {
+    m.sql().query_row("SELECT name FROM level WHERE id=?1", [id], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn stairs_ramps_and_railings_survive_every_unit_and_schema() {
+    let src = every_shape();
+    let near = |a: f64, b: f64, what: &str| assert!((a - b).abs() < 1e-6 * a.abs().max(1.0), "{what}: {a} {b}");
+    let risers: Vec<usize> = ids(&src, "stair").iter().map(|s| src.stair_layout(*s).unwrap().risers).collect();
+    assert_eq!(risers, [15, 17, 17, 17, 17]);
+    for (schema, unit) in [
+        (IfcSchema::Ifc4, LengthUnit::Metre),
+        (IfcSchema::Ifc4, LengthUnit::Millimetre),
+        (IfcSchema::Ifc4, LengthUnit::Centimetre),
+        (IfcSchema::Ifc4, LengthUnit::Foot),
+        (IfcSchema::Ifc4, LengthUnit::Inch),
+        (IfcSchema::Ifc2x3, LengthUnit::Millimetre),
+        (IfcSchema::Ifc2x3, LengthUnit::Foot),
+    ] {
+        let at = format!("{schema:?} {unit:?}");
+        let opts = IfcOptions { schema, length_unit: Some(unit), ..Default::default() };
+        let t = export_ifc_with(&src, &opts).unwrap().0;
+        let mut back = Model::open(":memory:").unwrap();
+        let rep = import_ifc(&mut back, t.as_bytes()).unwrap();
+        assert_eq!((rep.stairs, rep.railings, rep.ramps, rep.meshes), (5, 3, 2, 0), "{at}");
+
+        for (x, y) in ids(&src, "stair").into_iter().zip(ids(&back, "stair")) {
+            let (mut s, mut r) = (src.stair(x).unwrap(), back.stair(y).unwrap());
+            assert_eq!(level_name(&back, r.level), "L1", "{at}");
+            assert_eq!(level_name(&back, r.top_level), "L2", "{at}");
+            (s.level, s.top_level, r.level, r.top_level) = (0, 0, 0, 0);
+            assert_eq!(s, r, "{at}");
+            let (a, b) = (src.stair_layout(x).unwrap(), back.stair_layout(y).unwrap());
+            near(a.z.0, b.z.0, &at);
+            near(a.z.1, b.z.1, &at);
+            let (a, b) = (src.stair_quantities(x).unwrap(), back.stair_quantities(y).unwrap());
+            assert_eq!((a.risers, a.treads), (b.risers, b.treads), "{at}");
+            near(a.volume, b.volume, &at);
+        }
+        for (x, y) in ids(&src, "railing").into_iter().zip(ids(&back, "railing")) {
+            let (a, b) = (src.railing_quantities(x).unwrap(), back.railing_quantities(y).unwrap());
+            assert_eq!((a.posts, a.balusters), (b.posts, b.balusters), "{at}");
+            near(a.length, b.length, &at);
+        }
+        for (x, y) in ids(&src, "ramp").into_iter().zip(ids(&back, "ramp")) {
+            let (mut s, mut r) = (src.ramp(x).unwrap(), back.ramp(y).unwrap());
+            let top = |m: &Model, t: Option<i64>| t.map(|t| level_name(m, t));
+            assert_eq!(top(&src, s.top_level), top(&back, r.top_level), "{at}");
+            (s.level, s.top_level, r.level, r.top_level) = (0, None, 0, None);
+            assert_eq!(s, r, "{at}");
+            let (a, b) = (src.ramp_qty(x).unwrap(), back.ramp_qty(y).unwrap());
+            assert_eq!(a.landings, b.landings, "{at}");
+            near(a.rise, b.rise, &at);
+            near(a.volume, b.volume, &at);
+        }
+        let t2 = export_ifc_with(&back, &opts).unwrap().0;
+        for class in ["IFCSTAIR", "IFCSTAIRFLIGHT", "IFCSLAB", "IFCMEMBER", "IFCRAILING", "IFCRAMP", "IFCRAMPFLIGHT"] {
+            let was = guids(&t, class);
+            assert!(!was.is_empty(), "{at} {class}");
+            assert_eq!(was.len(), count(&t, class), "{at} {class}");
+            assert_eq!(was, guids(&t2, class), "{at} {class}");
+        }
+        if schema == IfcSchema::Ifc4 {
+            for kind in ["stair", "railing", "ramp"] {
+                assert_eq!(types(&back, kind), types(&src, kind), "{at} {kind}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_storey_renamed_in_the_file_is_still_the_top_of_its_stairs_and_ramps() {
+    let t = export_ifc(&every_shape()).unwrap();
+    // another program renames the storeys and leaves the data of the stairs as it is
+    let t: String = t
+        .lines()
+        .map(|l| if l.contains("=IFCBUILDINGSTOREY(") { l.replace(",'L2',", ",'Upper',").replace(",'L1.5',", ",'Dock',") } else { l.into() } + "\n")
+        .collect();
+    assert!(t.contains(",'Upper',") && t.contains(",'Dock',"));
+    let mut back = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut back, t.as_bytes()).unwrap();
+    assert_eq!((rep.stairs, rep.ramps, rep.meshes), (5, 2, 0));
+    for id in ids(&back, "stair") {
+        assert_eq!(level_name(&back, back.stair(id).unwrap().top_level), "Upper");
+    }
+    let tops: Vec<_> = ids(&back, "ramp").iter().map(|r| back.ramp(*r).unwrap().top_level.map(|l| level_name(&back, l))).collect();
+    assert_eq!(tops, [Some("Dock".to_string()), None]);
 }

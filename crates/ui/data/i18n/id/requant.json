@@ -17,5 +17,7 @@
  "requant.recalc": "Hitung ulang",
  "requant.moved": "Elemen yang bergeser: {n}",
  "requant.old.curtain": "Dinding tirai sudah menampilkan angka baru; “Hitung ulang” menunjukkan apa yang berubah.",
+ "requant.old.steel": "Elemen baja sudah menampilkan berat menurut tabel profil.",
+ "requant.old.steel_kept": "Berat baja tidak dihitung ulang dan masih berasal dari versi lama.",
  "requant.totals": "Total sebelum dan sesudah"
 }

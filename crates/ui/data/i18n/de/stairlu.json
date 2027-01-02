@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} Steigungen (gesamt {m})",
  "tool.stair.err_split": "Jeder Lauf braucht mindestens 2 Steigungen: erster Lauf hat {n} von {m}",
  "tool.stair.err_comfort": "Steigung und Auftritt verletzen die Komfortregel (2S + A)",
- "tool.stair.err_input": "Treppengröße außerhalb des Bereichs: Breite, Höhe und Podest prüfen"
+ "tool.stair.err_input": "Treppengröße außerhalb des Bereichs: Breite, Höhe und Podest prüfen",
+ "tool.stair.no_well": "Die Decke darüber erhielt keine Öffnung; bitte von Hand ausschneiden ({why})."
 }

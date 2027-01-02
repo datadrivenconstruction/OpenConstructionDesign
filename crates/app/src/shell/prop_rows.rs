@@ -287,7 +287,7 @@ pub fn toggle_lock(ed: &mut Editor, key: &LockKey) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
             false
         }
     }

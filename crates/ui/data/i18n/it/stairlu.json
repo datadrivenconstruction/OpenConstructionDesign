@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} alzate (totale {m})",
  "tool.stair.err_split": "Ogni rampa richiede almeno 2 alzate: la prima rampa ne ha {n} su {m}",
  "tool.stair.err_comfort": "Alzata e pedata non rispettano la regola di comfort (2A + P)",
- "tool.stair.err_input": "Dimensione della scala fuori intervallo: controlla larghezza, altezza e pianerottolo"
+ "tool.stair.err_input": "Dimensione della scala fuori intervallo: controlla larghezza, altezza e pianerottolo",
+ "tool.stair.no_well": "Il solaio superiore non ha ricevuto l’apertura; tagliarla a mano ({why})."
 }

@@ -8,7 +8,7 @@
 
 use ddc_geom::rebar::Prim2;
 use ddc_geom::{v2, v3, V3};
-use ddc_model::{AnRelease, Model};
+use ddc_model::{AnRelease, AnSupport, Model};
 
 use super::{list, r, real, reals, s, text, Ctx, Geo, NONE};
 
@@ -172,6 +172,25 @@ fn dir(c: &mut Ctx, d: V3) -> u32 {
     c.s.add("IFCDIRECTION", &[reals(&[d.x, d.y, d.z])])
 }
 
+/// The condition of a support degree of freedom by degree of freedom: a fixed or free one is a
+/// boolean, a spring its stiffness.
+fn support_condition(c: &mut Ctx, sup: &AnSupport, fixed: u32, pinned: u32) -> u32 {
+    let full = sup.kind == AnRelease::Fixed;
+    let plain: [bool; 6] = std::array::from_fn(|i| full || i < 3);
+    if sup.fixed == plain && sup.springs.iter().all(|k| *k <= 0.0) {
+        return if full { fixed } else { pinned };
+    }
+    let mut args = vec![text(sup.kind.name())];
+    args.extend((0..6).map(|i| {
+        if sup.fixed[i] || sup.springs[i] <= 0.0 {
+            return boolean(sup.fixed[i]);
+        }
+        let way = if i < 3 { "LINEAR" } else { "ROTATIONAL" };
+        format!("IFC{way}STIFFNESSMEASURE({})", real(sup.springs[i]))
+    }));
+    c.s.add("IFCBOUNDARYNODECONDITION", &args)
+}
+
 /// The analytical model as one IfcStructuralAnalysisModel (world coordinates) in a
 /// 'Reference' subcontext of `parent`; skipped unless the project has analysis input of its own
 /// (`Model::has_analysis_input`) and structural members (walls and slabs alone are not one).
@@ -210,7 +229,10 @@ pub(super) fn analysis(
     let iax = c.axis3(c.origin, None);
     let fixed = condition(c, AnRelease::Fixed);
     let pinned = condition(c, AnRelease::Pinned);
-    let cond = |k: AnRelease| if k == AnRelease::Fixed { fixed } else { pinned };
+    // a pinned member end holds torsion, as the calculation does; a pinned support does not
+    let mut args = vec![text(AnRelease::Pinned.name())];
+    args.extend([true, true, true, true, false, false].map(boolean));
+    let pinned_end = c.s.add("IFCBOUNDARYNODECONDITION", &args);
     let mut items: Vec<u32> = vec![];
     let mut pts = vec![];
     let mut verts = vec![];
@@ -220,11 +242,10 @@ pub(super) fn analysis(
         let vp = c.s.add("IFCVERTEXPOINT", &[r(pt)]);
         let pds = topo(c, ref_ctx, "Vertex", vp);
         let pl = c.placement(Some(shared), iax);
-        let applied = a
-            .supports
-            .iter()
-            .find(|s| s.node == i)
-            .map_or(s(NONE), |s| r(cond(s.kind)));
+        let applied = match a.supports.iter().find(|s| s.node == i) {
+            Some(sup) => r(support_condition(c, sup, fixed, pinned)),
+            None => s(NONE),
+        };
         let e = c.rooted(
             "IFCSTRUCTURALPOINTCONNECTION",
             "an-node",
@@ -265,15 +286,8 @@ pub(super) fn analysis(
             if d.len() < 1e-9 {
                 continue;
             }
-            let u = d * (1.0 / d.len());
-            let up = v3(0.0, 0.0, 1.0);
-            let z = up - u * up.dot(u);
-            let z = if z.len() < 1e-6 {
-                v3(0.0, 1.0, 0.0)
-            } else {
-                z.normalized()
-            };
-            let axis = dir(c, z);
+            // local z as the calculation has it: rotation and roll turn releases and local loads
+            let axis = dir(c, m.axes.1);
             let edge = c.s.add("IFCEDGE", &[r(verts[w[0]]), r(verts[w[1]])]);
             let pds = topo(c, ref_ctx, "Edge", edge);
             let pl = c.placement(Some(shared), iax);
@@ -299,8 +313,20 @@ pub(super) fn analysis(
             items.push(e);
             view.items.entry(m.key.clone()).or_default().push(e);
             view.spans.entry(m.key.clone()).or_default().push((p, q));
-            let start = (j == 0).then(|| cond(m.release.0));
-            let end = (j + 2 == n).then(|| cond(m.release.1));
+            // the fixed and pinned presets are shared; any other release mask is written as it is
+            let end_of = |c: &mut Ctx, rel: AnRelease, free: [bool; 6]| {
+                if free == [false; 6] {
+                    return fixed;
+                }
+                if free == [false, false, false, false, true, true] {
+                    return pinned_end;
+                }
+                let mut args = vec![text(rel.name())];
+                args.extend(free.iter().map(|f| boolean(!f)));
+                c.s.add("IFCBOUNDARYNODECONDITION", &args)
+            };
+            let start = (j == 0).then(|| end_of(c, m.release.0, m.releases[0]));
+            let end = (j + 2 == n).then(|| end_of(c, m.release.1, m.releases[1]));
             connect(c, e, w[0], start);
             connect(c, e, w[1], end);
         }
@@ -386,8 +412,8 @@ pub(super) fn analysis(
 mod tests {
     use crate::ifc::export::export_ifc;
     use ddc_model::{
-        AnRelease, AnalyticalAdj, BeamJoin, BeamSpec, ColumnSpec, Just, LoadCase, MemberShape,
-        Model, RebarHook, RebarLayout, RebarPath, RebarSetSpec,
+        AnOverride, AnRelease, AnalyticalAdj, BeamJoin, BeamSpec, ColumnSpec, FootingSpec, FootingStep, Just, LoadCase,
+        MemberShape, Model, RebarHook, RebarLayout, RebarPath, RebarSetSpec,
     };
 
     fn load_case(m: &mut Model) {
@@ -528,7 +554,7 @@ mod tests {
         let pinned_ends = |ifc: &str| {
             let cond = ifc
                 .lines()
-                .find(|l| l.contains("=IFCBOUNDARYNODECONDITION('pinned'"))
+                .find(|l| l.contains("=IFCBOUNDARYNODECONDITION('pinned',IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),"))
                 .and_then(|l| l.split('=').next())
                 .unwrap()
                 .to_string();
@@ -549,5 +575,82 @@ mod tests {
         let both = export_ifc(&m).unwrap();
         assert_eq!(both.matches(".PIN_JOINED_MEMBER.").count(), 1);
         assert_eq!(pinned_ends(&both), 2);
+    }
+
+    #[test]
+    fn spring_supports_go_out_with_their_stiffness() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let ct = m.add_member_type("RC 400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        let col = m
+            .add_column(&ColumnSpec {
+                level: l0,
+                top_level: None,
+                member_type: ct,
+                structural: true,
+                at: (0.0, 0.0),
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: std::f64::consts::FRAC_PI_2,
+                top_at: None,
+            })
+            .unwrap();
+        m.add_footing(&FootingSpec {
+            level: l0,
+            column: Some(col),
+            at: (0.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![FootingStep { w: 1.5, l: 1.5, h: 0.4 }],
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+        let key = m.analytical().unwrap().supports[0].key.clone();
+        let end = format!("m:column:{col}");
+        for (target, field, value) in [
+            (&key, "dofs", serde_json::json!("FFPPPF")),
+            (&key, "springs", serde_json::json!([0.0, 0.0, 5e7, 2e6, 2e6, 0.0])),
+            (&end, "release_end", serde_json::json!({"mask": "FFFFPF"})),
+        ] {
+            m.set_an_override(&AnOverride {
+                id: 0,
+                target: target.clone(),
+                field: field.into(),
+                value,
+                anchor: None,
+                locked: false,
+                src: "manual".into(),
+                why: None,
+            })
+            .unwrap();
+        }
+        let ifc = export_ifc(&m).unwrap();
+        assert_eq!(ifc.matches("IFCLINEARSTIFFNESSMEASURE(").count(), 1, "vertical spring");
+        assert_eq!(ifc.matches("IFCROTATIONALSTIFFNESSMEASURE(").count(), 2);
+        let one_axis = "('fixed',IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),IFCBOOLEAN(.F.),IFCBOOLEAN(.T.))";
+        assert!(ifc.contains(one_axis), "a release about one axis only");
+        // the column is turned: its local z, which releases and local loads are read in, is -X
+        let line = |start: &str| ifc.lines().find(|l| l.starts_with(start)).unwrap();
+        let member = ifc.lines().find(|l| l.contains("=IFCSTRUCTURALCURVEMEMBER(")).unwrap();
+        let id = member.trim_end_matches(");").rsplit(',').next().unwrap();
+        let ratios: Vec<f64> = line(&format!("{id}=IFCDIRECTION(("))
+            .split("((")
+            .nth(1)
+            .unwrap()
+            .trim_end_matches(");")
+            .trim_end_matches(')')
+            .split(',')
+            .map(|x| x.parse().unwrap())
+            .collect();
+        assert!((ratios[0] + 1.0).abs() < 1e-6 && ratios[1].abs() < 1e-6 && ratios[2].abs() < 1e-6, "{ratios:?}");
+        assert!(ifc.contains(".LINEARSTIFFNESSUNIT.") && ifc.contains(".ROTATIONALSTIFFNESSUNIT."));
+        let rep = crate::ifc::validate_ifc(ifc.as_bytes());
+        assert!(rep.is_clean(), "{:?}", rep.errors);
+        let o = crate::ifc::IfcOptions { schema: crate::ifc::IfcSchema::Ifc2x3, ..Default::default() };
+        let (old, _) = crate::ifc::export_ifc_with(&m, &o).unwrap();
+        assert!(!old.contains("STIFFNESSMEASURE"));
+        let rep = crate::ifc::validate_ifc(old.as_bytes());
+        assert!(rep.is_clean(), "{:?}", rep.errors);
     }
 }

@@ -42,6 +42,37 @@ fn txt(s: &str) -> Value {
     Value::Text(s.to_string())
 }
 
+/// Citations of deleted elements go with them, so that whatever takes the number next is not
+/// cited. Undo restores them.
+pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if !crate::rebar::has_table(db, "value_source")? {
+        return Ok(inv);
+    }
+    let tables: Vec<String> = db
+        .prepare_cached("SELECT DISTINCT tbl FROM value_source")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for t in &tables {
+        let element = crate::phases::TRACKED.iter().chain(crate::gid_gen::UNTRACKED.iter()).any(|x| *x == t.as_str());
+        if !element || !crate::rebar::has_table(db, t)? {
+            continue;
+        }
+        let ids: Vec<i64> = db
+            .prepare(&format!(
+                "SELECT DISTINCT id FROM value_source WHERE tbl=?1 AND id NOT IN (SELECT id FROM \"{t}\")"
+            ))?
+            .query_map([t], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for id in ids {
+            let row = vec![txt(t), Value::Integer(id)];
+            inv = inv.then(Inv::default().restore_where(db, "value_source", "tbl=?1 AND id=?2", &row)?);
+            db.execute("DELETE FROM value_source WHERE tbl=?1 AND id=?2", params![t, id])?;
+        }
+    }
+    Ok(inv)
+}
+
 impl Model {
     /// Citation of value `name` on row (`tbl`, `id`).
     pub fn value_source(&self, tbl: &str, id: i64, name: &str) -> Result<Option<Source>, Error> {

@@ -57,7 +57,7 @@
  "rebar.host.wall": "Perete",
  "rebar.host.slab": "Placă",
  "rebar.host.footing": "Fundație",
- "rebar.host.raft": "Radier",
+ "rebar.host.raft": "Placă de fundare",
  "rebar.host.strip_footing": "Fundație continuă",
  "rebar.host.pile": "Pilot",
  "rebar.host.brace": "Contravântuire",

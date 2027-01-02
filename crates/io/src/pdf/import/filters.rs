@@ -10,18 +10,29 @@ fn err(m: &str) -> ImportError {
     ImportError::Filter(m.to_string())
 }
 
-/// Applies the /Filter chain with /DecodeParms. An unknown filter is an error naming it.
-pub fn decode(
+#[cfg(test)]
+fn decode(raw: &[u8], filters: &[Vec<u8>], parms: &[Option<Dict>], limit: usize) -> Result<Vec<u8>, ImportError> {
+    decode_part(raw, filters, parms, limit).map(|r| r.0)
+}
+
+/// Applies the /Filter chain with /DecodeParms. An unknown filter is an error naming it. True
+/// beside the data: a stream broke off, this is what could be read.
+pub fn decode_part(
     raw: &[u8],
     filters: &[Vec<u8>],
     parms: &[Option<Dict>],
     limit: usize,
-) -> Result<Vec<u8>, ImportError> {
+) -> Result<(Vec<u8>, bool), ImportError> {
+    let mut cut = false;
     let mut data = raw.to_vec();
     for (i, f) in filters.iter().enumerate() {
         let p = parms.get(i).and_then(|p| p.as_ref());
         data = match f.as_slice() {
-            b"FlateDecode" | b"Fl" => predict(flate(&data, limit)?, p, limit)?,
+            b"FlateDecode" | b"Fl" => {
+                let (v, part) = flate(&data, limit)?;
+                cut |= part;
+                predict(v, p, limit)?
+            }
             b"LZWDecode" | b"LZW" => {
                 let early = p
                     .and_then(|p| p.get(b"EarlyChange"))
@@ -43,24 +54,28 @@ pub fn decode(
             return Err(err("decoded stream exceeds size limit"));
         }
     }
-    Ok(data)
+    Ok((data, cut))
 }
 
-pub fn flate(data: &[u8], limit: usize) -> Result<Vec<u8>, ImportError> {
+fn flate(data: &[u8], limit: usize) -> Result<(Vec<u8>, bool), ImportError> {
     use miniz_oxide::inflate::{decompress_to_vec_with_limit, decompress_to_vec_zlib_with_limit};
     match decompress_to_vec_zlib_with_limit(data, limit) {
-        Ok(v) => Ok(v),
+        Ok(v) => Ok((v, false)),
         Err(e) => {
             // Truncated stream: take what was decompressed; otherwise try raw deflate.
-            if !e.output.is_empty() {
+            // The failed output is padded with zeros, so only zeros means nothing was read.
+            let read = |o: &[u8]| o.iter().any(|&b| b != 0);
+            if e.output.len() >= limit || read(&e.output) {
                 if e.output.len() >= limit {
                     return Err(err("decoded stream exceeds size limit"));
                 }
-                return Ok(e.output);
+                // whole behind its two header bytes: only the checksum is missing or wrong
+                let whole = decompress_to_vec_with_limit(data.get(2..).unwrap_or_default(), limit);
+                return Ok(whole.map_or((e.output, true), |v| (v, false)));
             }
             match decompress_to_vec_with_limit(data, limit) {
-                Ok(v) => Ok(v),
-                Err(e) if !e.output.is_empty() && e.output.len() < limit => Ok(e.output),
+                Ok(v) => Ok((v, false)),
+                Err(e) if read(&e.output) && e.output.len() < limit => Ok((e.output, true)),
                 Err(_) => Err(err("corrupt Flate stream")),
             }
         }

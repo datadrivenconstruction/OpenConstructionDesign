@@ -37,6 +37,28 @@ pub struct Draft {
     pub tab: usize,
     /// Size tables the formulas read.
     pub tables: Vec<std::sync::Arc<Table>>,
+    /// The window asks whether to drop the changes.
+    pub asking: bool,
+    /// Why the last Apply was refused.
+    pub fault: Option<String>,
+    /// The size cell the refusal is about: type, parameter and the text it held.
+    pub fault_at: Option<(String, String, String)>,
+    /// The type the window was opened on: its column comes first.
+    pub mark: Option<String>,
+    /// Apply waits for an answer: how many pinned elements it would change, and whether it can
+    /// go on without them.
+    pub pinned: Option<(u64, bool)>,
+}
+
+/// What the window needs to know about the project.
+#[derive(Clone, Debug, Default)]
+pub struct Status {
+    pub in_project: bool,
+    pub dirty: bool,
+    /// Elements Apply would change; `None` while the draft does not read.
+    pub elements: Option<u64>,
+    /// Project families to choose from.
+    pub families: Vec<String>,
 }
 
 const KINDS: [Kind; 9] = [
@@ -242,7 +264,28 @@ impl Draft {
             types,
             tab: 0,
             tables: f.tables.clone(),
+            asking: false,
+            fault: None,
+            fault_at: None,
+            mark: None,
+            pinned: None,
         }
+    }
+
+    /// Row and type of the refused cell while it still holds the refused text.
+    fn refused_cell(&self) -> Option<(usize, usize)> {
+        let (ty, param, text) = self.fault_at.as_ref()?;
+        let row = self.rows.iter().position(|r| r.name.trim() == param.as_str())?;
+        let col = self.types.iter().position(|t| t.0 == *ty)?;
+        (self.types[col].1.get(row)? == text).then_some((row, col))
+    }
+
+    /// Opens on the sizes of `ty`, where the family has any to type.
+    pub fn on_type(mut self, ty: Option<String>) -> Self {
+        self.mark = ty.filter(|t| self.types.iter().any(|x| x.0 == *t));
+        let sizes = self.rows.iter().any(|r| !r.instance && r.formula.trim().is_empty());
+        self.tab = usize::from(self.mark.is_some() && sizes);
+        self
     }
 }
 
@@ -553,7 +596,15 @@ fn check_value_l(ru: bool, kind: Kind, text: &str) -> Check {
 
 pub enum Outcome {
     Ok,
+    /// Apply, answered: the pinned elements too, or (`false`) without them.
+    Pinned(bool),
     Cancel,
+    /// Bring the library family into the project, keeping the draft.
+    Load,
+    /// Show another project family.
+    Switch(String),
+    /// Keep the project's family in My library.
+    Keep,
 }
 
 fn t(key: &'static str) -> &'static str {
@@ -566,6 +617,7 @@ pub fn window(
     th: &Theme,
     u: Units,
     d: &mut Draft,
+    st: &Status,
 ) -> Option<Outcome> {
     let ev = evaluate(d, u);
     let mut out = None;
@@ -580,6 +632,14 @@ pub fn window(
         .min_size([820.0, 300.0])
         .open(&mut open)
         .show(ctx, |ui| {
+            // another family only while nothing would be lost
+            if st.families.len() > 1 && !st.dirty {
+                let names: Vec<&str> = st.families.iter().map(String::as_str).collect();
+                let mut at = st.families.iter().position(|f| *f == d.family).unwrap_or(0);
+                if ddc_ui::widgets::field::in_row_named(&t("type_dialog.typedial.family"), || ddc_ui::widgets::field::dropdown(ui, th, "pe.family", &mut at, &names, Some(260.0))).changed() {
+                    out = st.families.get(at).cloned().map(Outcome::Switch);
+                }
+            }
             if let Some(i) = widgets::segmented(
                 ui,
                 th,
@@ -592,8 +652,10 @@ pub fn window(
                 d.tab = i;
             }
             ui.add_space(6.0);
+            let cycle = ev.cycle.as_ref().map(|c| format!("⚠ {}: {}", t("pe.circular_reference"), c.join(" → ")));
+            let note = cycle.as_ref().map_or(0.0, |m| kit::note_room(ui, m));
             egui::ScrollArea::vertical()
-                .max_height(ui.available_height() - 64.0)
+                .max_height(ui.available_height() - 6.0 - note - kit::footer_room(ui))
                 .kit_show(ui, |ui| {
                     if d.tab == 0 {
                         params_table(ui, th, d, &ev);
@@ -602,15 +664,8 @@ pub fn window(
                     }
                 });
             ui.add_space(6.0);
-            if let Some(c) = &ev.cycle {
-                ui.label(
-                    RichText::new(format!(
-                        "⚠ {}: {}",
-                        t("pe.circular_reference"),
-                        c.join(" → ")
-                    ))
-                    .color(th.c("error")),
-                );
+            if let Some(m) = cycle {
+                ui.label(RichText::new(m).color(th.c("error")));
             }
             let bad_sizes = d.types.iter().any(|(_, vals)| {
                 vals.iter()
@@ -618,13 +673,75 @@ pub fn window(
                     .any(|(v, r)| check_value(r.kind, v).is_err())
             });
             let blocked = ev.blocked() || bad_sizes;
+            // a refused cell carries the reason itself, and a changed one is not refused any more
+            let at_cell = d.fault_at.is_some() && (d.tab == 1 || d.refused_cell().is_none());
+            if let Some(why) = d.fault.as_ref().filter(|_| !at_cell) {
+                ui.label(RichText::new(why).color(th.c("error")));
+            }
+            let note = if !st.in_project {
+                t("pe.not_loaded")
+            } else if st.elements == Some(0) && st.dirty {
+                t("pe.no_elements")
+            } else {
+                t("pe.saved_where")
+            };
+            ui.horizontal_wrapped(|ui| {
+                if st.dirty {
+                    ui.label(RichText::new(t("pe.unsaved")).color(th.c("text.primary")).strong());
+                }
+                ui.label(RichText::new(note).color(th.c("text.secondary")));
+            });
             kit::dialog_footer(ui, |ui| {
                 let why = t("pe.fix_formula_errors_first");
-                if kit::primary_action_table(ui, "OK", blocked.then_some(why)) {
-                    out = Some(Outcome::Ok);
+                if d.asking {
+                    // the row runs right to left: the question reads first, Keep editing last
+                    if kit::secondary_button(ui, t("pe.keep")).clicked() {
+                        d.asking = false;
+                    }
+                    if kit::secondary_button(ui, t("pe.discard")).clicked() {
+                        out = Some(Outcome::Cancel);
+                    }
+                    ui.label(t("pe.discard_q"));
+                    return;
+                }
+                if let Some((n, others)) = d.pinned {
+                    let mut answer = None;
+                    if kit::secondary_button(ui, t("pe.cancel")).clicked() {
+                        d.pinned = None;
+                    }
+                    if others && kit::secondary_button(ui, t("fam_params.pinned_skip")).clicked() {
+                        answer = Some(false);
+                    }
+                    if kit::secondary_button(ui, t("fam_params.pinned_all")).clicked() {
+                        answer = Some(true);
+                    }
+                    ui.label(crate::tr_lang(crate::ui_lang_now(), "fam_params.pinned", &[("n", &n.to_string())]));
+                    if let Some(all) = answer {
+                        d.pinned = None;
+                        out = Some(Outcome::Pinned(all));
+                    }
+                    return;
+                }
+                let label = if !st.in_project {
+                    t("pe.load_first").to_string()
+                } else if let Some(n) = st.elements.filter(|n| *n > 0 && st.dirty) {
+                    crate::tr_lang(crate::ui_lang_now(), "pe.apply_n", &[("n", &n.to_string())])
+                } else {
+                    t("pe.apply").to_string()
+                };
+                if kit::primary_action_table(ui, &label, blocked.then_some(why)) {
+                    out = Some(if st.in_project { Outcome::Ok } else { Outcome::Load });
                 }
                 if kit::cancel_button(ui, t("pe.cancel")).clicked() {
-                    out = Some(Outcome::Cancel);
+                    if st.dirty {
+                        d.asking = true;
+                    } else {
+                        out = Some(Outcome::Cancel);
+                    }
+                }
+                // what is kept is what the project holds, so not over unsaved values
+                if st.in_project && !st.dirty && kit::secondary_button(ui, t("family_keep.keep")).clicked() {
+                    out = Some(Outcome::Keep);
                 }
                 if ui.button(t("pe.parameter")).clicked() {
                     let k = d.rows.len() + 1;
@@ -647,7 +764,11 @@ pub fn window(
             });
         });
     if !open {
-        out = Some(Outcome::Cancel);
+        if st.dirty {
+            d.asking = !d.asking;
+        } else {
+            out = Some(Outcome::Cancel);
+        }
     }
     out
 }
@@ -694,7 +815,7 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                     .map(|n| ui.painter().layout_no_wrap((*n).to_owned(), th.font(Role::Body), th.sem().text_primary).size().x)
                     .fold(0.0, f32::max);
                 let w = Some((widest + 2.0 * ddc_ui::theme::space::XL).max(90.0));
-                if ddc_ui::widgets::field::dropdown(ui, th, ("c.kind", i), &mut sel, &names, w)
+                if ddc_ui::widgets::field::in_row_named(&t("pe.kind"), || ddc_ui::widgets::field::dropdown(ui, th, ("c.kind", i), &mut sel, &names, w))
                     .changed()
                 {
                     r.kind = KINDS[sel];
@@ -715,21 +836,16 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                     };
                     ui.label(RichText::new(shown).color(th.c("text.disabled")));
                 } else {
-                    let bad = ev.value[i].is_err();
-                    let resp = widgets::TextField::new(&mut r.value)
-                        .id_salt(("c.value", i))
-                        .labelled_by(egui::Id::new("c.params.value"), t("pe.value"))
-                        .width(110.0)
-                        .error(bad)
-                        .show(ui, th)
-                        .response;
-                    if let Check::Err { msg, .. } = &ev.value[i] {
-                        resp.on_hover_text(msg.clone());
-                    }
+                    let why = match &ev.value[i] {
+                        Check::Err { msg, .. } => Some(msg.as_str()),
+                        _ => None,
+                    };
+                    let label = (egui::Id::new("c.params.value"), t("pe.value"));
+                    told_field(ui, th, &mut r.value, (("c.value", i), 110.0), label, "", why);
                 }
                 // the last column gives way where longer words widen the ones before it
                 let formula_w = ui.available_width().clamp(160.0, 260.0);
-                widgets::formula::formula(
+                let f = widgets::formula::formula(
                     ui,
                     th,
                     ("c.f", i),
@@ -737,12 +853,51 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                     formula_w,
                     &ev.formula[i],
                 );
+                let label = t("pe.formula");
+                f.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &label));
+                crate::ui_kit::track_field(ui, &f, &mut r.formula);
                 ui.end_row();
             }
         });
 }
 
+/// A field of (id, width) with the reason `why` its text is refused right under it. The id is
+/// its own: the field keeps the focus when the reason comes and goes.
+fn told_field(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    buf: &mut String,
+    (id, width): (impl std::hash::Hash, f32),
+    label: (egui::Id, &str),
+    hint: &str,
+    why: Option<&str>,
+) {
+    let field = |ui: &mut egui::Ui| {
+        widgets::TextField::new(buf)
+            .id(egui::Id::new(id))
+            .labelled_by(label.0, label.1)
+            .hint(hint)
+            .width(width)
+            .error(why.is_some())
+            .error_text(why.unwrap_or_default())
+            .show(ui, th);
+    };
+    let Some(why) = why else {
+        return field(ui);
+    };
+    kit::column(ui, |ui| {
+        ui.set_max_width(width);
+        field(ui);
+        ui.label(RichText::new(why).font(th.font(Role::Caption)).color(th.c("error")));
+    });
+}
+
 fn sizes_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft) {
+    let refused = d.refused_cell();
+    let fault = d.fault.clone().unwrap_or_default();
+    let mark = d.mark.as_ref().and_then(|m| d.types.iter().position(|t| t.0 == *m));
+    let mut order: Vec<usize> = (0..d.types.len()).collect();
+    order.sort_by_key(|k| Some(*k) != mark);
     let type_rows: Vec<usize> = (0..d.rows.len())
         .filter(|&i| !d.rows[i].instance && d.rows[i].formula.trim().is_empty())
         .collect();
@@ -757,7 +912,9 @@ fn sizes_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft) {
                     .font(th.font(Role::Label))
                     .color(th.c("text.secondary")),
             );
-            for (name, _) in &d.types {
+            for &k in &order {
+                let name = &d.types[k].0;
+                let name = if Some(k) == mark { format!("● {name}") } else { name.clone() };
                 ui.label(RichText::new(name).font(th.font(Role::BodyStrong)));
             }
             ui.end_row();
@@ -768,19 +925,18 @@ fn sizes_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft) {
                     d.rows[i].value.clone(),
                 );
                 ui.label(&name);
-                for (k, (_, vals)) in d.types.iter_mut().enumerate() {
-                    let c = check_value(kind, &vals[i]);
-                    let r = widgets::TextField::new(&mut vals[i])
-                        .id_salt(("c.sz", i, k))
-                        .labelled_by(egui::Id::new(("c.sz.lbl", i)), &name)
-                        .hint(&def)
-                        .width(96.0)
-                        .error(c.is_err())
-                        .show(ui, th)
-                        .response;
-                    if let Check::Err { msg, .. } = c {
-                        r.on_hover_text(msg);
+                for &k in &order {
+                    let vals = &mut d.types[k].1;
+                    if vals.len() <= i {
+                        vals.resize(i + 1, String::new());
                     }
+                    let c = check_value(kind, &vals[i]);
+                    let why = match &c {
+                        Check::Err { msg, .. } => Some(msg.as_str()),
+                        _ => (refused == Some((i, k))).then_some(fault.as_str()),
+                    };
+                    let label = (egui::Id::new(("c.sz.lbl", i)), name.as_str());
+                    told_field(ui, th, &mut vals[i], (("c.sz", i, k), 96.0), label, &def, why);
                 }
                 ui.end_row();
             }
@@ -812,9 +968,15 @@ pub(crate) fn layout_probe(tab: usize) -> crate::layout_contract::Probe {
         types: vec![("D90".into(), cells("900mm", "2100mm")), ("D100".into(), cells("1m", ""))],
         tab,
         tables: vec![],
+        asking: false,
+        fault: None,
+        fault_at: None,
+        mark: None,
+        pinned: None,
     };
+    let st = Status { in_project: true, dirty: true, elements: Some(12), families: vec![] };
     crate::layout_contract::probe("param_editor", |ctx| {
-        let _ = window(ctx, &th, Units::Metric, &mut d);
+        let _ = window(ctx, &th, Units::Metric, &mut d, &st);
     })
 }
 

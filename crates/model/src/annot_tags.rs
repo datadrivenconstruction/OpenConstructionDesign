@@ -15,7 +15,7 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use super::{refs_text, Ctx, DimKind, DimRef, DimSpec, P};
 use crate::ops::Inv;
-use crate::{Error, Model};
+use crate::{AnnoView, Error, Model};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum TagHost {
@@ -48,7 +48,7 @@ impl TagHost {
         };
         format!("H {k} {}", self.id())
     }
-    fn parse(s: &str) -> Option<Self> {
+    pub(crate) fn parse(s: &str) -> Option<Self> {
         let v: Vec<&str> = s.split(' ').collect();
         let [h, k, id] = v[..] else { return None };
         if h != "H" {
@@ -89,7 +89,7 @@ pub struct TagText {
     pub mark: String,
     pub name: String,
     pub area: Option<f64>,
-    /// Floor finish id of a room, filled by `Model::plan_view` like its untagged `RoomTag`.
+    /// Floor finish id of a room: where the tag's type shows it, and for every tag of `Model::plan_view`.
     pub finish: Option<String>,
     /// Lines of the tag's type ([`TagText::typed_lines`]); None: the built-in text.
     pub rows: Option<Vec<Vec<TagCell>>>,
@@ -124,7 +124,10 @@ struct HostInfo {
     anchor: V2,
     normal: V2,
     along: V2,
+    /// The wall of an opening.
+    wall: Option<i64>,
     /// Side of the wall normal that faces outside (+1 / -1), 0 when the wall has no exterior face.
+    /// Set only by [`host_to_place`]: it takes the footprints of the whole level.
     outward: f64,
     text: TagText,
 }
@@ -188,7 +191,8 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 anchor: p,
                 normal: n,
                 along: d,
-                outward: exterior_side(cx, level, wall)?,
+                wall: Some(wall),
+                outward: 0.0,
                 text: TagText {
                     mark: match mark_of(db, id)? {
                         m if m.is_empty() => crate::keynotes::keynote_code(db, "opening", id)?.unwrap_or_default(),
@@ -218,6 +222,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 anchor: p,
                 normal: n,
                 along: d,
+                wall: None,
                 outward: 0.0,
                 text: TagText {
                     mark: crate::keynotes::keynote_code(db, "wall", id)?.unwrap_or(name),
@@ -247,6 +252,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 level,
                 anchor: v2(x, y),
                 normal: v2(0.0, 1.0),
+                wall: None,
                 outward: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
@@ -274,6 +280,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 level,
                 anchor: v2(wx.unwrap_or(x), wy.unwrap_or(y)),
                 normal: v2(0.0, 1.0),
+                wall: None,
                 outward: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
@@ -283,6 +290,17 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
             })
         }
     })
+}
+
+/// [`host_info`] with the side that faces outside, for a tag that is about to get a place.
+fn host_to_place(cx: &mut Ctx, fronts: &mut Fronts, h: TagHost) -> Result<Option<HostInfo>, Error> {
+    let Some(mut info) = host_info(cx, h)? else {
+        return Ok(None);
+    };
+    if let Some(w) = info.wall {
+        info.outward = exterior_side(cx, fronts, info.level, w)?;
+    }
+    Ok(Some(info))
 }
 
 /// Text height of a tag without a text style, mm on paper.
@@ -303,6 +321,12 @@ pub fn tag_size(cat: TagCat, t: &TagText) -> (f64, f64) {
         }
         _ => (0.16 * chars(&t.mark) + 0.35, 0.42),
     }
+}
+
+/// How much larger than at 1:100 a tag stands on the plan or section `view`: its text has one
+/// height on paper, so at 1:200 it covers twice as much. The screen never draws it smaller.
+pub(super) fn paper_k(m: &Model, view: AnnoView) -> Result<f64, Error> {
+    Ok((m.anno_scale(view)? / 100.0).max(1.0))
 }
 
 /// The segment intersects the rectangle [lo, hi] (Liang-Barsky).
@@ -335,14 +359,15 @@ fn seg_hits(a: V2, b: V2, lo: V2, hi: V2) -> bool {
 }
 
 /// Layout obstacles of a level: wall axes with half-thickness.
-fn wall_segs(cx: &mut Ctx, level: i64) -> Result<Vec<(V2, V2, f64)>, Error> {
-    let ids: Vec<i64> = {
+fn wall_segs(cx: &mut Ctx, level: i64, through: &BTreeSet<TagHost>) -> Result<Vec<(V2, V2, f64)>, Error> {
+    let mut ids: Vec<i64> = {
         let mut st = cx.db.prepare("SELECT id FROM wall WHERE level=?1")?;
         let v = st
             .query_map([level], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
         v
     };
+    ids.extend(through.iter().filter(|h| matches!(h, TagHost::Wall(_))).map(|h| h.id()));
     let mut out = vec![];
     for id in ids {
         if let Some(w) = cx.wall(id)? {
@@ -378,10 +403,15 @@ fn near_cands(info: &HostInfo, w: f64, h: f64) -> Vec<V2> {
             }
             v
         }
-        TagCat::Wall => [1.0, -1.0]
-            .into_iter()
-            .flat_map(|s| [0.0, 1.2, -1.2].map(|a| n * (0.45 * s) + d * a))
-            .collect(),
+        TagCat::Wall => {
+            // half of the box across the wall: a long name beside an upright wall stands clear of it
+            let k = (n.x.abs() * w + n.y.abs() * h) / 2.0 + 0.24;
+            [k, k + 0.25]
+                .into_iter()
+                .flat_map(|k| [k, -k])
+                .flat_map(|k| [0.0, 1.2, -1.2].map(|a| n * k + d * a))
+                .collect()
+        }
         TagCat::Room => vec![
             v2(0.0, 0.0),
             v2(0.0, -0.7),
@@ -396,10 +426,15 @@ fn near_cands(info: &HostInfo, w: f64, h: f64) -> Vec<V2> {
 }
 
 /// Placement without overlaps: the first candidate clear of placed tags and walls; with none
-/// near, a far place with a leader (the third value: a leader is needed).
-fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
+/// near, a far place (the third value). `close`: a tag that gets no leader rather crosses a wall
+/// line beside its host than stands far from it.
+fn auto_offset(info: &HostInfo, obs: &bins::Obstacles, close: bool, k: f64) -> (P, (V2, V2), bool) {
     let (w, h) = tag_size(info.cat, &info.text);
-    let cands = near_cands(info, w, h);
+    let (w, h) = (w * k, h * k);
+    let mut cands = near_cands(info, w, h);
+    if matches!(info.cat, TagCat::Room | TagCat::Comp) {
+        cands.iter_mut().for_each(|o| *o = *o * k);
+    }
     let rect = |o: V2| {
         let c = info.anchor + o;
         (c - v2(w / 2.0, h / 2.0), c + v2(w / 2.0, h / 2.0))
@@ -413,10 +448,11 @@ fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
         let (lo, hi) = rect(o);
         clear(o) && obs.clear_of_walls(lo, hi, &mut buf.borrow_mut())
     };
-    if let Some(o) = cands.iter().copied().find(|&o| free(o)) {
+    let near = cands.iter().copied().find(|&o| free(o));
+    if let Some(o) = near.or_else(|| cands.iter().copied().find(|&o| close && clear(o))) {
         return ((o.x, o.y), rect(o), false);
     }
-    // no near place: rings further out, with a leader; first clear of walls, then of tags only
+    // no near place: rings further out; first clear of walls, then of tags only
     let ring = far_ring(info, w, h);
     let o = ring
         .iter()
@@ -520,7 +556,7 @@ fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             let named: Vec<(&str, &mut i64)> = match &mut r {
                 D::Point(_) => vec![],
                 D::OpeningEdge { opening, .. } => vec![("opening", opening)],
-                D::GridAt { grid, wall } => vec![("grid", grid), ("wall", wall)],
+                D::GridAt { grid, wall, .. } => vec![("grid", grid), ("wall", wall)],
                 D::WallEnd { wall, .. } | D::AxisEnd { wall, .. } | D::AxisLine { wall } => vec![("wall", wall)],
                 D::ArcFace { wall, .. } | D::WallLevel { wall, .. } => vec![("wall", wall)],
             };
@@ -536,27 +572,7 @@ fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             db.execute("UPDATE dim SET refs=?1 WHERE id=?2", params![refs.join(";"), id])?;
         }
     }
-    // what a saved 3D view hides
-    let views: Vec<i64> = db
-        .prepare_cached("SELECT id FROM view_def WHERE kind=?1")?
-        .query_map([crate::views3d::VIEW3D_KIND], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    for view in views {
-        // a view that does not read must not stop a deletion
-        let Ok(Some(mut spec)) = crate::views3d::read_spec(db, view) else { continue };
-        let before = spec.hidden.len();
-        let mut kept = Vec::with_capacity(before);
-        for (table, id) in std::mem::take(&mut spec.hidden) {
-            if id <= 0 || !crate::topics::is_element_table(&table) || there(&table, id)? {
-                kept.push((table, id));
-            }
-        }
-        if kept.len() != before {
-            spec.hidden = kept;
-            inv = inv.then(crate::views3d::spec_inv(db, view)?);
-            crate::views3d::write_spec(db, view, &spec)?;
-        }
-    }
+    inv = crate::measure::let_go(db, inv)?;
     let listed = "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1";
     if !db.prepare_cached(listed)?.exists(["issue_elem"])? {
         return Ok(inv);
@@ -707,54 +723,65 @@ fn hosts(db: &Connection, level: i64, cats: &[TagCat]) -> Result<Vec<TagHost>, E
 
 /// Layout of new level tags on top of existing ones; None for a host means it does not exist.
 fn plan_tags(
-    db: &Connection,
+    m: &Model,
     level: i64,
     new: &[TagHost],
     leader: bool,
 ) -> Result<Vec<TagSpec>, Error> {
-    plan_tags_without(db, level, new, leader, &BTreeSet::new())
+    plan_tags_without(m, level, new, leader, &BTreeSet::new())
 }
 
 /// [`plan_tags`] where the tags `skip` do not count as obstacles (they are being placed again).
 fn plan_tags_without(
-    db: &Connection,
+    m: &Model,
     level: i64,
     new: &[TagHost],
     leader: bool,
     skip: &BTreeSet<i64>,
 ) -> Result<Vec<TagSpec>, Error> {
+    let db = &m.db;
+    let through = m.tag_hosts_through(level)?;
     let mut cx = Ctx {
         db,
         walls: BTreeMap::new(),
     };
-    let types = tag_types::Types::load(db)?;
+    let mut types = tag_types::Types::load(db)?;
+    let rows = tag_rows(db, Some(level))?;
+    types.expect(rows.iter().map(|(id, s)| (*id, s.host)), new);
     let mut again: BTreeMap<TagHost, i64> = BTreeMap::new();
-    let mut obs = bins::Obstacles::new(wall_segs(&mut cx, level)?);
-    for (id, s) in tag_rows(db, Some(level))? {
+    let named: BTreeSet<TagHost> = rows.iter().map(|r| r.1.host).chain(new.iter().copied()).collect();
+    let k = paper_k(m, AnnoView::Plan(level))?;
+    let mut obs = bins::Obstacles::new(wall_segs(&mut cx, level, &through)?);
+    for (id, s) in rows {
         if skip.contains(&id) {
             again.insert(s.host, id);
             continue;
         }
-        if let Some(mut i) = host_info(&mut cx, s.host)? {
+        if let Some(mut i) = host_info(&mut cx, s.host)?.filter(|i| i.level == level || through.contains(&s.host)) {
             types.fill(&mut cx, s.host, types.of_tag(id), &mut i)?;
             let (w, h) = tag_size(i.cat, &i.text);
-            let c = i.anchor + v2(s.offset.0, s.offset.1);
-            obs.add_box((c - v2(w / 2.0, h / 2.0), c + v2(w / 2.0, h / 2.0)));
+            let (c, half) = (i.anchor + v2(s.offset.0, s.offset.1), v2(w, h) * (k / 2.0));
+            obs.add_box((c - half, c + half));
         }
     }
+    room_names(db, level, &named, k, &mut obs)?;
     let mut out = vec![];
+    let mut fronts = Fronts::default();
     for &h in new {
-        let mut info = host_info(&mut cx, h)?
+        let mut info = host_to_place(&mut cx, &mut fronts, h)?
             .ok_or_else(|| Error::Invalid(format!("tag: no such {} {}", h.table(), h.id())))?;
         let ty = match again.get(&h) {
             Some(id) => types.of_tag(*id),
             None => types.default_of(info.cat),
         };
         types.fill(&mut cx, h, ty, &mut info)?;
-        let (off, b, far) = auto_offset(&info, &obs);
+        // a tag put back where the program wants it may stand far off; a new one without "leader"
+        // only when nothing near is free, and a tag far off has a leader in any case
+        let may_lead = leader || again.contains_key(&h);
+        let (off, b, far) = auto_offset(&info, &obs, !may_lead, k);
         obs.add_box(b);
         out.push(TagSpec {
-            level: info.level,
+            level: if through.contains(&h) { level } else { info.level },
             host: h,
             offset: off,
             leader: leader || far,
@@ -763,20 +790,60 @@ fn plan_tags_without(
     Ok(out)
 }
 
+/// The names the plan writes in rooms are obstacles too, but for the rooms a tag names (`named`).
+fn room_names(db: &Connection, level: i64, named: &BTreeSet<TagHost>, k: f64, obs: &mut bins::Obstacles) -> Result<(), Error> {
+    let mut st = db.prepare_cached("SELECT id, name, number, px, py FROM room WHERE level=?1 ORDER BY id")?;
+    let rows: Vec<(i64, TagText, V2)> = st
+        .query_map([level], |r| {
+            let text = TagText { name: r.get(1)?, mark: r.get(2)?, ..Default::default() };
+            Ok((r.get(0)?, text, v2(r.get(3)?, r.get(4)?)))
+        })?
+        .collect::<Result<_, _>>()?;
+    for (id, text, at) in rows {
+        if !named.contains(&TagHost::Room(id)) {
+            let (w, h) = tag_size(TagCat::Room, &text);
+            let half = v2(w, h) * (k / 2.0);
+            obs.add_box((at - half, at + half));
+        }
+    }
+    Ok(())
+}
+
+/// Which walls stand at the outside, for many walls of a level: the footprints of the level are
+/// read once and each wall is looked at once. Lives as long as the [`Ctx`] it is used with.
+#[derive(Default)]
+pub(super) struct Fronts {
+    feet: BTreeMap<i64, Vec<(i64, Vec<V2>)>>,
+    known: BTreeMap<(i64, i64), Option<u8>>,
+}
+
 /// Exterior face of a straight wall: a ray outward from the face midpoint hits no other walls.
-pub(super) fn exterior_face(cx: &mut Ctx, level: i64, id: i64) -> Result<u8, Error> {
-    Ok(exterior_face_of(cx, level, id)?.unwrap_or(1))
+pub(super) fn exterior_face(cx: &mut Ctx, fronts: &mut Fronts, level: i64, id: i64) -> Result<u8, Error> {
+    Ok(exterior_face_of(cx, fronts, level, id)?.unwrap_or(1))
 }
 
 /// Side of the wall's left normal that faces outside: +1 / -1; 0 when neither face is exterior.
-fn exterior_side(cx: &mut Ctx, level: i64, id: i64) -> Result<f64, Error> {
-    let Some(face) = exterior_face_of(cx, level, id)? else {
+fn exterior_side(cx: &mut Ctx, fronts: &mut Fronts, level: i64, id: i64) -> Result<f64, Error> {
+    let Some(face) = exterior_face_of(cx, fronts, level, id)? else {
         return Ok(0.0);
     };
     Ok(cx.wall(id)?.map_or(0.0, |w| if w.face(face) >= w.face(1 - face) { 1.0 } else { -1.0 }))
 }
 
-fn exterior_face_of(cx: &mut Ctx, level: i64, id: i64) -> Result<Option<u8>, Error> {
+fn exterior_face_of(cx: &mut Ctx, fronts: &mut Fronts, level: i64, id: i64) -> Result<Option<u8>, Error> {
+    if let Some(face) = fronts.known.get(&(level, id)) {
+        return Ok(*face);
+    }
+    if !fronts.feet.contains_key(&level) {
+        fronts.feet.insert(level, feet_of(cx, level)?);
+    }
+    let face = free_face(cx, &fronts.feet[&level], id)?;
+    fronts.known.insert((level, id), face);
+    Ok(face)
+}
+
+/// Footprints of the walls of a level, by wall.
+fn feet_of(cx: &mut Ctx, level: i64) -> Result<Vec<(i64, Vec<V2>)>, Error> {
     let ids: Vec<i64> = {
         let mut st = cx.db.prepare("SELECT id FROM wall WHERE level=?1")?;
         let v = st
@@ -785,15 +852,20 @@ fn exterior_face_of(cx: &mut Ctx, level: i64, id: i64) -> Result<Option<u8>, Err
         v
     };
     let mut feet = vec![];
-    for &o in ids.iter().filter(|&&o| o != id) {
+    for o in ids {
         if let Some(w) = cx.wall(o)? {
             let (o0, o1, l) = (w.face(0), w.face(1), w.len());
             let n = if w.arc.is_some() { 16 } else { 1 };
             let mut ring: Vec<V2> = (0..=n).map(|k| w.at(l * k as f64 / n as f64, o0)).collect();
             ring.extend((0..=n).rev().map(|k| w.at(l * k as f64 / n as f64, o1)));
-            feet.push(ring);
+            feet.push((o, ring));
         }
     }
+    Ok(feet)
+}
+
+/// The face of wall `id` with none of the other footprints in front of its middle.
+fn free_face(cx: &mut Ctx, feet: &[(i64, Vec<V2>)], id: i64) -> Result<Option<u8>, Error> {
     let Some(w) = cx.wall(id)? else {
         return Ok(None);
     };
@@ -802,7 +874,7 @@ fn exterior_face_of(cx: &mut Ctx, level: i64, id: i64) -> Result<Option<u8>, Err
         let (m, oth) = (w.at(l / 2.0, w.face(face)), w.at(l / 2.0, w.face(1 - face)));
         let d = m - oth;
         let n = d * (1.0 / d.len().max(1e-12));
-        if feet.iter().all(|f| !dim::ray_hits(m + n * 1e-4, n, f, 0.0)) {
+        if feet.iter().all(|(o, f)| *o == id || !dim::ray_hits(m + n * 1e-4, n, f, 0.0)) {
             return Ok(Some(face));
         }
     }
@@ -838,21 +910,33 @@ impl Model {
 
     /// Tag an element on click: the position is the first free spot next to the host.
     pub fn tag_element(&mut self, level: i64, host: TagHost, leader: bool) -> Result<i64, Error> {
-        let specs = plan_tags(&self.db, level, &[host], leader)?;
+        let specs = plan_tags(self, level, &[host], leader)?;
         Ok(self.add_tags(&specs)?[0])
     }
 
-    /// Hosts of categories `cats` on the level that have no tag.
+    /// Walls of lower levels that the plan of `level` cuts, with their doors and windows: they
+    /// can be tagged on this plan too.
+    pub fn tag_hosts_through(&self, level: i64) -> Result<BTreeSet<TagHost>, Error> {
+        let prims = self.walls_through(level, self.plan_view_range(level).cut)?;
+        let host = |p| match crate::view_gfx::prim_ref(p)? {
+            ("wall", id) => Some(TagHost::Wall(id)),
+            ("opening", id) => Some(TagHost::Opening(id)),
+            _ => None,
+        };
+        Ok(prims.iter().filter_map(host).collect())
+    }
+
+    /// Hosts of categories `cats` the plan of the level shows that have no tag on it.
     pub fn untagged(&self, level: i64, cats: &[TagCat]) -> Result<Vec<TagHost>, Error> {
-        let have: BTreeSet<TagHost> = tag_rows(&self.db, None)?
-            .into_iter()
-            .filter(|(_, s)| s.level != tag_views::NO_LEVEL)
-            .map(|(_, s)| s.host)
-            .collect();
-        Ok(hosts(&self.db, level, cats)?
-            .into_iter()
-            .filter(|h| !have.contains(h))
-            .collect())
+        let have: BTreeSet<TagHost> = tag_rows(&self.db, Some(level))?.into_iter().map(|(_, s)| s.host).collect();
+        let mut out = hosts(&self.db, level, cats)?;
+        for h in self.tag_hosts_through(level)? {
+            if tag_types::cat_of(&self.db, h)?.is_some_and(|c| cats.contains(&c)) {
+                out.push(h);
+            }
+        }
+        out.retain(|h| !have.contains(h));
+        Ok(out)
     }
 
     /// "Tag all": every untagged host of the categories, without overlaps, in one operation.
@@ -866,7 +950,7 @@ impl Model {
         if new.is_empty() {
             return Ok(vec![]);
         }
-        let specs = plan_tags(&self.db, level, &new, leader)?;
+        let specs = plan_tags(self, level, &new, leader)?;
         self.add_tags(&specs)
     }
 
@@ -964,10 +1048,21 @@ impl Model {
         };
         let mut out = vec![];
         let extra = hand::extras(&self.db, level)?;
-        let types = tag_types::Types::load(&self.db)?;
-        for (id, spec) in tag_rows(&self.db, Some(level))? {
-            // a host moved to another level does not drag along a tag belonging to another view
-            if let Some(mut i) = host_info(&mut cx, spec.host)?.filter(|i| i.level == level) {
+        let mut types = tag_types::Types::load(&self.db)?;
+        let rows = tag_rows(&self.db, Some(level))?;
+        types.expect(rows.iter().map(|(id, s)| (*id, s.host)), &[]);
+        let mut through: Option<BTreeSet<TagHost>> = None;
+        for (id, spec) in rows {
+            if let Some(mut i) = host_info(&mut cx, spec.host)? {
+                // the tag stays on its plan and shows while the plan shows the host
+                if i.level != level {
+                    if through.is_none() {
+                        through = Some(self.tag_hosts_through(level)?);
+                    }
+                    if !through.as_ref().is_some_and(|t| t.contains(&spec.host)) {
+                        continue;
+                    }
+                }
                 types.fill(&mut cx, spec.host, types.of_tag(id), &mut i)?;
                 let head = i.anchor + v2(spec.offset.0, spec.offset.1);
                 out.push(Tag {
@@ -985,6 +1080,16 @@ impl Model {
                         .and_then(|e| e.1)
                         .map(|o| (i.anchor.x + o.0, i.anchor.y + o.1)),
                 });
+            }
+        }
+        // read only when a type shows it
+        let says = |t: &Tag| t.text.rows.iter().flatten().flatten().any(|c| c.val == TagVal::Finish);
+        if out.iter().any(says) {
+            let finishes = self.plan_room_finishes(level);
+            for t in &mut out {
+                if let (true, TagHost::Room(id)) = (says(t), t.spec.host) {
+                    t.text.finish = finishes.get(&id).cloned();
+                }
             }
         }
         Ok(out)
@@ -1298,6 +1403,7 @@ fn wall_specs(db: &Connection, level: i64, walls: &[i64]) -> Result<Vec<DimSpec>
         v
     };
     let mut out = vec![];
+    let mut fronts = Fronts::default();
     for &wid in walls {
         let Some(w) = cx.wall(wid)? else { continue };
         if w.arc.is_some() || w.len() < 1e-6 {
@@ -1305,7 +1411,7 @@ fn wall_specs(db: &Connection, level: i64, walls: &[i64]) -> Result<Vec<DimSpec>
         }
         let (a, b) = (v2(w.a.0, w.a.1), v2(w.b.0, w.b.1));
         let dir = (b - a) * (1.0 / (b - a).len());
-        let face = exterior_face(&mut cx, level, wid)?;
+        let face = exterior_face(&mut cx, &mut fronts, level, wid)?;
         let w = cx.wall(wid)?.expect("wall cached");
         // outward is left of the axis when this face is left of the opposite one
         let side = if w.face(face) >= w.face(1 - face) {
@@ -1347,8 +1453,8 @@ fn wall_specs(db: &Connection, level: i64, walls: &[i64]) -> Result<Vec<DimSpec>
                         refs: vec![pts[i].0, pts[j].0, base],
                         dir: (dir.x, dir.y),
                         side,
-                        offset: 0.7 + 0.6 * tier as f64,
-                        tier: -1,
+                        offset: 0.0,
+                        tier,
                         auto: false,
                     });
                 }
@@ -1378,7 +1484,7 @@ fn wall_specs(db: &Connection, level: i64, walls: &[i64]) -> Result<Vec<DimSpec>
         let len = cx.wall(wid)?.map_or(0.0, |w| w.len());
         let mut grefs = vec![];
         for &g in &grids {
-            let r = DimRef::GridAt { grid: g, wall: wid };
+            let r = DimRef::GridAt { grid: g, wall: wid, side: 0 };
             if let Some((_, t, _)) = cx.point(&r)? {
                 if t > -1e-6 && t < len + 1e-6 {
                     grefs.push(r);

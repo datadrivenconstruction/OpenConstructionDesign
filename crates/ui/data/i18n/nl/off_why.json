@@ -21,10 +21,12 @@
  "off_why.no_undo": "Er is niets om ongedaan te maken",
  "off_why.no_redo": "Er is niets om opnieuw te doen",
  "off_why.no_other": "Er is geen ander type ter vervanging",
- "off_why.no_level_above": "Er is geen niveau erboven",
+ "off_why.no_level_above": "Er is geen verdieping erboven",
  "off_why.no_value": "Deze operator heeft geen waarde",
  "off_why.in_use": "Wordt gebruikt",
  "off_why.unsaved": "Sla eerst op",
  "off_why.read_end": "Lees eerst de tekst tot het einde",
- "off_why.read_width": "Maak het venster breder om de hele tekst te zien"
+ "off_why.read_width": "Maak het venster breder om de hele tekst te zien",
+ "off_why.no_sheet": "Open eerst een blad",
+ "off_why.no_set": "Er is nog geen bladenset"
 }

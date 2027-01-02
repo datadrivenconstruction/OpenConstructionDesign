@@ -1,11 +1,21 @@
 {
- "cmd.view.sheet_duplicate": "दृश्यों सहित शीट की प्रतिलिपि",
+ "cmd.view.sheet_duplicate": "व्यू सहित शीट की प्रतिलिपि",
  "cmd.view.sheet_duplicate_title": "शीट की प्रतिलिपि (केवल टाइटल ब्लॉक)",
- "sheets.dup.menu_views": "दृश्यों सहित प्रतिलिपि",
+ "sheets.dup.menu_views": "व्यू सहित प्रतिलिपि",
  "sheets.dup.menu_title": "प्रतिलिपि, केवल टाइटल ब्लॉक",
- "sheets.dup.done": "{src} से शीट {number} बनी: {views} दृश्य, {sched} शेड्यूल और लीजेंड। रिवीज़न कॉपी नहीं होते; शीट अभी जारी नहीं हुई है।",
+ "sheets.dup.done": "{src} से शीट {number} बनी: {views} व्यू, {sched} शेड्यूल और लीजेंड। रिवीज़न कॉपी नहीं होते; शीट अभी जारी नहीं हुई है।",
  "sheets.dup.none": "प्रतिलिपि के लिए शीट खोलें",
  "sheets.dup.copy": "कॉपी",
- "cmd.view.sheet_duplicate.short": "दृश्यों सहित प्रतिलिपि",
- "cmd.view.sheet_duplicate_title.short": "टाइटल ब्लॉक की प्रतिलिपि"
+ "cmd.view.sheet_duplicate.short": "व्यू सहित प्रतिलिपि",
+ "cmd.view.sheet_duplicate_title.short": "टाइटल ब्लॉक की प्रतिलिपि",
+ "sheets.move.to": "शीट पर ले जाएँ",
+ "sheets.move.done": "शीट {number} पर ले जाया गया",
+ "sheets.overlap": "शीट {number}: खाली जगह नहीं है, यह मौजूद सामग्री पर चढ़ता है",
+ "sheets.split.sheets": "नई शीटों पर ले जाएँ",
+ "sheets.rev.also": "इस रिवीज़न वाली अन्य शीटें जिनमें भी नाम बदलेगा: {n}",
+ "sheets.rev.renamed": "{n} शीटों पर रिवीज़न का नाम बदला गया। यदि यह पहले ही भेजा जा चुका है तो पूर्ववत करें।",
+ "sheets.rev.left": "बिना बदलाव, वहाँ बाद का रिवीज़न है: {sheets}।",
+ "sheets.rev.shared": "{sheets} के साथ साझा दृश्य पर बादल अपना चिह्न रखता है: उस शीट पर इसी चिह्न का अपना संशोधन है।",
+ "sheets.print.markups": "खुले मार्कअप",
+ "sheets.print.levels_missing": "किसी शीट पर इनका प्लान नहीं है: {levels}"
 }

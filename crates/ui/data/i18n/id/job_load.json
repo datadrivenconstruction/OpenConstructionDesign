@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Membaca file",
  "job.stage.check": "Memeriksa proyek",
+ "job.stage.requant": "Menghitung ulang kuantitas",
  "job.stage.done": "Selesai",
  "job.kind.wall": "Dinding",
  "job.kind.opening": "Pintu dan jendela",

@@ -73,7 +73,7 @@
  "draw_quality.cat.ceiling": "Plafonds",
  "draw_quality.cat.stair": "Escaliers",
  "draw_quality.cat.railing": "Garde-corps",
- "draw_quality.cat.mep_run": "Réseaux MEP",
+ "draw_quality.cat.mep_run": "Tronçons MEP",
  "draw_quality.cat.comp": "Composants",
  "draw_quality.cat.shaft": "Gaines",
  "draw_quality.unit.m": "m",

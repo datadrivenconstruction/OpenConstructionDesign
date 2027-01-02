@@ -7,7 +7,7 @@
  "browser.place": "Розмістити на аркуші",
  "sheets.tab": "Аркуш · {number} {name}",
  "sheets.err.no_number": "Номер аркуша порожній",
- "sheets.err.not_created": "аркуш не створено",
+ "sheets.err.not_created": "аркуш не створено. Повторіть; якщо це станеться знову, повідомте через «Довідку».",
  "sheets.default_set": "Випуск",
  "sheets.default_name": "Аркуш",
  "sheets.print.none": "немає аркушів для друку",

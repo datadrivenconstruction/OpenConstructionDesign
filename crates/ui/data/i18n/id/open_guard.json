@@ -6,6 +6,6 @@
  "open_guard.locate": "Cari",
  "open_guard.mem_low": "Memori rendah: anggaran mesh dipotong separuh dan pembangunan level-of-detail dijeda",
  "open_guard.mem_low_short": "Memori rendah: pembangunan level-of-detail dijeda sampai memori tersedia",
- "open_guard.no_window": "Jendela proyek tersebut tidak dapat ditemukan",
+ "open_guard.no_window": "Jendela proyek tersebut tidak dapat ditemukan. Beralih ke sana dari bilah tugas.",
  "open_guard.switch_window": "Pindah ke jendela itu"
 }

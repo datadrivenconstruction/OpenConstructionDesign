@@ -53,7 +53,7 @@
  "issues.issue.created": "Nagawa ang isyu: {title}",
  "issues.issue.open": "Bukas",
  "issues.issue.exists": "Naihain na ito bilang isyu #{id}.",
- "issues.issue.elems_gone": "Walang naka-link na elemento ang umiiral sa model na ito.",
+ "issues.issue.elems_gone": "Walang naka-link na elemento ang umiiral sa model na ito. Tiyaking ito ang tamang proyekto.",
  "issues.bcf.import_title": "I-import ang BCF",
  "issues.bcf.export_title": "I-export ang BCF",
  "issues.bcf.imported": "Na-import ang {n} isyu ({created} bago, {updated} na-update). Naitugma ang mga elemento: {matched}, hindi nakita: {unmatched}.",

@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Aucun script pour l'instant",
  "view_cmds.scripts.empty_hint": "Un script est un fichier de modifications (enveloppe JSON). Ajoutez-en un avec Ajouter un script ; il est copié dans ce dossier.",
  "view_cmds.scripts.pick": "Choisissez un script dans la liste",
- "view_cmds.scripts.blocked": "Ce script ne peut pas être lu",
+ "view_cmds.scripts.blocked": "Ce script ne peut pas être lu. Choisissez un autre script.",
  "view_cmds.scripts.unreadable": "Script non lu : {e}",
  "view_cmds.scripts.group": "{title} : {n} opérations",
  "view_cmds.scripts.counts": "crée {new}, modifie {changed}, supprime {deleted}",

@@ -20,6 +20,7 @@
  "project.locked_save.body": "”{name}” on auki toisessa OpenConstructionDesign -ikkunassa, joten sitä ei voi kirjoittaa. Sulje se siellä tai valitse toinen nimi.",
  "project.newer.title": "Tiedosto uudemmasta versiosta",
  "project.newer.body": "Tämän projektin on tallentanut uudempi OpenConstructionDesign -versio (muoto {found}, tämä versio lukee enintään {supported}). Päivitä ohjelma avataksesi sen. Tiedostoa ei muutettu.",
+ "project.newer.page": "Tämän tiedoston on tallentanut uudempi versio. Avaa se lataamalla sivu uudelleen. Tiedostoa ei muutettu.",
  "project.damaged.title": "Tiedosto on vioittunut",
  "project.damaged.body": "Projektia ei voitu lukea: {detail}. Tiedostoa ei muutettu.",
  "project.damaged.prev": "Aiempi kopio: {name}, tallennettu {date}. Se avautuu vain luku -tilassa; Tallenna pyytää uutta nimeä.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Poistetaanko valitut versiot pysyvästi? Valittu: {n}. Paina painiketta uudelleen.",
  "project.kept_review.empty": "Säilytettyjä versioita ei ole.",
  "project.kept_review.done": "Säilytettyjä versioita poistettu: {n}. Yhä jäljellä, koska käytössä tai muuttunut: {left}.",
- "project.values_withdrawn": "Arvoa ei enää toimiteta mukana: {fields}. Syötä omat arvosi kohdassa Suunnitteluarvot."
+ "project.values_withdrawn": "Arvoa ei enää toimiteta mukana: {fields}. Syötä omat arvosi kohdassa Suunnitteluarvot.",
+ "project.rooms_not_counted": "Eivät ole mukana pinta-aloissa nimensä vuoksi: {names}, yhteensä {area}. Versiot 2.1.5 asti laskivat ne mukaan. Lisää nimeen sana, jotta huone lasketaan."
 }

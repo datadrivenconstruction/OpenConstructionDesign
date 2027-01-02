@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "הארגומנט הזה אינו נעול למישור: אין מה לשחרר.",
+ "fe.ref.unresolved": "המיקום של המישור {name} אינו ידוע: תקנו קודם את המשפחה. דבר לא שונה.",
  "cmd.mgr.family_editor": "עורך משפחות",
  "cmd.mgr.family_new": "משפחה חדשה",
  "cmd.mgr.family_flex": "משפחת Flex",

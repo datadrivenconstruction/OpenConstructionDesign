@@ -759,6 +759,31 @@ impl Stair {
         out
     }
 
+    /// The steps as lines: both edges of every flight, the front of each tread across it, the
+    /// rings of the landings and the winders.
+    pub fn wire(&self) -> Vec<Vec<V3>> {
+        let mut out = vec![];
+        for f in &self.flights {
+            let at = |u: f64, w: f64, z: f64| {
+                let p = f.start + f.dir * u + f.right() * w;
+                v3(p.x, p.y, z)
+            };
+            let z = |i: usize| f.z0 + self.riser * i as f64;
+            for w in [0.0, f.width] {
+                let step = |i: usize| (self.tread * i as f64, z(i), z(i + 1));
+                out.push((0..f.risers).map(step).flat_map(|(u, a, b)| [at(u, w, a), at(u, w, b)]).collect());
+            }
+            for i in 0..f.risers {
+                let u = self.tread * i as f64;
+                out.push(vec![at(u, 0.0, z(i + 1)), at(u, f.width, z(i + 1))]);
+            }
+        }
+        for l in self.landings.iter().chain(&self.winders) {
+            out.push(l.ring.iter().chain(l.ring.first()).map(|p| v3(p.x, p.y, l.top)).collect());
+        }
+        out
+    }
+
     /// Railing paths (left, right): the edge paths, and for a spiral its core and outer edges.
     pub fn rail_paths(&self) -> [Vec<V3>; 2] {
         match self.shape {
@@ -833,6 +858,9 @@ impl Stair {
 
     /// Plan view for cut elevation `cut_z`.
     pub fn plan(&self, cut_z: f64) -> StairPlan {
+        if let Shape::Spiral { radius, core, turn } = self.shape {
+            return self.spiral_plan(cut_z, radius, core, turn);
+        }
         let (r, t) = (self.riser, self.tread);
         let mut p = StairPlan::default();
         let mut walk: Vec<V2> = vec![];
@@ -892,16 +920,73 @@ impl Stair {
                 walk = path;
             }
         }
-        if walk.len() >= 2 {
-            let (a, b) = (walk[walk.len() - 2], walk[walk.len() - 1]);
-            let d = (b - a) * (1.0 / (b - a).len().max(1e-12));
-            let n = v2(-d.y, d.x);
-            let h = (t * 0.6).min(0.25);
-            p.head = Some([b - d * h + n * (h * 0.4), b, b - d * h - n * (h * 0.4)]);
-        }
+        p.head = arrow_head(&walk, t);
         p.arrow = walk;
         p
     }
+
+    /// A spiral has no flights: a riser line per tread, the arrow along the walk line. Treads
+    /// hidden by those a full turn away are left out.
+    fn spiral_plan(&self, cut_z: f64, radius: f64, core: f64, turn: f64) -> StairPlan {
+        use std::f64::consts::TAU;
+        let mut p = StairPlan::default();
+        let (Some(c), Some(&first)) = (self.spiral_center(), self.winders.first().and_then(|l| l.ring.first())) else {
+            return p;
+        };
+        let n = self.winders.len();
+        let theta = turn / n as f64;
+        let a0 = (first - c).y.atan2((first - c).x);
+        let at = |a: f64, rad: f64| c + v2((a0 + a).cos(), (a0 + a).sin()) * rad;
+        let arc = |from: f64, to: f64, rad: f64| -> Vec<V2> {
+            let k = ((to - from).abs() / (TAU / 48.0)).ceil().max(1.0) as usize;
+            (0..=k).map(|i| at(from + (to - from) * i as f64 / k as f64, rad)).collect()
+        };
+        p.outline = if turn >= TAU - 1e-9 {
+            [radius, core].iter().map(|&r| arc(0.0, TAU, r)[1..].to_vec()).collect()
+        } else {
+            let mut ring = arc(0.0, turn, radius);
+            ring.extend(arc(turn, 0.0, core));
+            vec![ring]
+        };
+        let cut = self.winders.iter().position(|l| l.top > cut_z + 1e-9);
+        for (i, l) in self.winders.iter().enumerate() {
+            let a = theta * i as f64;
+            let hidden = match cut {
+                Some(k) => i >= k && a >= TAU - 1e-9,
+                None => a < turn - TAU - 1e-9,
+            };
+            if hidden {
+                continue;
+            }
+            let seg = (at(a, core), at(a, radius));
+            if l.top <= cut_z + 1e-9 {
+                p.below.push(seg);
+            } else {
+                p.above.push(seg);
+            }
+        }
+        let walk = (core + radius) / 2.0;
+        let end = match cut {
+            Some(k) => {
+                let a = theta * k as f64;
+                p.cut = Some([at(a, core), at(a + theta * 0.75, walk), at(a + theta, radius)]);
+                a + theta * 0.5
+            }
+            None => turn,
+        };
+        // short of a whole turn, so that its two ends stay apart
+        p.arrow = arc((end - TAU * 0.9).max(0.0), end, walk);
+        p.head = arrow_head(&p.arrow, self.tread);
+        p
+    }
+}
+
+fn arrow_head(walk: &[V2], tread: f64) -> Option<[V2; 3]> {
+    let [.., a, b] = walk[..] else { return None };
+    let d = (b - a) * (1.0 / (b - a).len().max(1e-12));
+    let n = v2(-d.y, d.x);
+    let h = (tread * 0.6).min(0.25);
+    Some([b - d * h + n * (h * 0.4), b, b - d * h - n * (h * 0.4)])
 }
 
 /// Stair plan: outlines, riser lines below/above the cut, break line, arrow.
@@ -1501,6 +1586,23 @@ mod tests {
         }
     }
 
+    /// 17 risers: two edges of 34 points and 17 tread fronts, from the floor to 3 m, 16 treads long.
+    #[test]
+    fn the_wire_of_a_stair_goes_step_by_step_to_the_top() {
+        let mut d = def(Shape::Straight);
+        d.tread = Some(0.28);
+        let w = d.layout().unwrap().wire();
+        assert_eq!((w.len(), w[0].len(), w[2].len()), (19, 34, 2));
+        let (a, b, c) = (w[0][0], w[0][2], w[0][33]);
+        assert!((a.x, a.z) == (0.0, 0.0) && (b.x - 0.28).abs() < 1e-9 && (b.z - 3.0 / 17.0).abs() < 1e-9);
+        assert!((c.x - 4.48).abs() < 1e-9 && (c.z - 3.0).abs() < 1e-9, "{c:?}");
+        // an L adds the ring of its landing, closed
+        d.shape = Shape::L { left: true, first: Some(9) };
+        let w = d.layout().unwrap().wire();
+        assert_eq!(w.len(), 2 * 2 + 17 + 1);
+        assert!(w[21].len() == 5 && w[21].iter().all(|p| (p.z - 9.0 * 3.0 / 17.0).abs() < 1e-9));
+    }
+
     #[test]
     fn straight_3000_gives_17_risers() {
         let s = def(Shape::Straight).layout().unwrap();
@@ -1661,6 +1763,30 @@ mod tests {
         d.height = 2.8;
         d.max_riser = 0.2;
         assert!(matches!(d.layout(), Err(StairError::Input(_))));
+    }
+
+    #[test]
+    fn a_spiral_is_drawn_in_plan() {
+        let mut d = def(Shape::Spiral {
+            radius: 1.4,
+            core: 0.1,
+            turn: std::f64::consts::TAU,
+        });
+        d.height = 2.8;
+        d.max_riser = 0.18;
+        d.base_z = 0.0;
+        d.angle = 0.0;
+        let s = d.layout().unwrap();
+        let p = s.plan(1.2);
+        assert_eq!(p.outline.len(), 2, "outer circle and core");
+        assert_eq!((p.below.len(), p.above.len()), (6, 10), "one riser line per tread");
+        let c = d.origin;
+        assert!(p.below.iter().chain(&p.above).all(|(a, b)| ((*a - c).len() - 0.1).abs() < 1e-9 && ((*b - c).len() - 1.4).abs() < 1e-9));
+        assert!(p.cut.is_some() && p.head.is_some());
+        assert!(p.arrow.len() > 2 && p.arrow.iter().all(|q| ((*q - c).len() - 0.75).abs() < 1e-9));
+        let whole = s.plan(10.0);
+        assert_eq!((whole.below.len(), whole.above.len()), (16, 0));
+        assert!(whole.cut.is_none() && whole.head.is_some());
     }
 
     #[test]

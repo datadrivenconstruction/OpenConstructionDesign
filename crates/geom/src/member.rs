@@ -1036,6 +1036,11 @@ impl Member {
             .fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.z), b.max(p.z)))
     }
 
+    /// Lowest and highest point of the axis of a straight member.
+    pub fn rise(&self) -> Option<(f64, f64)> {
+        self.line().map(|(a, b, _)| (a.z.min(b.z), a.z.max(b.z)))
+    }
+
     /// Horizontal section of a column at height z (plan polygon); None if not a column or out of range.
     pub fn plan_section(&self, z: f64) -> Option<Vec<V2>> {
         let (a, b, _) = self.line()?;

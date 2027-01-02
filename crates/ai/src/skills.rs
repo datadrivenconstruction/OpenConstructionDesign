@@ -112,8 +112,8 @@ mod tests {
     #[test]
     fn guides_name_only_tools_that_exist() {
         for s in SKILLS {
-            for word in s.text.split('`').skip(1).step_by(2) {
-                let name = word.split([' ', ':']).next().unwrap_or("");
+            for quoted in s.text.split('`').skip(1).step_by(2) {
+                let name = quoted.split([' ', ':']).next().unwrap_or("");
                 let snake =
                     name.contains('_') && name.chars().all(|c| c.is_ascii_lowercase() || c == '_');
                 if snake || name == "clash" {
@@ -125,6 +125,14 @@ mod tests {
                 }
             }
         }
+        // `request_apply` takes no arguments: a guide must not ask for one
+        let asks = crate::mcp::tools::find(crate::mcp::tools::REQUEST_APPLY).unwrap();
+        assert!(crate::mcp::tools::validate(asks.name, &serde_json::json!({"note": "x"})).is_err());
+        // the title and reason of a write are taken off where a tool has none
+        assert_eq!(crate::mcp::tools::validate(asks.name, &serde_json::json!({"title": "x"})), Ok(()));
+        assert!(SKILLS
+            .iter()
+            .all(|s| !s.text.contains("`request_apply` with")));
     }
 
     #[test]

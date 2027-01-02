@@ -104,7 +104,8 @@ impl OrbitCamera {
             let depth = self.ortho_depth();
             return Mat4::orthographic_rh(-w, w, -h, h, 2.0 * depth, 0.0);
         }
-        let near = (self.distance * 0.002).max(0.005);
+        // capped: with a target far away what stands before the eye is still drawn
+        let near = (self.distance * 0.002).clamp(0.005, 0.05);
         Mat4::perspective_infinite_reverse_rh(self.fov_y, aspect.max(1e-3), near)
     }
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
@@ -319,6 +320,18 @@ mod tests {
         let r = c.ray(ndc.x, ndc.y, 1.3);
         let t = (p - r.origin).length();
         assert!(close(r.at(t), p, 1e-3));
+    }
+
+    #[test]
+    fn what_stands_before_the_eye_is_drawn_however_far_the_target_is() {
+        for distance in [0.05, 1.0, 100.0, 2000.0, 50_000.0] {
+            let c = OrbitCamera { distance, target: Vec3::ZERO, ..Default::default() };
+            for depth in [0.3, 5.0] {
+                let p = c.view().inverse().transform_point3(Vec3::new(0.0, 0.0, -depth));
+                let z = c.project(p, 1.5).z;
+                assert!(z > 0.0 && z < 1.0, "target at {distance} m, a point {depth} m before the eye: {z}");
+            }
+        }
     }
 
     #[test]

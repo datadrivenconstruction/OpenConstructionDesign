@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "في الانتظار خلف المهمة الجارية: {n}",
- "import_queue.queue_full": "قائمة الانتظار ممتلئة، ولم تُضَف {n} ملفات",
+ "import_queue.queue_full": "قائمة الانتظار ممتلئة، ولم تُضَف {n} ملفات. أضف الباقي بعد استيراد هذه.",
  "import_queue.changed": "تم تحديث {name} بعد إنشاء هذا المشروع. فُتح المشروع السابق.",
  "import_queue.import_again": "استيراد مرة أخرى",
  "import_queue.kept": "يُحتفظ بالاستيراد المكتمل",

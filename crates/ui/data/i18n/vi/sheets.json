@@ -7,7 +7,7 @@
  "browser.place": "Đặt lên bản vẽ",
  "sheets.tab": "Bản vẽ · {number} {name}",
  "sheets.err.no_number": "Số bản vẽ đang trống",
- "sheets.err.not_created": "chưa tạo được bản vẽ",
+ "sheets.err.not_created": "chưa tạo được bản vẽ. Thử lại; nếu lặp lại, hãy báo cáo từ mục Trợ giúp.",
  "sheets.default_set": "Phát hành",
  "sheets.default_name": "Bản vẽ",
  "sheets.print.none": "không có bản vẽ để in",

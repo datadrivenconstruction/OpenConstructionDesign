@@ -24,7 +24,8 @@ pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT 
     ext_upto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(tbl, id));";
 
 /// Tables of linked elements the row journal (`phases::TRACKED`) does not cover.
-pub(crate) const UNTRACKED: [&str; 7] = ["mesh", "grid", "room_sep", "zone", "mep_system", "solid", "mass"];
+pub(crate) const UNTRACKED: [&str; 8] =
+    ["mesh", "grid", "room_sep", "zone", "mep_system", "solid", "mass", "measure"];
 
 impl crate::Model {
     /// Which element holds the number `id` of `table` now: a kept reference compares it, so it

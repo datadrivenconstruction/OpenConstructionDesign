@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: Diese Kategorie ist in der Ansicht ausgeblendet, neue Elemente sind daher nicht zu sehen. Blenden Sie sie in den Sichtbarkeitseinstellungen der Ansicht ein.",
  "cmd_noeffect.isolated": "{name}: Die Ansicht zeigt nur isolierte Elemente, neue sind daher nicht zu sehen. Setzen Sie zuerst das temporäre Ausblenden zurück.",
  "cmd_noeffect.filtered": "Nicht ausgewählt: Der Auswahlfilter überspringt diese Kategorie. Ändern Sie den Filter in der Statusleiste.",
- "cmd_noeffect.skip_pinned": "Nicht ausgewählt: Das Element ist fixiert. Erlauben Sie in der Statusleiste die Auswahl fixierter Elemente."
+ "cmd_noeffect.skip_pinned": "Nicht ausgewählt: Das Element ist fixiert. Erlauben Sie in der Statusleiste die Auswahl fixierter Elemente.",
+ "cmd_noeffect.wall_of_level": "Diese Wand gehört zum Geschoss {level}: Ein weiterer Klick darauf öffnet dieses Geschoss"
 }

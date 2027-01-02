@@ -340,6 +340,46 @@ fn split_at_point_keeps_door_on_right_and_rebinds_dims() {
 }
 
 #[test]
+fn dimensions_keep_their_number_when_a_wall_is_split() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let (sin, cos) = 30f64.to_radians().sin_cos();
+    let o = f.wall((6.0, 0.0), (6.0 + 4.0 * cos, 4.0 * sin));
+    let arc = crate::WallSpec { a: (0.0, 10.0), b: (6.0, 10.0), level: f.lv, base_offset: 0.0, height: 3.0, wall_type: f.wt, offset0: None };
+    let arc = f.m.add_arc_wall(&arc, 0.8).unwrap();
+    let dim = |f: &mut Fx, kind, refs| {
+        let s = DimSpec { level: f.lv, kind, refs, dir: (0.0, 0.0), side: 1.0, offset: 1.0, tier: 0, auto: false };
+        f.m.add_dim(&s).unwrap()
+    };
+    let corner = dim(&mut f, DimKind::Angular, vec![DimRef::AxisLine { wall: w }, DimRef::AxisLine { wall: o }]);
+    let ends = [1, 0].map(|end| DimRef::WallEnd { wall: arc, face: 0, end });
+    let there = dim(&mut f, DimKind::ArcLength, vec![ends[1], ends[0]]);
+    let back = dim(&mut f, DimKind::ArcLength, ends.to_vec());
+    let grid = f.m.add_grid(&crate::GridSpec::line("1", (5.0, -1.0), (5.0, 9.0))).unwrap();
+    let to_grid = dim(&mut f, DimKind::Linear, vec![DimRef::AxisEnd { wall: w, end: 0 }, DimRef::GridAt { grid, wall: w, side: 0 }]);
+    let read = |f: &Fx, id: i64| {
+        let a = f.m.dims(f.lv).unwrap().into_iter().find(|a| a.id == id).unwrap();
+        assert!(!a.orphan, "dimension {id} lost its walls");
+        a.geom.value()
+    };
+    close(read(&f, corner), 150.0);
+    let long = read(&f, there);
+    close(read(&f, back), long);
+    let h0 = db_hash(&f.m);
+    let parts = f.m.divide_wall(w, 3).unwrap();
+    close(read(&f, corner), 150.0);
+    close(read(&f, to_grid), 5.0);
+    let at = f.m.dims(f.lv).unwrap().into_iter().find(|a| a.id == to_grid).unwrap().spec.refs[1];
+    assert_eq!(at, DimRef::GridAt { grid, wall: parts[2], side: 0 }, "the axis is on the part it crosses");
+    f.m.divide_wall(arc, 3).unwrap();
+    close(read(&f, there), long);
+    close(read(&f, back), long);
+    f.m.undo().unwrap();
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h0);
+}
+
+#[test]
 fn offset_and_align() {
     let mut f = fx();
     let w = f.wall((0.0, 0.0), (5.0, 0.0));
@@ -957,6 +997,50 @@ fn a_rising_copy_refuses_a_lone_door_and_lifts_by_offset_without_a_level() {
     assert_eq!(level_of(&f, c), (f.lv, 3.0));
 }
 
+/// A rise of 0.5 m at 1:12 is a run of 6 m, on the ground and 3 m up.
+#[test]
+fn a_ramp_without_a_top_level_keeps_its_rise_when_copied_up() {
+    let mut f = fx();
+    let mut s = crate::RampSpec::new(f.lv, None, vec![(0.0, 0.0), (6.0, 0.0)]);
+    s.top_offset = 0.5;
+    let r = f.m.add_ramp(&s).unwrap();
+    let before = db_hash(&f.m);
+    let made = f.m.copy_elements_z(&[Target::Ramp(r)], &[(0.0, 0.0, 3.0)]).unwrap();
+    let [Target::Ramp(n)] = made[..] else { panic!("{made:?}") };
+    let c = f.m.ramp(n).unwrap();
+    assert_eq!((c.level, c.base_offset, c.top_offset), (f.lv, 3.0, 0.5));
+    let q = f.m.ramp_qty(n).unwrap();
+    assert!((q.rise - 0.5).abs() < 1e-9 && (q.run - 6.0).abs() < 1e-9, "{q:?}");
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
+
+/// No level 1.5 m up: the stair gains offsets, a railing on it follows, a drawn one rises itself.
+#[test]
+fn railings_go_up_with_a_stair_where_no_level_is() {
+    use crate::{RailingHost, RailingSpec, StairSpec};
+    let mut f = fx();
+    let up = f.m.add_level("L2", 3.0).unwrap();
+    let st = f.m.add_stair(&StairSpec::straight(f.lv, up, (0.0, 0.0), 0.0)).unwrap();
+    let on = f.m.add_railing(&RailingSpec::new(f.lv, RailingHost::Stair { stair: st, side: 0 })).unwrap();
+    let path = vec![(0.0, 5.0, 0.0), (2.0, 5.0, 0.25)];
+    let free = f.m.add_railing(&RailingSpec::new(f.lv, RailingHost::Path(path))).unwrap();
+    let before = db_hash(&f.m);
+    let all = [Target::Stair(st), Target::Railing(on), Target::Railing(free)];
+    f.m.copy_elements_z(&all, &[(0.0, 10.0, 1.5)]).unwrap();
+    let new: Vec<i64> = f.m.railings(f.lv).unwrap().into_iter().filter(|r| *r != on && *r != free).collect();
+    assert_eq!(new.len(), 2);
+    for (o, n) in [on, free].into_iter().zip(new) {
+        let (a, b) = (f.m.railing_geom(o).unwrap().path, f.m.railing_geom(n).unwrap().path);
+        assert_eq!(a.len(), b.len());
+        for (p, q) in a.iter().zip(&b) {
+            assert!((q.z - p.z - 1.5).abs() < 1e-9 && (q.y - p.y - 10.0).abs() < 1e-9, "{p:?} {q:?}");
+        }
+    }
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
+
 fn one_f(f: &Fx, sql: &str, id: i64) -> f64 {
     f.m.sql().query_row(sql, [id], |r| r.get(0)).unwrap()
 }
@@ -1203,6 +1287,63 @@ fn an_opening_slides_along_its_arc_wall() {
 }
 
 #[test]
+fn a_component_on_an_arc_wall_moves_along_it() {
+    use std::f64::consts::PI;
+    let mut f = fx();
+    // half circle r = 5 about the origin, counter-clockwise from (5, 0)
+    let w = f.wall((5.0, 0.0), (-5.0, 0.0));
+    f.m.set_wall_bulge(w, 1.0).unwrap();
+    let l = 5.0 * PI;
+    let c = hosted(&f, w, l / 4.0);
+    let off = |f: &Fx| -> f64 { f.m.sql().query_row("SELECT y FROM comp WHERE id=?1", [c], |r| r.get(0)).unwrap() };
+    let h = db_hash(&f.m);
+    let q = 5.0 * 0.5f64.sqrt();
+    // from 45 degrees to 1 m inside the top of the arc
+    f.m.move_elements(&[Target::Component(c)], (-q, 4.0 - q)).unwrap();
+    assert_eq!(comp_at(&f, c).0, w);
+    close(comp_at(&f, c).1, l / 2.0);
+    close(off(&f), 1.0);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h, "one undo step");
+    // past the wall end, or to the centre, where no place is nearest
+    let e = f.m.move_elements(&[Target::Component(c)], (5.0 - q, -1.0 - q)).unwrap_err();
+    assert_eq!(e.to_string(), ModifyError::OffWall(w).to_string());
+    assert!(f.m.move_elements(&[Target::Component(c)], (-q, -q)).is_err());
+    assert_eq!(db_hash(&f.m), h);
+}
+
+#[test]
+fn moving_a_wall_of_two_storeys_drags_the_partitions_of_both() {
+    let mut f = fx();
+    let ground = f.lv;
+    let tall = f
+        .m
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: ground, base_offset: 0.0, height: 6.0, wall_type: f.wt, offset0: None })
+        .unwrap();
+    let low = f.wall((3.0, 0.0), (3.0, 4.0));
+    let up = f.m.add_level("L2", 3.0).unwrap();
+    f.lv = up;
+    let high = f.wall((4.0, 0.0), (4.0, 4.0));
+    let d = f.door(high, 2.0);
+    // this one stands on the upper level's own wall, which stays
+    let own = f.wall((5.5, 0.0), (8.0, 0.0));
+    let on_own = f.wall((7.0, 0.0), (7.0, 4.0));
+    f.lv = f.m.add_level("L3", 6.0).unwrap();
+    let roof = f.wall((4.0, 0.0), (4.0, 4.0));
+    let h = db_hash(&f.m);
+    f.m.move_elements(&[Target::Wall(tall)], (0.0, -1.0)).unwrap();
+    closep(f.axis(low).0, (3.0, -1.0));
+    closep(f.axis(high).0, (4.0, -1.0));
+    closep(f.axis(high).1, (4.0, 4.0));
+    close(f.along(d).1, 3.0);
+    closep(f.axis(own).0, (5.5, 0.0));
+    closep(f.axis(on_own).0, (7.0, 0.0));
+    closep(f.axis(roof).0, (4.0, 0.0));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h, "one undo step");
+}
+
+#[test]
 fn a_refused_lift_names_the_host_to_lift() {
     use crate::{Anchor, BraceSpec, ColumnSpec, MemberHost};
     let mut f = fx();
@@ -1302,6 +1443,157 @@ fn lift_raises_every_kind_with_a_height_and_undo_restores() {
     let h = db_hash(&f.m);
     assert!(f.m.lift_elements(&[Target::Wall(w), Target::RoomSep(sep)], 0.4).is_err());
     assert_eq!(db_hash(&f.m), h);
+}
+
+/// The height of a fitting counts from its wall or floor: lifted or copied up with it, it keeps
+/// its place on the host.
+#[test]
+fn fittings_rise_once_with_their_host() {
+    use crate::{CompHost, CompSpec};
+    let family = |host: &str| {
+        format!(
+            "family Box_{host}\ncategory furniture\nhost {host}\nparam H length type 200mm\n\
+             extrude Body rect(0, 0, 100mm, 100mm) z(0, H)\ntype \"Small\" H=200mm\n"
+        )
+    };
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 1.0), (6.0, 1.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let mut put = |word: &str, host: CompHost, z: f64| {
+        let id = f.m.load_family(&family(word)).unwrap();
+        let ctype = f.m.comp_types(id).unwrap()[0].0;
+        let mut s = CompSpec::at(f.lv, ctype, 2.0, if word == "wall" { 0.1 } else { 2.0 });
+        s.host = host;
+        s.at.2 = z;
+        f.m.add_component(&s).unwrap()
+    };
+    let lamp = put("wall", CompHost::Wall(w), 1.5);
+    let chair = put("face", CompHost::Floor(slab), 0.25);
+    let z = |m: &Model, id: i64| m.component(id).unwrap().at.2;
+    let h = db_hash(&f.m);
+    let hosts = [Target::Wall(w), Target::Slab(slab)];
+    let all = [hosts[0], hosts[1], Target::Component(lamp), Target::Component(chair)];
+    for ts in [&hosts[..], &all[..]] {
+        f.m.lift_elements(ts, 0.4).unwrap();
+        close(z(&f.m, lamp), 1.5);
+        close(z(&f.m, chair), 0.25);
+        f.m.undo().unwrap();
+        assert_eq!(db_hash(&f.m), h);
+        // no level at 1.5 m: the copies gain the offset
+        let made = f.m.copy_elements_z(ts, &[(0.0, 10.0, 1.5)]).unwrap();
+        assert!(made.iter().any(|t| matches!(t, Target::Wall(_))));
+        let mut st = f.m.sql().prepare("SELECT z FROM comp WHERE id NOT IN (?1,?2) ORDER BY z").unwrap();
+        let got: Vec<f64> = st.query_map([lamp, chair], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        drop(st);
+        assert!(got.iter().all(|z| (z - 1.5).abs() < 1e-9 || (z - 0.25).abs() < 1e-9), "{got:?}");
+        assert!(got.iter().any(|z| (z - 1.5).abs() < 1e-9), "the lamp is copied with its wall");
+        f.m.undo().unwrap();
+        assert_eq!(db_hash(&f.m), h);
+    }
+    // alone it goes up its host
+    f.m.lift_elements(&[Target::Component(lamp), Target::Component(chair)], 0.4).unwrap();
+    close(z(&f.m, lamp), 1.9);
+    close(z(&f.m, chair), 0.65);
+}
+
+/// A floor with a chair on it.
+fn floor_and_chair(f: &mut Fx) -> (i64, i64) {
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 1.0), (6.0, 1.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let text = "family Chair\ncategory furniture\nhost face\nparam H length type 200mm\n\
+                extrude Body rect(0, 0, 100mm, 100mm) z(0, H)\ntype \"Small\" H=200mm\n";
+    let family = f.m.load_family(text).unwrap();
+    let ctype = f.m.comp_types(family).unwrap()[0].0;
+    let mut s = crate::CompSpec::at(f.lv, ctype, 2.0, 2.0);
+    s.host = crate::CompHost::Floor(slab);
+    s.at.2 = 0.25;
+    (slab, f.m.add_component(&s).unwrap())
+}
+
+#[test]
+fn a_chair_copied_with_its_floor_stands_on_the_copy() {
+    let mut f = fx();
+    f.m.add_level("L2", 3.0).unwrap();
+    let (slab, chair) = floor_and_chair(&mut f);
+    let h = db_hash(&f.m);
+    let chair_of = |made: &[Target]| made.iter().find_map(|t| if let Target::Component(c) = t { Some(*c) } else { None }).unwrap();
+    for v in [(0.0, 10.0, 0.0), (0.0, 0.0, 1.5), (0.0, 0.0, 3.0)] {
+        let made = f.m.copy_elements_z(&[Target::Slab(slab), Target::Component(chair)], &[v]).unwrap();
+        let c = f.m.component(chair_of(&made)).unwrap();
+        let crate::CompHost::Floor(on) = c.host else { panic!("{:?}", c.host) };
+        assert!(on != slab && made.contains(&Target::Slab(on)), "{v:?}: on the copied floor");
+        close(c.at.2, 0.25);
+        f.m.undo().unwrap();
+        assert_eq!(db_hash(&f.m), h);
+    }
+    // the floor stays: the copy goes up from it, level above or not
+    let made = f.m.copy_elements_z(&[Target::Component(chair)], &[(0.0, 0.0, 3.0)]).unwrap();
+    close(f.m.component(chair_of(&made)).unwrap().at.2, 3.25);
+}
+
+#[test]
+fn what_goes_along_is_named_before_the_move_as_the_move_places_it() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (8.0, 0.0));
+    let e = f.wall((8.0, 0.0), (8.0, 6.0));
+    let door = f.door(w, 2.0);
+    let b = girder(&mut f, (3.0, 0.0), (3.0, 5.0), 3.0);
+    let h = db_hash(&f.m);
+    let along = f.m.goes_with(&[Target::Wall(w)], 400).unwrap().at((0.0, -1.0, 0.0)).unwrap();
+    assert_eq!(db_hash(&f.m), h, "nothing written");
+    let mut named: Vec<Target> = along.iter().map(|a| a.target).collect();
+    named.sort_by_key(|t| format!("{t:?}"));
+    assert_eq!(named, [Target::Beam(b), Target::Opening(door), Target::Wall(e)]);
+    let of = |t: Target| along.iter().find(|a| a.target == t).unwrap();
+    let to = |t: Target, p: P| {
+        let d = of(t).shift(p);
+        (p.0 + d.0, p.1 + d.1)
+    };
+    f.m.move_elements(&[Target::Wall(w)], (0.0, -1.0)).unwrap();
+    closep(f.axis(e).0, to(Target::Wall(e), (8.0, 0.0)));
+    closep(f.axis(e).1, to(Target::Wall(e), (8.0, 6.0)));
+    let now = f.m.beam(b).unwrap();
+    closep((now.a.0, now.a.1), to(Target::Beam(b), (3.0, 0.0)));
+    closep((now.b.0, now.b.1), to(Target::Beam(b), (3.0, 5.0)));
+    closep(of(Target::Opening(door)).shift((2.0, 0.0)), (0.0, -1.0));
+}
+
+#[test]
+fn the_limit_takes_what_goes_along_in_a_fixed_order_and_counts_the_rest() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (8.0, 0.0));
+    let e = f.wall((8.0, 0.0), (8.0, 6.0));
+    f.door(w, 2.0);
+    let b = girder(&mut f, (3.0, 0.0), (3.0, 5.0), 3.0);
+    for (max, left, named) in [
+        (0, 3, vec![]),
+        (1, 2, vec![Target::Wall(e)]),
+        (2, 1, vec![Target::Wall(e), Target::Beam(b)]),
+    ] {
+        let with = f.m.goes_with(&[Target::Wall(w)], max).unwrap();
+        let got: Vec<Target> = with.at((0.0, -1.0, 0.0)).unwrap().iter().map(|a| a.target).collect();
+        assert_eq!((with.left, got), (left, named));
+    }
+}
+
+#[test]
+fn a_lifted_floor_names_the_walls_that_stand_on_it() {
+    let mut f = fx();
+    let (slab, chair) = floor_and_chair(&mut f);
+    let w = f.wall((1.0, 2.0), (5.0, 2.0));
+    let along = f.m.goes_with(&[Target::Slab(slab)], 400).unwrap().at((0.0, 0.0, 0.5)).unwrap();
+    let foot = |t: Target| along.iter().find(|a| a.target == t).map(|a| (a.rise, a.foot));
+    assert_eq!(foot(Target::Wall(w)), Some((0.0, 0.5)), "the foot rises, the top stays");
+    assert_eq!(foot(Target::Component(chair)), Some((0.5, 0.0)));
+    let high = f.m.goes_with(&[Target::Slab(slab)], 400).unwrap().at((0.0, 0.0, 3.5)).unwrap();
+    assert!(high.iter().all(|a| a.target != Target::Wall(w)), "no height left: the wall stays");
+    // onto a level of its own the floor goes alone, as a copy to a level does
+    f.m.add_level("L2", 0.5).unwrap();
+    let along = f.m.goes_with(&[Target::Slab(slab)], 400).unwrap().at((0.0, 0.0, 0.5)).unwrap();
+    assert!(along.iter().all(|a| a.target != Target::Wall(w)));
 }
 
 #[test]
@@ -1952,4 +2244,87 @@ fn the_end_index_finds_what_reading_every_wall_finds() {
         assert_eq!(ends.on(a, b), want);
     }
     assert!(found > 800, "the walls must touch for this to check anything: {found}");
+}
+
+#[test]
+fn aligning_a_wall_drags_what_is_joined_to_it() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let side = f.wall((6.0, 0.0), (6.0, 4.0));
+    let stem = f.wall((3.0, 0.0), (3.0, 4.0));
+    let (own, d) = (f.door(w, 1.0), f.door(stem, 2.0));
+    let h = db_hash(&f.m);
+    // the left face lies 0.1 m from the axis: on y = -1 it puts the axis on y = -1.1
+    f.m.align(AlignEdge::WallFace { wall: w, face: 0 }, (0.0, -1.0), (1.0, -1.0)).unwrap();
+    closep(f.axis(w).0, (0.0, -1.1));
+    closep(f.axis(w).1, (6.0, -1.1));
+    closep(f.axis(side).0, (6.0, -1.1));
+    closep(f.axis(side).1, (6.0, 4.0));
+    closep(f.axis(stem).0, (3.0, -1.1));
+    closep(f.axis(stem).1, (3.0, 4.0));
+    close(f.along(own).1, 1.0);
+    close(f.along(d).1, 3.1);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h, "one undo step");
+}
+
+/// The pinned beam stays on the old line and is named; one the slide would not touch is not.
+#[test]
+fn aligning_a_wall_names_the_pinned_beam_left_behind() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let held = girder(&mut f, (3.0, 0.0), (3.0, 5.0), 3.0);
+    f.m.pin(&[("beam", held)]).unwrap();
+    take_left_open();
+    f.m.align(AlignEdge::WallAxis(w), (0.0, -1.0), (1.0, -1.0)).unwrap();
+    assert_eq!(take_left_open(), vec![(held, Stayed::PinnedBeam)]);
+    assert_eq!(beam_axis(&f, held), ((3.0, 0.0), (3.0, 5.0)));
+    closep(f.axis(w).0, (0.0, -1.0));
+    f.m.undo().unwrap();
+    f.m.move_elements(&[Target::Wall(w)], (0.5, 0.0)).unwrap();
+    assert_eq!(take_left_open(), vec![]);
+}
+
+#[test]
+fn aligning_a_wall_names_the_curved_neighbour_left_open() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (4.0, 0.0));
+    let arc = f.wall((4.0, 0.0), (4.0, 3.0));
+    f.m.set_wall_bulge(arc, 0.3).unwrap();
+    take_left_open();
+    f.m.align(AlignEdge::WallAxis(w), (0.0, -1.0), (1.0, -1.0)).unwrap();
+    assert_eq!(take_left_open(), vec![(arc, Stayed::Curved)]);
+}
+
+#[test]
+fn a_dimension_copied_with_its_wall_and_grids_measures_the_copies() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let grid = |f: &mut Fx, name: &str, x: f64| f.m.add_grid(&crate::GridSpec::line(name, (x, -1.0), (x, 1.0))).unwrap();
+    let (g1, g2) = (grid(&mut f, "A", 1.0), grid(&mut f, "B", 4.0));
+    let refs = [g1, g2].map(|grid| DimRef::GridAt { grid, wall: w, side: 0 }).to_vec();
+    let dim = DimSpec { level: f.lv, kind: DimKind::Linear, refs, dir: (0.0, 0.0), side: 1.0, offset: 0.5, tier: 0, auto: false };
+    let d = f.m.add_dim(&dim).unwrap();
+    let ts = [Target::Wall(w), Target::Grid(g1), Target::Grid(g2), Target::Dim(d)];
+    let made = f.m.copy_elements(&ts, &[(0.0, 10.0)]).unwrap();
+    let [Target::Wall(nw), Target::Grid(n1), Target::Grid(n2), Target::Dim(nd)] = made[..] else { panic!("{made:?}") };
+    let refs: String = f.m.sql().query_row("SELECT refs FROM dim WHERE id=?1", [nd], |r| r.get(0)).unwrap();
+    assert_eq!(refs, format!("G {n1} {nw};G {n2} {nw}"));
+    let lens = |f: &Fx| -> Vec<f64> {
+        let dims = f.m.dims(f.lv).unwrap();
+        let mut v: Vec<f64> = dims
+            .iter()
+            .map(|d| match &d.geom {
+                crate::DimGeom::Linear(l) => (l.b - l.a).len(),
+                g => panic!("{g:?}"),
+            })
+            .collect();
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    // from x = 1 to x = 4; then the copy of the first grid stands at x = 1.5
+    assert!(lens(&f).iter().all(|l| (l - 3.0).abs() < 1e-9), "{:?}", lens(&f));
+    f.m.move_elements(&[Target::Grid(n1)], (0.5, 0.0)).unwrap();
+    let v = lens(&f);
+    assert!(v.len() == 2 && (v[0] - 2.5).abs() < 1e-9 && (v[1] - 3.0).abs() < 1e-9, "{v:?}");
 }

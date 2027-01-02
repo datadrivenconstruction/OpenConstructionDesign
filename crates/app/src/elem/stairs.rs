@@ -3,6 +3,7 @@
 //! Stairs and railings on the element path: plan outlines for selection, one-step delete of a
 //! mixed selection, and the properties panel. Rows live in `geom_props`.
 
+use crate::fault::Said as _;
 use crate::editor::{structx, Editor, OpFn, Sel};
 use crate::units::display_length;
 use crate::{geom_props, tr, ui_kit};
@@ -43,11 +44,11 @@ pub(crate) fn path_ring(pts: &[(f64, f64)]) -> Vec<(f64, f64)> {
     ring
 }
 
-/// Outlines for plan selection: a stair on both of its levels, a railing on its own.
-/// A stair that does not fit its levels stays selectable by a mark at its origin.
+/// Outlines for plan selection: a stair on both of its levels and those between, a railing on its own.
+/// A stair that does not fit its levels stays selectable by the outline of its stand-in.
 pub fn footprints(m: &Model, level: i64) -> Fp {
     let mut out: Fp = vec![];
-    for id in ids(m, "SELECT id FROM stair WHERE level=?1 OR top_level=?1", level) {
+    for id in ids(m, "SELECT id FROM stair WHERE level=?1 OR top_level=?1", level).into_iter().chain(m.stairs_passing(level).unwrap_or_default()) {
         let mut rings: Vec<Vec<(f64, f64)>> = m
             .stair_plan(id, level, CUT)
             .map(|p| {
@@ -57,7 +58,10 @@ pub fn footprints(m: &Model, level: i64) -> Fp {
                     .map(|r| r.iter().map(|q| (q.x, q.y)).collect())
                     .collect()
             })
-            .unwrap_or_default();
+            .unwrap_or_else(|_| {
+                let rings = m.stair_stub_rings(id).unwrap_or_default();
+                rings.iter().map(|r| r.iter().map(|q| (q.x, q.y)).collect()).collect()
+            });
         if rings.is_empty() {
             let Ok(s) = m.stair(id) else { continue };
             rings.push(mark(s.origin.0, s.origin.1));
@@ -164,7 +168,7 @@ pub fn delete_selected(ed: &mut Editor) -> bool {
             }
             t
         }
-        Err(e) => tr("elem.not_deleted_what", &[("what", e.to_string().as_str())]),
+        Err(e) => tr("elem.not_deleted_what", &[("what", e.in_words().as_str())]),
     });
     true
 }
@@ -191,8 +195,31 @@ fn stair_info(ui: &mut egui::Ui, ed: &Editor, id: i64) {
                 (tr("stair.comfort", &[]), display_length(q.comfort, u)),
             ],
         ),
-        Err(_) => ui_kit::hint(ui, tr("stair.broken", &[])),
+        Err(_) => {
+            ui_kit::hint(ui, tr("stair.broken", &[]));
+            if let Ok(Some(why)) = ed.model.stair_problem(id) {
+                ui.colored_label(ui.visuals().warn_fg_color, crate::shell::warn::stair_text(&why));
+            }
+        }
     }
+}
+
+/// The riser that lets an unbuilt stair stand again, as the words of its button; a typed tread has
+/// its own button below.
+fn riser_repair(ed: &Editor, id: i64) -> Option<(String, ddc_model::StairSpec)> {
+    let s = ed.model.stair_repair(id).ok()??;
+    if ed.model.stair(id).ok()?.max_riser == s.max_riser {
+        return None;
+    }
+    let v = display_length(s.max_riser, ed.tool.units);
+    Some((format!("{}: {v}", tr("geom.max_riser", &[])), s))
+}
+
+fn repair(ed: &mut Editor, id: i64, s: ddc_model::StairSpec) {
+    ed.status = Some(match ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.update_stair(id, &s)))) {
+        Ok(()) => tr("geom.changed", &[]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
+    });
 }
 
 fn railing_info(ui: &mut egui::Ui, ed: &Editor, id: i64) {
@@ -223,7 +250,7 @@ fn tread_by_rule(ed: &mut Editor, id: i64) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -243,14 +270,21 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     ui_kit::element_header(ui, kind, &title, "", id);
     if kind == "stair" {
         stair_info(ui, ed, id);
+        if let Some((words, s)) = riser_repair(ed, id) {
+            if ui.button(words).clicked() {
+                repair(ed, id, s);
+            }
+        }
     } else {
         railing_info(ui, ed, id);
     }
     geom_props::show(ui, ed, kind, id);
-    let typed = kind == "stair" && ed.model.stair(id).is_ok_and(|s| s.tread.is_some());
+    let typed = kind == "stair"
+        && ed.model.stair(id).is_ok_and(|s| s.tread.is_some() && !matches!(s.shape, ddc_model::StairShape::Spiral { .. }));
     if typed
-        && ui
-            .button(tr("stair.tread_auto", &[]))
+        && ddc_ui::widgets::Button::secondary(&tr("stair.tread_auto", &[]))
+            .whole_label()
+            .show(ui, &ddc_ui::theme::of(ui.ctx()))
             .on_hover_text(tr("stair.tread_auto_tip", &[]))
             .clicked()
     {

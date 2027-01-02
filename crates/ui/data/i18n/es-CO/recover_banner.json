@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Estos cambios son más antiguos que el archivo: se guardó después de ellos. Al restaurarlos se abren como copia aparte y el archivo queda como está.",
  "recover.untitled_note": "Este proyecto nunca se guardó",
- "recover.file_missing": "No se encontró el archivo del proyecto",
+ "recover.file_missing": "No se encontró el archivo del proyecto. Elija otra copia o abra el archivo desde el disco.",
  "recover.banner": "Se encontraron cambios sin guardar de una sesión anterior de {name}",
  "recover.banner_review": "Revisar",
  "recover.later_archived": "Aplazado {n} veces: las copias se movieron al archivo"

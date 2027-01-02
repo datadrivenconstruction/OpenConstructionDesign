@@ -231,7 +231,7 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
             let want = ddc_ui::widgets::field::dropdown_want(ui, th, &refs, 0.0);
             let room = ui.available_width();
             whole = want <= room;
-            let r = ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, Some(want.min(room)));
+            let r = ddc_ui::widgets::field::in_row_named(&cat.t("calc.modal.mode"), || ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, Some(want.min(room))));
             let _ = r.on_hover_text(cat.t("calc.modal.mode_tip"));
         });
         if !whole {

@@ -5,7 +5,7 @@
  "phui.current": "当前",
  "phui.current_tip": "新元素所属阶段",
  "phui.delete_tip": "删除：元素移至相邻阶段",
- "phui.delete_last": "无法删除最后一个阶段",
+ "phui.delete_last": "无法删除最后一个阶段。请先添加另一个阶段。",
  "phui.new_hint": "新建阶段",
  "phui.name_needed": "请输入阶段名称",
  "phui.add": "添加",

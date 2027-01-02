@@ -55,7 +55,7 @@
  "dwg_add.scale": "Maßstab",
  "dwg_add.scale_tip": "Zeichnungsmaßstab: ein neuer Text ist bei diesem Maßstab auf Papier 2,5 mm hoch, sofern der Layer nicht bereits Texte enthält",
  "dwg_add.add_text": "Text am Punkt einfügen",
- "dwg_add.radius": "Radius, m",
+ "dwg_add.radius": "Radius",
  "dwg_add.radius_hint": "klicken",
  "dwg_add.radius_tip": "Eingegebener Radius: ein Klick auf den Mittelpunkt erzeugt den Kreis. Leer: Mittelpunkt klicken, dann einen Punkt auf dem Kreis",
  "dwg_add.add_circle": "Kreis am Punkt einfügen",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Text auf Layer {layer} hinzugefügt",
  "dwg_add.st.circle_added": "Kreis auf Layer {layer} hinzugefügt",
  "dwg_add.st.arc_added": "Bogen auf Layer {layer} hinzugefügt",
- "dwg_add.length": "Länge, m",
+ "dwg_add.length": "Länge",
  "dwg_add.length_hint": "Klick",
  "dwg_add.length_tip": "Eingegebene Länge: Jeder Klick legt die Richtung fest, der nächste Punkt liegt genau in diesem Abstand vom letzten. Leer: Der Punkt liegt dort, wo Sie klicken"
 }

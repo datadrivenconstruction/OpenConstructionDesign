@@ -26,5 +26,7 @@
  "off_why.in_use": "È in uso",
  "off_why.unsaved": "Salvare prima",
  "off_why.read_end": "Leggere prima il testo fino alla fine",
- "off_why.read_width": "Allarga la finestra per vedere tutto il testo"
+ "off_why.read_width": "Allarga la finestra per vedere tutto il testo",
+ "off_why.no_sheet": "Aprire prima una tavola",
+ "off_why.no_set": "Non esiste ancora un set di tavole"
 }

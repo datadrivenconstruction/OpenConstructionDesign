@@ -337,6 +337,11 @@ impl RepairState {
         apply_patch(&base, p)
     }
 
+    /// This request has a text of `family` (of any, when none is named): the base of a `patch`.
+    pub fn has_text(&self, family: Option<&str>) -> bool {
+        self.text.as_ref().is_some_and(|t| family.is_none_or(|n| family_name(t) == n))
+    }
+
     pub fn drafted(&self, id: &str) -> Option<&str> {
         self.good.as_ref().filter(|g| g.0 == id).map(|g| g.1.as_str())
     }
@@ -508,6 +513,20 @@ mod book_tests {
         let table = |n: &str| (n == "Table").then(|| d.text.replace("Desk", "Table"));
         let t = st.draft(&json!({ "base_family": "Table", "patch": ["param W length type 900mm"] }), &table).unwrap();
         assert!(t.text.contains("family Table") && t.text.contains("900mm"), "{}", t.text);
+    }
+
+    /// The host sends the text a patch edits together with the family it belongs to.
+    #[test]
+    fn a_patch_edits_the_text_sent_with_it_not_the_project_family() {
+        let mut st = RepairState::default();
+        let project = "family Desk\ncategory furniture\nparam W length type 1200mm\nextrude Top rect(0, 0, W, 600mm) z(700mm, 740mm) mat(\"Oak\")\n";
+        let known = |n: &str| (n == "Desk").then(|| project.to_string());
+        let call = json!({ "text": project.replace("600mm", "650mm"), "patch": ["param W length type 1400mm"], "base_family": "Desk" });
+        assert!(!st.has_text(None));
+        let d = st.draft(&call, &known).unwrap();
+        assert!(d.text.contains("1400mm") && d.text.contains("650mm"), "{}", d.text);
+        assert_eq!(d.base_family.as_deref(), Some("Desk"));
+        assert!(st.has_text(None) && st.has_text(Some("Desk")) && !st.has_text(Some("Table")));
     }
 
     #[test]

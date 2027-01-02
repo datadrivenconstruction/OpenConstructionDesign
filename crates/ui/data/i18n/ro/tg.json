@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numerotare",
  "hint.distribute.pick": "Distribuire: alegeți o ușă sau o fereastră · Esc — ieșire",
  "hint.distribute.set": "Distribuire: tastați un număr, Enter — aplică · Space — egal/pas · Esc — altă deschidere",
- "hint.tag.first": "Etichetă: faceți clic pe o ușă, fereastră, perete sau cameră · trageți o etichetă · Delete — elimină · Esc — ieșire",
+ "hint.tag.first": "Etichetă: faceți clic pe o ușă, fereastră, perete, mobilier sau cameră · trageți o etichetă · Delete — elimină · Esc — ieșire",
  "hint.number.first": "Numerotare: faceți clic pe elemente în ordine, numărul crește · Esc — ieșire",
  "dt.equal": "Egal",
  "dt.step": "Pas",

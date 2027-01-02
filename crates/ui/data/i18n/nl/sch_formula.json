@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Plafonds",
  "sch.cat.stairs": "Trappen",
  "sch.cat.railings": "Leuningen",
- "sch.cat.mep_runs": "MEP-tracés",
+ "sch.cat.mep_runs": "MEP-trajecten",
  "sch.cat.components": "Componenten",
  "sch.cat.rebar": "Wapening",
  "sch.cat.ramps": "Hellingen",
@@ -185,5 +185,7 @@
  "sch.group_fold": "Groep inklappen",
  "sch.group_unfold": "Groep uitklappen",
  "sch.partial_tip": "Deeltotaal: slechts {n} van {m} rijen hebben een waarde. Geen waarde: {rows}",
- "sch.partial_total": "{total} ({n} van {m})"
+ "sch.partial_total": "{total} ({n} van {m})",
+ "sch.f.empty_zero": "Als nul gerekend, geen waarde in: {cols}",
+ "sch.f.empty_note": "Cellen die een lege waarde als nul rekenen: {n}"
 }

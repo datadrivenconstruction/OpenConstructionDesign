@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Wand {id}: laag {l}, deel {k}: {e}",
  "edit_status.diag.filler": "Voegvulling: {e}",
  "edit_status.corner.pinned": "Wand #{id} is vastgezet: hij blijft staan en de hoek is open",
+ "edit_status.corner.pinned_beam": "Balk #{id} is vastgezet: hij blijft liggen en rust niet meer op wat verplaatst is",
  "edit_status.corner.join_off": "Wand #{id} mag hier niet aansluiten: hij blijft staan en de hoek is open",
  "edit_status.corner.no_room": "Wand #{id} zou een ingebouwd element doorsnijden of verdwijnen: hij blijft staan en de hoek is open",
- "edit_status.corner.pinned_hosted": "Wand #{id} draagt een vastgezet element: hij blijft staan en de hoek is open"
+ "edit_status.corner.pinned_hosted": "Wand #{id} draagt een vastgezet element: hij blijft staan en de hoek is open",
+ "edit_status.corner.curved": "Wand #{id} gaat bij een gebogen wand niet mee: hij blijft staan en de hoek is open",
+ "edit_status.corner.off_end": "Wand #{id}: de wand waarop hij eindigde reikt niet meer tot hem en de aansluiting is open",
+ "cmd.edit.select_left": "Wanden met een open aansluiting selecteren",
+ "edit_status.opening.above_top": "Opening #{id} steekt boven de bovenkant van zijn wand uit",
+ "edit_status.corner.grouped": "Wand #{id} hoort bij een groep: hij blijft staan en de hoek is open",
+ "edit_status.corner.grouped_beam": "Balk #{id} hoort bij een groep: hij blijft liggen en rust niet meer op wat verplaatst is"
 }

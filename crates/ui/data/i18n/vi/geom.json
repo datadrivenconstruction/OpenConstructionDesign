@@ -50,6 +50,7 @@
  "geom.top_reset": "Đã đặt chiều cao: đỉnh dốc đã thành phẳng · Ctrl+Z khôi phục",
  "geom.mesh_not_prism": "Không sửa được chiều cao: kéo giãn hình này sẽ làm méo nó. Hãy chuyển thành có thể sửa hoặc dùng công cụ lưới.",
  "geom.make_editable": "Chuyển thành có thể sửa",
+ "geom.from_shape": "Cấu kiện này là hình khối có sẵn, không có kích thước loại hay lớp. Để đổi kích thước, chọn “{cmd}”.",
  "geom.make_editable_tip": "Thêm cấu kiện gốc khi lưới được nhận diện chắc chắn; lưới được giữ lại trừ khi chọn Thay lưới trong cửa sổ chuyển đổi. Ctrl+Z hoàn tác.",
  "geom.converted": "Đã chuyển thành cấu kiện có thể sửa · Ctrl+Z hoàn tác",
  "geom.no_fit": "Không khớp chắc chắn với cấu kiện gốc: chưa thay đổi. Hãy xem lại trong cửa sổ chuyển đổi.",

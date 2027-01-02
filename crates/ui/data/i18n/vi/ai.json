@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Lỗi",
- "ai.check.failed": "Không thể chạy kiểm tra",
+ "ai.check.failed": "Không thể chạy kiểm tra. Thử lại; nếu lặp lại, hãy báo cáo từ mục Trợ giúp.",
  "ai.check.fix_prompt": "Đề xuất cách sửa cho phát hiện này: {what}. Phần tử: {els}.",
  "ai.check.hint": "Chạy kiểm tra: kết quả sẽ hiện ở đây.",
  "ai.check.info": "Ghi chú",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Chờ câu trả lời kết thúc hoặc dừng nó.",
  "ai.err.needs_confirm": "Thay đổi này cần bạn xác nhận",
  "ai.err.needs_confirm.hint": "Mở thẻ kế hoạch và tự áp dụng.",
+ "ai.err.cut": "Câu trả lời bị dừng giữa chừng",
+ "ai.err.cut.hint": "Chưa có gì từ câu trả lời được áp dụng vào mô hình. Các bước đã xong đang chờ trên thẻ kế hoạch: kiểm tra ở đó hoặc hỏi lại.",
  "ai.err.context": "Yêu cầu quá dài đối với mô hình AI",
  "ai.err.context.hint": "Thu hẹp vùng chọn hoặc bắt đầu cuộc hội thoại mới.",
  "ai.err.disk": "Hết dung lượng đĩa",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Khóa",
  "ai.settings.key_hint": "Dán khóa: khóa sẽ được lưu vào kho bảo mật của hệ thống",
  "ai.settings.key_remove": "Xóa khóa",
- "ai.settings.key_store_failed": "Không thể lưu khóa vào kho bảo mật của hệ thống",
+ "ai.settings.key_store_failed": "Không thể lưu khóa vào kho bảo mật của hệ thống. Thử lại; nếu lặp lại, hãy báo cáo từ mục Trợ giúp.",
  "ai.settings.key_delete_failed": "Không thể xóa khóa khỏi kho bảo mật của hệ thống và khóa vẫn còn trên máy tính này. Kết nối vẫn ở trong danh sách: hãy thử lại",
  "ai.settings.key_held": "Khóa này nằm trong địa chỉ dịch vụ và kho bảo mật không nhận được nó. Nó chỉ được giữ đến khi ứng dụng đóng và đã được xóa khỏi tệp trên đĩa: sau khi khởi động lại, hãy nhập lại. Lưu sẽ thử kho bảo mật lần nữa",
  "ai.settings.profiles_archived": "Không đọc được tệp kết nối đã lưu. Tệp đã được chuyển tới {path} với nội dung giống khóa đã che; có thể vẫn chứa khóa, vì vậy hãy xóa khi không cần nữa. Kết nối bắt đầu trống: hãy thêm lại",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Đang bố trí mặt bằng",
  "ai.tool.place_underlay": "Bản quét dưới mặt bằng",
  "ai.settings.preset.vendor_sub": "Địa chỉ đã được điền. Hãy dán khóa của bạn; danh sách mô hình lấy từ nhà cung cấp.",
- "ai.tool.underlay_on_sheets": "Hình nền trên bản vẽ"
+ "ai.tool.underlay_on_sheets": "Hình nền trên bản vẽ",
+ "ai.tool.list_unused": "Đang tìm mục không dùng đến",
+ "ai.tool.purge_unused": "Đang chuẩn bị xóa mục không dùng đến"
 }

@@ -217,3 +217,19 @@ fn esc_that_leaves_a_field_keeps_the_foreign_book_card() {
         assert_eq!(out, want, "typing {typing}");
     }
 }
+
+/// A copy keeps the project's number, so a book of the original is read into it. Where the two
+/// copies gave one element id to different elements, only the generation stamp of the row tells.
+#[test]
+fn a_copy_saved_under_another_name_is_the_same_project_so_only_the_generation_stamp_guards_it() {
+    let d = dir("copy");
+    let mut a = editor();
+    let book = edited_book(&a, &d, "a");
+    let copy = d.join("copy.ddc");
+    a.save_project_as(&copy).map_err(|e| e.to_string()).unwrap();
+    let b = ddc_model::Model::open(copy.to_str().unwrap()).unwrap();
+    assert_eq!(model_uid(&b), model_uid(&a.model));
+    assert_eq!(origin(&b, &book), Origin::Same);
+    drop(b);
+    let _ = std::fs::remove_dir_all(&d);
+}

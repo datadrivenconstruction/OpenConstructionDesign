@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Шатырға, еденге немесе деңгейге бекітілмей көшірілген қабырғалар, биіктігі сақталды: {n}",
+ "modify_ops.loose_group": "{name} тобының көшірмесі топ емес, жеке элементтер: көшірілмеген элементтерге де тиесілі бөлік, мысалы басқа қабырғалардан өтетін профиль, көшірілмеді",
  "modify_ops.op.done": "{op}: орындалды",
+ "modify_ops.loose_copies": "{name} тобы: жаңа есіктер мен терезелер жеке элементтер. Оларды қосу үшін топты өңдеңіз",
  "modify_ops.op.failed": "Операция қолданылмады: {why}",
  "modify_ops.op.select_first": "Алдымен элементтерді таңдаңыз",
  "modify_ops.op.nothing_selected": "Ештеңе таңдалмаған",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Шынылы қабырғаны таңдаңыз",
  "modify_ops.con.refused": "Өңдеу бас тартылды: {why}. Бекітпені алып тастаңыз (белгісін басыңыз) немесе мәнін өзгертіңіз",
  "modify_ops.con.breaks": "өңдеу шектеуді бұзады",
+ "modify_ops.con.needs_straight": "«{rule}» үшін түзу сызық керек, бірақ {line} доғаға айналады",
+ "modify_ops.con.would_collapse": "{line} ұзындықсыз қалады",
  "modify_ops.con.added": "{title}: қосылды",
  "modify_ops.con.removed": "Шектеу алынып тасталды",
  "modify_ops.con.lock_length": "Ұзындықты бекіту",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Кесу ұшында: сызықтан нүкте таңдаңыз",
  "modify_ops.line.bend": "Кесу бұрылыста немесе тік бөлікте",
  "modify_ops.line.mep_joined": "Бұл ұш {what} желісіне қосылған: алдымен ажыратыңыз",
- "modify_ops.line.mep_tap": "{what} желісінің тармағы жойылатын бөлікке тиеді"
+ "modify_ops.line.mep_tap": "{what} желісінің тармағы жойылатын бөлікке тиеді",
+ "modify_ops.line.unite_line": "{what}: бірінші бөлікпен бір түзуде немесе бір шеңберде жатпайды",
+ "modify_ops.line.unite_overlap": "{what}: басқаларымен қабаттасады немесе олардың арасында тұр",
+ "modify_ops.line.unite_circle": "Бөліктер бірігіп шеңберді тұйықтар еді",
+ "modify_ops.line.unite_type": "{what}: қабырға түрі басқа",
+ "modify_ops.line.unite_height": "{what}: қабаты, табаны немесе биіктігі басқа",
+ "modify_ops.line.unite_side": "{what}: орналасу сызығы немесе еңісі басқа, не қабаттары кері бағытта",
+ "modify_ops.line.unite_top": "{what}: жоғарғы жағы немесе қасбеті басқаша пішінделген не бекітілген",
+ "modify_ops.line.unite_state": "{what}: басқа кезеңге, нұсқаға немесе топқа жатады",
+ "modify_ops.line.unite_carries": "{what}: арматурасы, жүктемелері, іргетастары немесе профильдері басқа",
+ "modify_ops.level_ended": "Енді басқа деңгей белсенді, сондықтан команда аяқталды"
 }

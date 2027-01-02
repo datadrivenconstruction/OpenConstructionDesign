@@ -21,6 +21,8 @@
  "api.cmd.set_display_units": "Anzeigeeinheiten setzen: metrisch oder imperial (Fuß-Zoll)",
  "api.cmd.insert_mep_fitting": "Formstück in einen Strang einsetzen: Übergang auf eine andere Größe oder Endkappe",
  "api.cmd.edit_circuit": "Stromkreis bearbeiten: Pole, Lastart, Sicherung, Kabel, Lasten",
+ "api.cmd.list_hidden": "Von Hand in einer Ansicht Ausgeblendetes auflisten",
+ "api.cmd.set_view_hidden": "Elemente in einer Ansicht ausblenden oder wieder einblenden",
  "api.cmd.set_view_visibility": "Kategorie in einer Ansicht ein- oder ausblenden",
  "api.cmd.set_view_crop": "Zuschneidebereich einer Ansicht setzen oder entfernen",
  "api.cmd.save_view3d": "Eine benannte 3D-Ansicht mit Kamera, Stil und Schnittbox speichern oder löschen",
@@ -82,5 +84,7 @@
  "api.cmd.size_foundations": "Fundamente unter Stützen und Wänden aus Last und Boden",
  "api.cmd.connect_frame": "Anschlüsse an allen Stabenden eines Tragwerks",
  "api.cmd.reinforce_members": "Bewehrung aller Betonbauteile",
- "api.cmd.set_loads": "Lasten auf Bauteilen setzen oder entfernen"
+ "api.cmd.set_loads": "Lasten auf Bauteilen setzen oder entfernen",
+ "api.cmd.list_unused": "Ungenutzte bereinigen: Wandtypen, Geschossdeckentypen, Profiltypen, Bauteiltypen, Familien, Materialien",
+ "api.cmd.purge_unused": "Ungenutzte bereinigen"
 }

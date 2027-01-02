@@ -620,6 +620,28 @@ fn group_functions_follow_the_filters() {
         .any(|n| n.contains("group functions") || n.contains("\u{433}\u{440}\u{443}\u{43f}\u{43f}\u{43e}\u{432}\u{44b}\u{445}")));
 }
 
+/// Areas 12.341 and 12.344 both show 12.34, "Bath" and "bath" are one group of the table: the
+/// group sum is 24.685 in both rows, the other room keeps its 20.
+#[test]
+fn group_functions_see_the_groups_the_table_shows() {
+    let cols = vec![
+        crate::schedule::col("name", "Name", Kind::Text, Edit::No),
+        crate::schedule::col("area", "Area", Kind::Area, Edit::No),
+    ];
+    let rows: Vec<Row> = [("Bath", 12.341), ("bath", 12.344), ("Hall", 20.0)]
+        .iter()
+        .enumerate()
+        .map(|(i, (t, a))| Row { sel: None, id: i as i64, sub: 0, vals: vec![Val::T((*t).into()), Val::N(*a)] })
+        .collect();
+    let e = formula::parse("sum(area)", &cols).unwrap();
+    for by in ["name", "area"] {
+        let got = eval_column(&e, &cols, &[], &rows, &[true; 3], &[by.to_string()], &mut None, U, &mut Default::default());
+        for (v, want) in got.iter().zip([24.685, 24.685, 20.0]) {
+            assert!(matches!(v, Val::N(x) if (x - want).abs() < 1e-9), "by {by}: {v:?}, not {want}");
+        }
+    }
+}
+
 fn head_text(g: &[Vec<SheetCell>], r: usize, c: usize) -> String {
     match &g[r][c] {
         SheetCell::Text(t) => t.clone(),

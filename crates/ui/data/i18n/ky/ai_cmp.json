@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Эң жакшы тең салмактуулук",
  "ai.cmp.show": "Көрсөтүү",
  "ai.cmp.apply": "Колдонуу",
- "ai.cmp.apply_unavailable": "Бул вариантты азырынча колдонуу мүмкүн эмес",
+ "ai.cmp.apply_unavailable": "Бул вариантты азырынча колдонуу мүмкүн эмес. Жаңы вариант сураңыз.",
  "ai.tab.options": "Варианттар",
  "ai.cmp.discard": "Таштоо",
  "ai.cmp.rejected": "Таштолгон",

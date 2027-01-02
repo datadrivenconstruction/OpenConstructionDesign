@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Obrysy pokazują nowe warstwy. Połączenia, pomieszczenia i ilości zaktualizują się po potwierdzeniu zmiany.",
+ "type_layers.draft_limit": "Podgląd: {n} z {of} elementów",
  "type_layers.layer.insert": "Wstaw warstwę poniżej",
  "type_layers.layer.delete": "Usuń warstwę",
  "type_layers.layer.delete_last": "Typ musi mieć co najmniej jedną warstwę",

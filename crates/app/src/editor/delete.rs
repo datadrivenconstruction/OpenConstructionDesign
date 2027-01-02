@@ -4,7 +4,8 @@
 //! `Model::delete_items` as one model step and one undo step. A panel is a sub-element: it never
 //! stands for its curtain wall, so it stays and the user is told why.
 
-use super::{Cmd, Editor, Sel};
+use crate::fault::Said as _;
+use super::{Cmd, Editor, OpFn, Sel};
 use crate::clip_tools::sel_item;
 
 /// (table, id) as `Model::delete_items` takes it.
@@ -86,8 +87,34 @@ pub(super) fn remap(items: &mut [Item], table: &str, map: impl Fn(&mut i64)) {
     }
 }
 
+/// What [`Editor::deleted`] needs of the delete it finishes.
+struct Going {
+    head: u64,
+    items: Vec<Item>,
+    panels: Vec<Sel>,
+    refused: usize,
+    deps: super::delete_deps::Deps,
+}
+
+/// The model half of a redone delete.
+pub(super) fn redo_write(items: &[Item]) -> OpFn {
+    let items = items.to_vec();
+    OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+        let head = m.change_head();
+        m.delete_items(KIND, &refs(&items))?;
+        if m.change_head() == head {
+            return Err(ddc_model::Error::Invalid("nothing left to delete".into()));
+        }
+        Ok(())
+    }))
+}
+
 impl Editor {
     pub fn delete_selection(&mut self) {
+        if let Some(why) = crate::clip_tools::lone_selected(self, &self.selection) {
+            self.say(crate::status::Severity::Refusal, why);
+            return;
+        }
         if crate::elem::fitting::refuse_delete(self) {
             return;
         }
@@ -126,6 +153,8 @@ impl Editor {
                 crate::elem::panel_rule::offer(&self.selection);
                 self.say(crate::status::Severity::Refusal, crate::tr("elem.panel_refused", &[]));
             } else if refused > 0 {
+                let odd = self.selection.iter().filter(|s| sel_item(**s).is_none());
+                crate::show_subject::offer(&odd.copied().collect::<Vec<_>>());
                 self.say(crate::status::Severity::Refusal, crate::tr("elem.not_deletable", &[]));
             }
             return false;
@@ -142,8 +171,27 @@ impl Editor {
             return false;
         }
         let head = self.model.change_head();
-        if let Err(e) = self.model.delete_items(KIND, &refs(&items)) {
-            self.status = Some(crate::tr("elem.not_deleted", &[("e", &e.to_string())]));
+        let going = Going { head, items, panels, refused, deps };
+        if crate::ai::apply_job::take_offload() {
+            let items = going.items.clone();
+            let write = OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.delete_items(KIND, &refs(&items))));
+            let then: crate::ai::apply_job::Then = Box::new(move |ed, r| {
+                if ed.deleted(going, r) {
+                    crate::view_gfx_ui::prune_later();
+                }
+            });
+            crate::ai::apply_job::request_job(self, "cmd.mod.delete", write, then);
+            return true;
+        }
+        let r = self.model.delete_items(KIND, &refs(&going.items));
+        self.deleted(going, r)
+    }
+
+    /// The rest of a delete once the model is written, here or behind the task card.
+    fn deleted(&mut self, going: Going, r: Result<(), ddc_model::Error>) -> bool {
+        let Going { head, items, panels, refused, deps } = going;
+        if let Err(e) = r {
+            self.status = Some(crate::tr("elem.not_deleted", &[("e", &e.in_words())]));
             return false;
         }
         // nothing written: no undo step, it would undo an earlier edit
@@ -168,6 +216,9 @@ impl Editor {
         };
         let kept = panels.len() + refused;
         crate::elem::panel_rule::offer(&self.selection);
+        if kept > 0 {
+            crate::show_subject::offer(&self.selection);
+        }
         let also = deps.also();
         let sev = if reloaded.is_err() {
             crate::status::Severity::Error
@@ -177,7 +228,7 @@ impl Editor {
             crate::status::Severity::Info
         };
         let text = match reloaded {
-            Err(e) => crate::tr("elem.reload_failed", &[("e", &e.to_string())]),
+            Err(e) => crate::tr("elem.reload_failed", &[("e", &e.in_words())]),
             Ok(()) if kept > 0 => {
                 let t = crate::tr(
                     "elem.deleted_kept",
@@ -200,11 +251,7 @@ impl Editor {
         &mut self,
         items: &[Item],
     ) -> Result<Option<ddc_model::Error>, ddc_model::Error> {
-        let head = self.model.change_head();
-        self.model.delete_items(KIND, &refs(items))?;
-        if self.model.change_head() == head {
-            return Err(ddc_model::Error::Invalid("nothing left to delete".into()));
-        }
+        (redo_write(items).0)(&mut self.model)?;
         Ok(self.reload().err())
     }
 }

@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Не е число. Въведете го така: 0.5.",
  "ai.settings.num_comma": "Използвайте точка за десетичен знак, например 0.5.",
- "ai.settings.num_negative": "Числото не може да бъде отрицателно.",
+ "ai.settings.num_negative": "Числото не може да бъде отрицателно. Въведете нула или повече.",
  "ai.settings.unit_money": "валута",
  "ai.settings.unit_tokens": "токена",
  "ai.settings.unit_secs": "секунди",

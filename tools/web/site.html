@@ -26,6 +26,8 @@
 <script type="module">
   const V = "__VERSION__", KEY = "ddc.lang";
   const at = (path) => `editor/${path}?v=${V}`;
+  // the first save asks the browser to keep what this site stores; some browsers put the question to the person
+  window.ddcSaved = () => { delete window.ddcSaved; navigator.storage?.persist?.().catch(() => {}); };
   const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
   const bar = document.querySelector("#bar i");
   const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private window */ } } };
@@ -83,7 +85,8 @@
   try {
     const sample = q.has("new") ? null : fetch(`${project}?v=${V}`).then((r) => (r.ok ? r.arrayBuffer() : null), () => null);
     // a bundle of another version may lack the file: the editor starts all the same
-    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await import(`./${at("device.js")}`).catch(() => ({}));
+    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {}, attachTouch = () => {} } = await import(`./${at("device.js")}`).catch(() => ({}));
+    attachTouch(document.body, document.getElementById("ddc"), { hold: true });
     const { default: init, WebEditor } = await import(`./${at("ddc_web_editor.js")}`);
     await init({ module_or_path: wasm() });
     $("ttl").textContent = "Starting the editor…";

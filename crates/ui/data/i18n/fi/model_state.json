@@ -9,7 +9,7 @@
   "one": "# virhe",
   "other": "# virhettä"
  },
- "ms.failed": "Tarkistuksia ei voitu suorittaa.",
+ "ms.failed": "Tarkistuksia ei voitu suorittaa. Yritä uudelleen; jos toistuu, ilmoita siitä Ohjeen kautta.",
  "ms.faults": "Mallivirheet",
  "ms.findings": {
   "one": "# löydös",

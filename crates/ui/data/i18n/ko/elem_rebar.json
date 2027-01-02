@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "철근은 호스트를 따릅니다: 대신 호스트를 이동하거나 복사하세요",
  "elem.no.axis_host": "해석 축은 호스트 부재를 따릅니다: 호스트를 바꾸거나 패널에서 끝점을 오프셋하세요",
  "elem.axis.nothing_to_delete": "이 축은 이미 호스트를 따르므로 삭제할 것이 없습니다",
- "elem.axis.no_adjust": "이 부재는 조정할 수 없습니다",
+ "elem.axis.no_adjust": "이 부재는 조정할 수 없습니다. 다른 요소를 선택하세요.",
  "elem.axis.adjust": "축 조정",
  "elem.axis.state": "상태",
  "elem.axis.adjusted": "조정됨",

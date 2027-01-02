@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Splainsein: klõpsa punktid, mida see läbib; lõpetamiseks Enter või Esc",
  "spline.wt.three_points": "splainseinaks on vaja vähemalt kolme punkti",
  "spline.wt.no_curtain": "klaasseinal pole splainteljet",
- "spline.wt.added": "splainsein lisatud"
+ "spline.wt.added": "splainsein lisatud",
+ "spline.wt.select_all": "Splainsein muutub ainult tervikuna: valige kõik seina osad"
 }

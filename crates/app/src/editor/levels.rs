@@ -3,14 +3,16 @@
 //! Levels: the active level, create/edit/delete (undo/redo), the lower-level underlay,
 //! current-level rooms for plan picking, and the 3D scene of all levels.
 
+use crate::fault::Said as _;
 use super::{footprints, Cmd, Editor};
 use crate::schedule::{Cat, Scope};
 use crate::status::Severity;
 use crate::units::{fmt_num_lang, format_length, Units};
 use ddc_geom::{v2, V2};
-use ddc_model::{Annot, Error, Model, Tag};
+use ddc_model::{Annot, Clip, Error, Model, PasteReport, Tag};
+use crate::modify_tools::dims::Spot;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ddc_render::Scene;
 
@@ -19,12 +21,19 @@ pub const OTHER_LEVEL: u32 = crate::scene_ids::OTHER_LEVEL;
 /// Element of site-context bodies in 3D (terrain, pads, masses): drawn, left out of zoom-to-fit.
 pub const SITE: u32 = crate::scene_ids::SITE;
 
+/// Scale the view is drawn at (its bits; None: that of the plan), feet, decimal comma.
+pub(crate) type SpotKey = (Option<u64>, bool, bool);
+
 /// Annotations read from the model under one cache key, by level.
 #[derive(Default)]
 pub(crate) struct AnnMemo {
     key: (u64, u64),
     tags: HashMap<i64, Arc<Vec<Tag>>>,
     dims: HashMap<i64, Arc<Vec<Annot>>>,
+    /// The same at another scale than the plan's (its bits), where that moves a chain.
+    scaled: HashMap<(i64, u64), Arc<Vec<Annot>>>,
+    /// Places of the dimension figures by level and what they depend on besides the model.
+    spots: HashMap<(i64, SpotKey), Arc<Vec<Spot>>>,
     /// Whether the plan holds notes or detail lines.
     notes: HashMap<i64, bool>,
     /// Reads of the model so far.
@@ -38,6 +47,8 @@ impl AnnMemo {
             self.key = key;
             self.tags.clear();
             self.dims.clear();
+            self.scaled.clear();
+            self.spots.clear();
             self.notes.clear();
         }
         self
@@ -178,10 +189,11 @@ pub fn next_name(ls: &[(i64, String, f64)], z: f64) -> String {
     let ground = z > -0.001;
     let continued = numbered(&below.1).filter(|_| !(ground && below.2 < -BASEMENT));
     if let Some((stem, digits, rest)) = continued {
-        if let Ok(k) = digits.parse::<u64>() {
+        // a count this long is a code, and counting on from it overflows
+        if let Some(k) = digits.parse::<u64>().ok().filter(|k| *k < u64::MAX / 2) {
             let width = digits.len();
             let name = |n: u64| format!("{stem}{n:0width$}{rest}");
-            return free(&name, k.saturating_add(1));
+            return free(&name, k + 1);
         }
     }
     let name = |n: u64| crate::tr("level.auto_name", &[("n", n.to_string().as_str())]);
@@ -200,6 +212,12 @@ impl Editor {
         } else {
             (u64::MAX, IN_TX.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
         }
+    }
+
+    /// Nothing but the active level changed between the cache keys `from` and `to`.
+    pub(crate) fn level_only(&self, from: (u64, u64), to: (u64, u64)) -> bool {
+        let (first, last) = self.level_step;
+        to == last && from.1 == last.1 && (first.0..=last.0).contains(&from.0)
     }
 
     /// Snapshot key of a result kept over time (an XLSX preview): the revision is not one, a
@@ -283,7 +301,8 @@ impl Editor {
         Ok(v)
     }
 
-    /// Dimensions of `level`, read once per cache key.
+    /// Dimensions of `level` as its plan shows them: the rows of a chain stand off the wall by
+    /// their paper distance at the scale of the plan. Read once per cache key.
     pub fn dims_on(&self, level: i64) -> Result<Arc<Vec<Annot>>, Error> {
         let key = self.cache_key();
         let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
@@ -295,9 +314,44 @@ impl Editor {
         {
             memo.reads += 1;
         }
-        let v = Arc::new(self.model.dims(level)?);
+        let mut v = self.model.dims(level)?;
+        crate::modify_tools::dims::set_out(self, level, &mut v, None);
+        let v = Arc::new(v);
         memo.dims.insert(level, v.clone());
         Ok(v)
+    }
+
+    /// [`Self::dims_on`] in a view at 1:`scale`; None: the scale of the plan.
+    pub fn dims_at(&self, level: i64, scale: Option<f64>) -> Result<Arc<Vec<Annot>>, Error> {
+        let on = self.dims_on(level)?;
+        let Some(n) = scale.filter(|_| on.iter().any(|d| d.spec.tier >= 0)) else {
+            return Ok(on);
+        };
+        let (key, of) = (self.cache_key(), (level, n.to_bits()));
+        if let Some(v) = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner()).at(key).scaled.get(&of) {
+            return Ok(v.clone());
+        }
+        let mut v = on.as_ref().clone();
+        crate::modify_tools::dims::set_out(self, level, &mut v, Some(n));
+        let v = Arc::new(v);
+        self.ann_memo.lock().unwrap_or_else(|e| e.into_inner()).at(key).scaled.insert(of, v.clone());
+        Ok(v)
+    }
+
+    /// Places of the figures of `dims_at(level, scale)`, in its order; `lay` runs once per cache key.
+    pub(crate) fn dim_spots(&self, level: i64, of: SpotKey, lay: impl FnOnce(&[Annot]) -> Vec<Spot>) -> Arc<Vec<Spot>> {
+        let key = self.cache_key();
+        let have = {
+            let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+            memo.at(key).spots.get(&(level, of)).cloned()
+        };
+        if let Some(v) = have {
+            return v;
+        }
+        let v = Arc::new(self.dims_at(level, of.0.map(f64::from_bits)).map_or_else(|_| vec![], |d| lay(&d)));
+        let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+        memo.at(key).spots.insert((level, of), v.clone());
+        v
     }
 
     /// The plan of `level` holds notes or detail lines; read once per cache key.
@@ -333,18 +387,40 @@ impl Editor {
         if id == self.level || !self.levels().iter().any(|l| l.0 == id) {
             return;
         }
-        self.reset_draft();
+        self.keep_drawn();
+        // a model tool keeps its points and takes the new level itself
+        if self.model_tool().is_some() {
+            self.wall_draft_mut().clear_typed();
+        } else {
+            self.reset_draft();
+        }
         // an area belongs to the plan it is drawn on, which may show no scheme on the new level
         if self.model_tool().is_some_and(|a| a.opts.scheme.is_some()) {
             crate::interact::sessions::model_tool::stop(self);
         }
         self.scheme_area = None;
+        // an edit begun on this level is not finished unseen from another one
+        let begun = |t: &crate::modify_tools::ModTool| !t.targets.is_empty() || !t.pts.is_empty() || !t.walls.is_empty();
+        let ends = crate::interact::sessions::modify::tool(self).is_some_and(begun);
+        if ends {
+            crate::interact::sessions::modify::stop(self);
+        }
+        crate::interact::sessions::grip::stop(self);
+        crate::interact::sessions::grip::drop_flags(self);
         crate::roof_edge_tools::reset();
-        self.drag = None;
         self.selection.clear();
+        let was = self.cache_key();
         self.level = id;
-        if let Err(e) = self.reload() {
-            self.say(Severity::Error, crate::tr("level.err_open", &[("e", &e.to_string())]));
+        let loaded = self.reload();
+        let now = self.cache_key();
+        if loaded.is_ok() && was.1 == now.1 {
+            let from = if self.level_step.1 == was { self.level_step.0 } else { was };
+            self.level_step = (from, now);
+        }
+        if let Err(e) = loaded {
+            self.say(Severity::Error, crate::tr("level.err_open", &[("e", &e.in_words())]));
+        } else if ends {
+            self.say(Severity::Info, crate::tr("modify_ops.level_ended", &[]));
         }
     }
 
@@ -363,14 +439,18 @@ impl Editor {
         }
     }
 
-    /// Name and elevation of the next level: the top one + 3 m.
+    /// Name and elevation of the next level: the top one + 3 m, or 10 ft in feet and inches.
     pub fn next_level_defaults(&self) -> (String, f64) {
         let top = self
             .levels()
             .iter()
             .map(|l| l.2)
             .fold(f64::NEG_INFINITY, f64::max);
-        let z = if top.is_finite() { top + 3.0 } else { 0.0 };
+        let storey = match self.tool.units {
+            crate::units::Units::Metric => 3.0,
+            crate::units::Units::Imperial => 3.048,
+        };
+        let z = if top.is_finite() { top + storey } else { 0.0 };
         (self.next_level_name(z), (z * 1000.0).round() / 1000.0)
     }
 
@@ -388,6 +468,40 @@ impl Editor {
                 None
             }
         }
+    }
+
+    /// A storey put on top of level `below`, in one undo step: the levels above move up with
+    /// what stands on them. With nothing above, a level one storey higher.
+    pub fn insert_storey_above(&mut self, below: i64) {
+        use std::sync::atomic::{AtomicI64, Ordering};
+        let levels = self.levels();
+        let Some(base) = levels.iter().find(|l| l.0 == below).map(|l| l.2) else { return };
+        let above = moved_by_storey(&levels, below);
+        let Some(next) = above.first().map(|l| l.2) else {
+            let under = levels.iter().map(|l| l.2).filter(|z| *z < base - 0.001).reduce(f64::max);
+            let z = base + under.map_or(3.0, |u| base - u);
+            if let Err(e) = self.try_add_level(&next_name(&levels, z), z) {
+                self.say(Severity::Refusal, e);
+            }
+            return;
+        };
+        let name = next_name(&levels, next);
+        let before = self.model.level_elevations().unwrap_or_default();
+        let made = Arc::new(AtomicI64::new(0));
+        let (out, n) = (made.clone(), name.clone());
+        let op = super::OpFn(Arc::new(move |m: &mut Model| -> Result<(), Error> {
+            out.store(m.insert_storey(below, &n)?, Ordering::SeqCst);
+            Ok(())
+        }));
+        if let Err(e) = self.run_op(op) {
+            self.say(Severity::Refusal, crate::tr("level.err_create", &[("e", &e.in_words())]));
+            return;
+        }
+        self.set_level(made.load(Ordering::SeqCst));
+        let by = format_length(next - base, self.tool.units);
+        let told = crate::tr("level.inserted", &[("name", &name), ("n", &above.len().to_string()), ("h", &by)]);
+        self.status = Some(told);
+        self.say_left_behind(&before);
     }
 
     /// As `add_level`, but a refusal comes back as text and leaves `status` alone.
@@ -410,7 +524,7 @@ impl Editor {
                 ));
                 Ok(id)
             }
-            Err(e) => Err(crate::tr("level.err_create", &[("e", &e.to_string())])),
+            Err(e) => Err(crate::tr("level.err_create", &[("e", &e.in_words())])),
         }
     }
 
@@ -432,7 +546,7 @@ impl Editor {
             Ok(())
         };
         self.run_op(super::OpFn(Arc::new(add)))
-            .map_err(|e| crate::tr("level.err_create", &[("e", &e.to_string())]))?;
+            .map_err(|e| crate::tr("level.err_create", &[("e", &e.in_words())]))?;
         let id = made.load(std::sync::atomic::Ordering::SeqCst);
         self.set_level(id);
         self.status = Some(crate::tr("level.created", &[("name", &name)]));
@@ -448,6 +562,64 @@ impl Editor {
             return Err(crate::tr("fam_part.name_taken", &[]));
         }
         Ok(())
+    }
+
+    /// A new level with a copy of what stands on level `from`: one undo step. A long copy runs
+    /// behind the task card from the next frame, where it can be cancelled; `now`: the caller
+    /// needs it written at once (a save).
+    pub fn try_add_level_copy(&mut self, from: i64, name: &str, elevation: f64, now: bool) -> Result<(), String> {
+        use std::sync::atomic::{AtomicI64, Ordering};
+        let name = name.trim().to_string();
+        if name.is_empty() || !elevation.is_finite() {
+            return Err(crate::tr("level.need_name", &[]));
+        }
+        self.level_name_free(None, &name)?;
+        let clip = self.model.clip_level(from);
+        let clip = clip.map_err(|e| crate::tr("level.err_create", &[("e", &e.in_words())]))?;
+        let Some(clip) = clip else {
+            return self.try_add_level(&name, elevation).map(drop);
+        };
+        let long = !now && crate::ai::apply_job::long(self, clip.roots.len());
+        let clip = Arc::new(clip);
+        let made = Arc::new(AtomicI64::new(0));
+        let report = Arc::new(Mutex::new(PasteReport::default()));
+        let (from, out, slot, n) = (clip.clone(), made.clone(), report.clone(), name.clone());
+        let op = super::OpFn(Arc::new(move |m: &mut Model| -> Result<(), Error> {
+            let id = m.add_level(&n, elevation)?;
+            if !clip.roots.is_empty() {
+                let r = m.clip_paste_levels(&clip, &[id])?;
+                if let Ok(mut g) = slot.lock() {
+                    *g = r;
+                }
+            }
+            out.store(id, Ordering::SeqCst);
+            Ok(())
+        }));
+        let done = move |ed: &mut Editor, r: Result<(), Error>| -> Result<(), String> {
+            r.map_err(|e| match e {
+                Error::Cancelled => crate::tr("job.cancelled", &[]),
+                e => crate::tr("level.err_create", &[("e", &e.in_words())]),
+            })?;
+            ed.set_level(made.load(Ordering::SeqCst));
+            let report = report.lock().map(|g| g.clone()).unwrap_or_default();
+            let mut msg = crate::tr("level.created", &[("name", &name)]);
+            if let Some(more) = left_out(&from, &report) {
+                msg = format!("{msg}. {more}");
+            }
+            ed.status = Some(msg);
+            Ok(())
+        };
+        if long {
+            let then = Box::new(move |ed: &mut Editor, r| {
+                if let Err(why) = done(ed, r) {
+                    ed.say(Severity::Refusal, why);
+                }
+            });
+            crate::ai::apply_job::request_op(self, "clip.paste_action", op, then);
+            return Ok(());
+        }
+        let r = self.run_op(op);
+        done(self, r)
     }
 
     /// Rename and/or a new elevation; one undo.
@@ -487,7 +659,7 @@ impl Editor {
         let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         self.status = None;
         self.run_op(super::OpFn(std::sync::Arc::new(moves)))
-            .map_err(|e| crate::tr("level.err_edit", &[("e", &e.to_string())]))?;
+            .map_err(|e| crate::tr("level.err_edit", &[("e", &e.in_words())]))?;
         if self.status.is_none() {
             self.status = Some(crate::tr("level.edited", &[("name", &name)]));
         }
@@ -507,12 +679,12 @@ impl Editor {
         self.level_name_free(Some(id), name)?;
         let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         if let Err(e) = self.model.update_level(id, name, elevation) {
-            return Err(crate::tr("level.err_edit", &[("e", &e.to_string())]));
+            return Err(crate::tr("level.err_edit", &[("e", &e.in_words())]));
         }
         self.push(Cmd::LevelEdit(id, name.into(), elevation));
         self.status = Some(match reload(self) {
             Ok(()) => crate::tr("level.edited", &[("name", name)]),
-            Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.to_string())]),
+            Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.in_words())]),
         });
         self.say_left_behind(&before);
         Ok(())
@@ -533,7 +705,17 @@ impl Editor {
         if left.is_empty() {
             return None;
         }
-        let mut list: Vec<String> = left.iter().take(8).map(|(table, id, ..)| format!("{table}:{id}")).collect();
+        let mut list: Vec<String> = left
+            .iter()
+            .take(8)
+            .map(|(table, id, ..)| {
+                let category = match *table {
+                    "curtain_wall" => "curtain",
+                    other => other,
+                };
+                format!("{} {id}", crate::tr(&crate::selection::category_label_key(category), &[]))
+            })
+            .collect();
         if left.len() > list.len() {
             list.push("\u{2026}".into());
         }
@@ -590,7 +772,7 @@ impl Editor {
                 false
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("level.err_delete", &[("e", &e.to_string())]));
+                self.say(Severity::Error, crate::tr("level.err_delete", &[("e", &e.in_words())]));
                 false
             }
         }
@@ -753,6 +935,30 @@ impl Editor {
     }
 }
 
+/// What a level copy left behind, in words: the reasons of the paste, then the kinds that were
+/// not copied, each with its number.
+fn left_out(clip: &Clip, r: &PasteReport) -> Option<String> {
+    let mut out = vec![];
+    let why = clip.skip_reasons(r);
+    if !why.is_empty() {
+        out.push(crate::clip_tools::why_text(why.iter().map(|x| (x.0.as_str(), x.1.as_str()))));
+    }
+    let mut kinds: Vec<(&str, usize)> = vec![];
+    for (t, _) in &clip.unsupported {
+        match kinds.iter_mut().find(|k| k.0 == t) {
+            Some(k) => k.1 += 1,
+            None => kinds.push((t, 1)),
+        }
+    }
+    if !kinds.is_empty() {
+        let ru = crate::ui_lang() == ddc_ui::i18n::Lang::Ru;
+        let list: Vec<String> = kinds.iter().map(|k| format!("{} ({})", crate::level_ask::kind_name(ru, k.0), k.1)).collect();
+        let n = r.created.len().to_string();
+        out.push(crate::tr("clip.copied_partial", &[("n", &n), ("skipped", &list.join(", "))]));
+    }
+    (!out.is_empty()).then(|| out.join(". "))
+}
+
 #[cfg(test)]
 #[path = "cache_key_tests.rs"]
 mod cache_key_tests;
@@ -763,6 +969,24 @@ mod tests {
     use crate::editor::{Editor, Sel};
 
     #[test]
+    fn a_storey_inserted_above_a_level_is_one_undo_step() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let base = e.model.add_level("Base", 100.0).unwrap();
+        let top = e.model.add_level("Top", 103.0).unwrap();
+        e.level = top;
+        wall(&mut e, (0.0, 0.0), (5.0, 0.0));
+        let before = e.levels();
+        e.insert_storey_above(base);
+        let made = e.level;
+        let at = |e: &Editor, id| e.levels().into_iter().find(|l| l.0 == id).unwrap().2;
+        assert_eq!((at(&e, made), at(&e, top)), (103.0, 106.0));
+        let on: i64 = e.model.sql().query_row("SELECT level FROM wall", [], |r| r.get(0)).unwrap();
+        assert_eq!(on, top, "the wall moves with its level");
+        e.undo();
+        assert_eq!(e.levels(), before);
+    }
+
+    #[test]
     fn the_level_editor_names_the_walls_a_raised_storey_leaves_short() {
         let mut e = Editor::new_in_memory().unwrap();
         let base = e.model.add_level("Base", 100.0).unwrap();
@@ -770,7 +994,8 @@ mod tests {
         e.level = base;
         wall(&mut e, (0.0, 0.0), (5.0, 0.0));
         e.try_edit_level(top, "Top", 103.4).unwrap();
-        assert!(e.status.as_deref().is_some_and(|s| s.contains("wall:")), "{:?}", e.status);
+        let named = format!("{} {}", crate::tr(&crate::selection::category_label_key("wall"), &[]), e.walls[0].id);
+        assert!(e.status.as_deref().is_some_and(|s| s.contains(&named)), "{named}: {:?}", e.status);
     }
 
     #[test]
@@ -788,6 +1013,12 @@ mod tests {
         e.try_edit_storey(base, "Base", 103.0, 3.5).unwrap();
         let z: Vec<f64> = e.model.mep_run(run).unwrap().points.iter().map(|p| (p.2 * 1e6).round() / 1e6).collect();
         assert_eq!(z, [105.8, 105.8, 109.3, 109.3]);
+    }
+
+    #[test]
+    fn a_level_named_with_the_largest_number_does_not_stop_the_next_one() {
+        let ls = vec![(1, format!("Level {}", u64::MAX), 0.0)];
+        assert_ne!(super::next_name(&ls, 3.0), ls[0].1);
     }
 
     #[test]
@@ -1037,15 +1268,15 @@ mod tests {
         wall(&mut e, (0.0, 2.0), (5.0, 2.0));
         assert_eq!(e.walls.len(), 1);
         let sc = e.scene_all();
-        let hi = |el: u32| {
+        let hi = || {
             sc.meshes
                 .iter()
-                .filter(|m| m.element == el)
+                .filter(|m| crate::scene_ids::is_away(m.element))
                 .flat_map(|m| m.positions.iter().map(|p| p[2]))
                 .fold(f32::MIN, f32::max)
         };
         assert!(
-            (hi(OTHER_LEVEL) - 0.0).abs() < 1e-3,
+            hi().abs() < 1e-3,
             "lower level under active"
         );
         assert!(sc.meshes.iter().any(|m| m.element == 0));
@@ -1219,5 +1450,20 @@ mod tests {
                 assert_eq!(n, 1, "{lang}: {k} defined {n} times");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod storey_tests {
+    use crate::editor::Editor;
+    use crate::units::Units;
+
+    #[test]
+    fn the_next_level_stands_a_round_storey_above_in_either_units() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let top = e.levels().iter().map(|l| l.2).fold(f64::NEG_INFINITY, f64::max);
+        assert!((e.next_level_defaults().1 - top - 3.0).abs() < 1e-9);
+        e.set_units(Units::Imperial);
+        assert!((e.next_level_defaults().1 - top - 3.048).abs() < 1e-9);
     }
 }

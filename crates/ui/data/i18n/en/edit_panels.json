@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} layers run through{node}",
  "edit_panels.we.node": " · node of {n} walls",
  "edit_panels.we.enter_number": "enter a number",
- "edit_panels.we.layer": "\n{name} {mm} mm · priority {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · priority {pr}{core}",
  "edit_panels.we.core": " · core",
- "edit_panels.we.totals": "Return at openings: {wrap}\nProjections: {add} m³\nGrooves per layer: {cut}{layers}",
+ "edit_panels.we.totals": "Return at openings: {wrap}\nProjections: {add}\nGrooves per layer: {cut}{layers}",
  "edit_panels.sv.section": "Section",
  "edit_panels.sv.elevation": "Elevation",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "specify the start point first",
  "edit_panels.dim.min_refs": "specify at least two references",
  "edit_panels.dim.no_wall": "this grid line crosses no straight wall, and the dimension needs one to hold it",
+ "edit_panels.dim.angle_lines": "an angle needs two straight walls that are not parallel",
  "edit_panels.dim.fail": "dimension not created: {e}",
  "edit_panels.sec.added_grips": "“{name}” added: drag the arrow to turn the side and the dashed edge to set the depth"
 }

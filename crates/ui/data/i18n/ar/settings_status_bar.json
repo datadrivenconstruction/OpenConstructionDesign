@@ -2,12 +2,14 @@
  "cmd.view.axes_full": "المحاور الكاملة",
  "cmd.view.axes_full.desc": "يعرض المحورين X وY كخطوط كاملة عبر المخطط. اضغط مع الاستمرار على F9 لإظهارها أثناء الضغط فقط.",
  "settings.axes_full": "المحاور",
- "settings.axes_full_desc": "محاور المخطط كخطوط كاملة عبر الورقة. اضغط F9 للمعاينة السريعة.",
+ "settings.axes_full_desc": "محاور المخطط كخطوط كاملة عبر اللوحة. اضغط F9 للمعاينة السريعة.",
  "settings.axes_full_on": "إظهار المحاور الكاملة",
  "settings.rooms3d": "الغرف في 3D",
  "settings.rooms3d_desc": "يرسم كل غرفة في 3D كلوحة خضراء مع عمود. تبقى الغرف قابلة للتحديد عند الإيقاف.",
  "settings.rooms3d_on": "إظهار الغرف في 3D",
  "plan.hud.axes_tip": "اضغط مع الاستمرار على {key} لإظهار المحاور الكاملة",
  "status.axes_full.on": "المحاور الكاملة مفعلة",
- "status.axes_full.off": "المحاور الكاملة متوقفة"
+ "status.axes_full.off": "المحاور الكاملة متوقفة",
+ "status.snaps.on": "التقاط الكائنات مفعّل",
+ "status.snaps.off": "التقاط الكائنات متوقف"
 }

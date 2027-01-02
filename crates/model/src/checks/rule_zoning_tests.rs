@@ -70,6 +70,26 @@ fn a_house_inside_its_plot_limits_has_no_finding() {
     assert!(found.is_empty(), "{found:#?}");
 }
 
+/// 2.8 m is a stair of 16 risers, 0.5 m a ramp of 6 m. With their top under their base they are not
+/// built, and their stand-ins, 3 m and more over the plot line, are no part of the building.
+#[test]
+fn a_stair_and_a_ramp_that_cannot_be_built_do_not_count_against_the_plot() {
+    let mut m = house();
+    let lv = m.level_list().unwrap()[0].0;
+    let top = m.add_level("Top", 2.8).unwrap();
+    let deck = m.add_level("Deck", 0.5).unwrap();
+    m.add_stair(&crate::StairSpec::straight(lv, top, (8.0, 0.0), 0.0)).unwrap();
+    m.add_ramp(&crate::RampSpec::new(lv, Some(deck), vec![(8.0, 2.0), (14.0, 2.0)])).unwrap();
+    let limits = || json!({"kind": "zoning", "plot": PLOT, "setback_min": 1.0});
+    assert!(!of(&check(&mut m, limits()), "ai.check.rule.zoning_setback").is_empty(), "built, they pass the line");
+    m.update_level(top, "Top", -1.0).unwrap();
+    m.update_level(deck, "Deck", -1.5).unwrap();
+    let unbuilt = m.cut_warnings().unwrap().iter().filter(|w| w.table == "stair").count();
+    assert_eq!((unbuilt, m.ramp_warnings().unwrap().len()), (1, 1));
+    let found = check(&mut m, limits());
+    assert!(found.is_empty(), "{found:#?}");
+}
+
 #[test]
 fn every_broken_plot_limit_is_a_finding_with_its_measure() {
     let mut m = house();

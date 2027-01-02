@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Satır {row}: {part} adlı bir çizim bölümü yok",
  "dwg_layers.err.value": "{part}: ad, renk veya kalınlık okunamıyor",
  "cmd.view.dwg_layers": "DWG katmanları…",
- "cmd.view.dwg_layers.desc": "Bir DWG çiziminin her bölümü için katman adını ve çizgi kalınlığını belirler."
+ "cmd.view.dwg_layers.desc": "Bir DWG çiziminin her bölümü için katman adını ve çizgi kalınlığını belirler.",
+ "dwg_layers.by_category": "Kategoriye göre",
+ "dwg_layers.by_category_note": "Boş ad, çizim bölümünün katmanını korur. Gri dolgular burada kendi tonunu korur.",
+ "dwg_layers.col.category": "Kategori",
+ "dwg_layers.band.cut": "{category}, kesitte",
+ "dwg_layers.band.view": "{category}, görünüşte",
+ "dwg_layers.presets": "Hazır tablolar:",
+ "dwg_layers.preset.category": "Kategoriye göre",
+ "dwg_layers.preset.weight": "Çizgi kalınlığına göre",
+ "dwg_layers.links_left": "Bağlı modeller DWG dosyasına ne geometri ne de referans olarak yazılır: {names}"
 }

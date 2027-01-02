@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Galat",
- "ai.check.failed": "Pemeriksaan tidak dapat dijalankan",
+ "ai.check.failed": "Pemeriksaan tidak dapat dijalankan. Coba lagi; jika berulang, laporkan dari Bantuan.",
  "ai.check.fix_prompt": "Usulkan perbaikan untuk temuan ini: {what}. Elemen: {els}.",
  "ai.check.hint": "Jalankan pemeriksaan: temuan muncul di sini.",
  "ai.check.info": "Catatan",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Tunggu jawaban selesai atau hentikan.",
  "ai.err.needs_confirm": "Perubahan ini memerlukan konfirmasi Anda",
  "ai.err.needs_confirm.hint": "Buka kartu rencana dan terapkan sendiri.",
+ "ai.err.cut": "Jawaban berhenti di tengah jalan",
+ "ai.err.cut.hint": "Tidak ada yang diterapkan ke model. Langkah yang sudah selesai menunggu di kartu rencana: periksa di sana atau tanyakan lagi.",
  "ai.err.context": "Permintaan terlalu panjang untuk model AI",
  "ai.err.context.hint": "Kurangi pilihan atau mulai percakapan baru.",
  "ai.err.disk": "Ruang disk habis",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Kunci",
  "ai.settings.key_hint": "Tempel kuncinya: akan disimpan di penyimpanan aman sistem",
  "ai.settings.key_remove": "Hapus kunci",
- "ai.settings.key_store_failed": "Kunci tidak dapat disimpan di penyimpanan aman sistem",
+ "ai.settings.key_store_failed": "Kunci tidak dapat disimpan di penyimpanan aman sistem. Coba lagi; jika berulang, laporkan dari Bantuan.",
  "ai.settings.key_delete_failed": "Kunci tidak dapat dihapus dari penyimpanan aman sistem dan masih ada di komputer ini. Koneksi tetap ada di daftar: coba lagi",
  "ai.settings.key_held": "Kunci ini ada di alamat layanan dan penyimpanan aman tidak menerimanya. Kunci hanya disimpan sampai aplikasi ditutup dan sudah dihapus dari file di disk: setelah dimulai ulang, masukkan lagi. Simpan akan mencoba penyimpanan lagi",
  "ai.settings.profiles_archived": "File koneksi tersimpan tidak dapat dibaca. File dipindahkan ke {path} dengan teks berbentuk kunci disamarkan; file mungkin masih berisi kunci, jadi hapus setelah tidak diperlukan. Koneksi mulai kosong: tambahkan lagi",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Menyusun denah lantai",
  "ai.tool.place_underlay": "Pindaian di bawah denah",
  "ai.settings.preset.vendor_sub": "Alamat sudah terisi. Tempel kunci Anda; daftar model berasal dari penyedia.",
- "ai.tool.underlay_on_sheets": "Gambar latar pada lembar"
+ "ai.tool.underlay_on_sheets": "Gambar latar pada lembar",
+ "ai.tool.list_unused": "Mencari item yang tidak dipakai",
+ "ai.tool.purge_unused": "Menyiapkan penghapusan item tak terpakai"
 }

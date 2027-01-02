@@ -174,6 +174,48 @@ fn associative_update_orphan_and_undo() {
 }
 
 #[test]
+fn a_corner_angle_does_not_depend_on_how_the_walls_were_drawn() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let wt: i64 = m
+        .sql()
+        .query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let corner = (20.0, 0.0);
+    let ends = [(25.0, 0.0), (20.0 - 5.0 * 30.0_f64.to_radians().cos(), 2.5)];
+    for turn in 0..4 {
+        let ids: Vec<i64> = (0..2)
+            .map(|k| {
+                let (a, b) = if turn & (1 << k) == 0 {
+                    (corner, ends[k])
+                } else {
+                    (ends[k], corner)
+                };
+                m.add_wall(&WallSpec {
+                    a,
+                    b,
+                    level: lv,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type: wt,
+                    offset0: None,
+                })
+                .unwrap()
+            })
+            .collect();
+        let refs = ids.iter().map(|&wall| DimRef::AxisLine { wall }).collect();
+        let id = m.add_dim(&spec(lv, DimKind::Angular, refs)).unwrap();
+        let found = m.dims(lv).unwrap().into_iter().find(|d| d.id == id).unwrap();
+        let DimGeom::Angular { value, .. } = found.geom else {
+            panic!("an angle");
+        };
+        assert!((value - 150.0).abs() < 1e-6, "draw order {turn}: {value}");
+        for wall in ids {
+            m.delete_wall(wall).unwrap();
+        }
+    }
+}
+
+#[test]
 fn manual_kinds_exact() {
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let w = wall_ids(&m, lv);
@@ -418,6 +460,49 @@ fn auto_dimension_of_a_frame_only_level_chains_the_grid() {
     let ids = m.auto_dimension(lv).unwrap();
     assert_eq!(ids.len(), 3 + 1 + 1, "three bays, the span, one bay across");
     assert_eq!(values(&m, lv), vec![(1, 6.0), (1, 6.0), (1, 6.0), (1, 6.0), (2, 18.0)]);
+}
+
+/// Four axes 6 m apart and two across, turned by 30 degrees; a level without walls.
+fn turned_frame() -> (Model, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let at = |x: f64, y: f64| crate::views_axes::turned((x, y), 30f64.to_radians());
+    for i in 0..4 {
+        let x = 6.0 * i as f64;
+        m.add_grid(&crate::GridSpec::line(&format!("{}", i + 1), at(x, -2.0), at(x, 8.0))).unwrap();
+    }
+    for (k, y) in [("A", 0.0), ("B", 6.0)] {
+        m.add_grid(&crate::GridSpec::line(k, at(-2.0, y), at(20.0, y))).unwrap();
+    }
+    (m, lv)
+}
+
+#[test]
+fn a_frame_on_a_turned_grid_gets_its_axis_chains() {
+    let (m, lv) = turned_frame();
+    let v = m.plan_view(&PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+    let mut bays = 0;
+    for p in &v.prims {
+        let ViewPrim::Dim { chain: 1, a, b, value, .. } = p else { continue };
+        bays += 1;
+        assert!((value - 6.0).abs() < 1e-6 && ((b.0 - a.0).hypot(b.1 - a.1) - 6.0).abs() < 1e-6, "{a:?} {b:?} {value}");
+    }
+    assert_eq!(bays, 8, "three bays on two sides, one bay on the other two");
+}
+
+/// The bays of a turned grid, then those of a wing that stands at another angle.
+#[test]
+fn auto_dimension_measures_a_turned_grid_and_its_wing_along_their_axes() {
+    let (mut m, lv) = turned_frame();
+    let at = |x: f64, y: f64| crate::views_axes::turned((x, y), 50f64.to_radians());
+    for (k, x) in [("11", 40.0), ("12", 45.0)] {
+        m.add_grid(&crate::GridSpec::line(k, at(x, 0.0), at(x, 10.0))).unwrap();
+    }
+    m.auto_dimension(lv).unwrap();
+    let got = values(&m, lv);
+    let want = [(1, 5.0), (1, 6.0), (1, 6.0), (1, 6.0), (1, 6.0), (2, 18.0)];
+    assert_eq!(got.len(), want.len(), "{got:?}");
+    assert!(got.iter().zip(want).all(|(g, w)| g.0 == w.0 && (g.1 - w.1).abs() < 1e-6), "{got:?}");
 }
 
 #[test]

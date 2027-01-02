@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Arătați colegilor cine are deschis acest fișier?",
+ "lock_name.note": "Oricine are acces la dosar poate citi numele.",
+ "lock_name.show": "Arată",
+ "lock_name.hide": "Nu arăta",
+ "lock_name.field": "Numele dvs.",
+ "settings.lock_name": "Numele în dosarele partajate",
+ "settings.lock_name_desc": "Colegii văd cine are deschis un proiect. Numele este scris lângă fișierul proiectului cât timp este deschis; oricine are acces la dosar îl poate citi. Fără el văd doar numele calculatorului.",
+ "settings.lock_name_on": "Arată numele meu"
+}

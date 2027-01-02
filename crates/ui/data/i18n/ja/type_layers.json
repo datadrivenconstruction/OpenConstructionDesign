@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "輪郭線は新しい層を示します。接合部、部屋、数量は変更の確定後に更新されます。",
+ "type_layers.draft_limit": "プレビュー: {of} 個中 {n} 個の要素",
  "type_layers.layer.insert": "下にレイヤーを挿入",
  "type_layers.layer.delete": "レイヤーを削除",
  "type_layers.layer.delete_last": "タイプには少なくとも 1 つのレイヤーが必要です",

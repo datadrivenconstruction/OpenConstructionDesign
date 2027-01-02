@@ -120,7 +120,7 @@
  "xlw.offer_export": "Exportovat do tabulky XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Po exportu otevřít sešit",
- "xlw.scope_not_extended": "Použito, ale nové řádky nebyly přidány do rozsahu výběru.",
+ "xlw.scope_not_extended": "Použito, ale nové řádky nebyly přidány do rozsahu výběru. Přidejte je do výběru a exportujte znovu.",
  "xlw.new_rows_not_in_book": "{n} nových řádků nebylo přidáno do sešitu, exportujte znovu.",
  "xl.msg.row_already_created_as_x_export_again": "řádek již vytvořen jako {}, exportujte znovu",
  "xlw.applied_not_refreshed": "Použito, ale pohled nebyl obnoven:",

@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” är öppen i ett annat OpenConstructionDesign-fönster och kan inte skrivas. Stäng den där eller välj ett annat namn.",
  "project.newer.title": "Fil från en nyare version",
  "project.newer.body": "Detta projekt sparades av en nyare version av OpenConstructionDesign (format {found}, denna version läser upp till {supported}). Uppdatera programmet för att öppna det. Filen ändrades inte.",
+ "project.newer.page": "Den här filen sparades av en nyare version. Läs in sidan igen för att öppna den. Filen har inte ändrats.",
  "project.damaged.title": "Filen är skadad",
  "project.damaged.body": "Projektet kunde inte läsas: {detail}. Filen ändrades inte.",
  "project.damaged.prev": "Tidigare kopia: {name}, sparad {date}. Den öppnas skrivskyddad; Spara frågar efter ett nytt namn.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Ta bort de valda versionerna permanent? Valda: {n}. Tryck på knappen igen.",
  "project.kept_review.empty": "Det finns inga behållna versioner.",
  "project.kept_review.done": "Behållna versioner borttagna: {n}. Finns kvar eftersom de används eller har ändrats: {left}.",
- "project.values_withdrawn": "Det medföljer inte längre något värde för: {fields}. Ange dina egna i Dimensioneringsvärden."
+ "project.values_withdrawn": "Det medföljer inte längre något värde för: {fields}. Ange dina egna i Dimensioneringsvärden.",
+ "project.rooms_not_counted": "Räknas inte i ytorna på grund av namnet: {names}, totalt {area}. Versioner till och med 2.1.5 räknade dem. Lägg till ett ord i namnet för att räkna ett rum."
 }

@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "il campo \"{key}\" non può essere modificato sugli elementi selezionati",
+ "query.err.cannot_change": "il campo \"{key}\" non può essere modificato sugli elementi selezionati. Scegliere un altro campo.",
  "query.err.div0": "divisione per zero",
  "query.err.empty_cond": "condizione vuota",
  "query.err.expect_assign": "atteso \"campo=valore\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# locale",
   "other": "# locali"
- }
+ },
+ "query.err.no_material": "Nessun materiale «{name}»: è stato rinominato o eliminato."
 }

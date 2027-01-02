@@ -6,5 +6,7 @@
  "ribbon.types.none": "W tym projekcie nie ma jeszcze typów",
  "ribbon.types.wall": "Typy ścian",
  "ribbon.types.window": "Typy okien",
- "ribbon.unpin": "Usuń z paska szybkiego dostępu"
+ "ribbon.unpin": "Usuń z paska szybkiego dostępu",
+ "ribbon.types.no_size": "Typ {name} nie ma jeszcze wymiarów: nowe elementy otrzymają {size}",
+ "ribbon.types.gone": "Typu {name} nie ma już w projekcie: narzędzie używa teraz {other}"
 }

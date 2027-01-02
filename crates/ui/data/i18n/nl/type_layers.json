@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "De contouren tonen de nieuwe lagen. Aansluitingen, ruimten en hoeveelheden volgen zodra de wijziging is bevestigd.",
+ "type_layers.draft_limit": "Voorbeeld: {n} van {of} elementen",
  "type_layers.layer.insert": "Laag hieronder invoegen",
  "type_layers.layer.delete": "Laag verwijderen",
  "type_layers.layer.delete_last": "Een type heeft minstens één laag nodig",

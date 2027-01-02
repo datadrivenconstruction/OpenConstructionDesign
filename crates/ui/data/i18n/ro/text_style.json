@@ -11,5 +11,6 @@
  "text_style.bad_number": "Introdu un număr de la {min} la {max}",
  "text_style.tip.next_ring": "Închide acest contur și începe altul în aceeași regiune",
  "text_style.tip.edit_text": "Editează textul pe loc",
- "text_style.tip.add_leader": "Adaugă o linie de indicație la acest text"
+ "text_style.tip.add_leader": "Adaugă o linie de indicație la acest text",
+ "text_style.tip.drop_leader": "Elimină o linie de indicație de la acest text"
 }

@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Nabura ang drafting view na “{name}”",
  "drafting_view.err": "Tanaw ng drafting: {e}",
  "drafting_view.name_taken": "May drafting view nang “{name}”",
- "drafting_view.name_empty": "Hindi maaaring walang laman ang pangalan",
+ "drafting_view.name_empty": "Hindi maaaring walang laman ang pangalan. Mag-type ng pangalan.",
  "drafting_view.stale": "Tapos, pero hindi na-refresh ang view: {e}",
  "drafting_view.delete_ask": "Burahin ang “{name}” at ang {n} na annotation nito?",
  "drafting_view.delete_yes": "Burahin",

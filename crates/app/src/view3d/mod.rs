@@ -37,7 +37,22 @@ use crate::RenderState;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// 3D categories for visibility/transparency rules and temporary hiding.
-pub const CATS: [&str; 7] = ["wall", "door", "window", "curtain", "floor", "mep", "other"];
+pub const CATS: [&str; 10] = [
+    "wall", "door", "window", "curtain", "floor", "roof", "stair", "structure", "mep", "other",
+];
+/// Their numbers in a vertex tag; 8 to 10 are `focus::CAT_EQUIPMENT` and its neighbours.
+pub(crate) const CAT_NO: [u8; CATS.len()] = [1, 2, 3, 4, 5, 11, 12, 13, 6, 7];
+/// Categories that were part of "other" in views saved before they had rules of their own.
+pub(crate) const ONCE_OTHER: [&str; 3] = ["roof", "stair", "structure"];
+
+/// Catalog key of a category's name.
+pub(crate) fn cat_key(cat: &str) -> String {
+    match cat {
+        "roof" | "stair" => format!("selcat.{cat}"),
+        "structure" => "flt.cat.structure".into(),
+        _ => format!("v3d.cat.{cat}"),
+    }
+}
 
 /// Orbit pivot at the point under the cursor — no farther than this many camera distances.
 pub const PIVOT_MAX: f32 = 4.0;
@@ -82,7 +97,7 @@ impl Default for CatRule {
     }
 }
 
-/// Temporary hiding, isolation or focus of categories (3D only, not saved in the view).
+/// Temporary hiding, isolation or focus of categories (3D only; a saved view keeps the focus).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TempCats {
     Hide(BTreeSet<String>),
@@ -97,6 +112,16 @@ pub struct Walk {
     pub fly: bool,
     pub mult: f32,
 }
+
+/// How a walker stands: the eye over the floor (none: to be measured) and the height still to climb.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Gait {
+    tall: Option<f32>,
+    rise: f32,
+}
+
+/// The height of the first surface at or below a point of the scene.
+pub type Under<'a> = &'a dyn Fn(Vec3) -> Option<f32>;
 
 /// Saved-view actions from the overlay (executed in `sync`, where the model is available).
 #[derive(Clone, Debug, PartialEq)]
@@ -121,6 +146,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.cube.tip",
     "v3d.home.set",
     "v3d.home.reset",
+    "v3d.home.back",
     "v3d.home.tip",
     "sb.more.title",
     "cmd.view.orbit_center",
@@ -153,6 +179,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.compass.w",
     "v3d.compass.tip",
     "v3d.walk.hud",
+    "v3d.walk.stand",
     "v3d.fly.hud",
     "v3d.walk.speed",
     "v3d.walk.unit.m",
@@ -224,6 +251,9 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.cat.window",
     "v3d.cat.curtain",
     "v3d.cat.floor",
+    "selcat.roof",
+    "selcat.stair",
+    "flt.cat.structure",
     "v3d.cat.mep",
     "v3d.cat.other",
     "v3d.temp.hide",
@@ -305,6 +335,10 @@ pub struct Nav {
     /// A model job or the 3D build runs: `Some(percent)`, `Some(None)` when no amount is known.
     pub loading: Option<Option<u8>>,
     pub walk: Option<Walk>,
+    /// A command of this view pressed from another one.
+    pub(crate) late: crate::shell::late_3d::Late,
+    /// The orthographic camera a walk was entered from, given back when it is left.
+    before_walk: Option<OrbitCamera>,
     /// Orbit drags turn around the model centre, not the point under the cursor. `None`: as the
     /// mouse scheme has it (`orbits_centre`).
     pub center_orbit: Option<bool>,
@@ -315,12 +349,18 @@ pub struct Nav {
     pub anim: Option<Transition>,
     /// Home view (pose, ortho); `None` — the default angle and "zoom to fit".
     pub home: Option<(Pose, bool)>,
+    /// Views left behind (pose, ortho).
+    past: crate::view_back::Trail<(Pose, bool)>,
     /// The pose a parallel view began with: while it holds, its eye is that of the perspective.
     pub flat: Option<Pose>,
     /// Pivot of the current orbit (selection or the point under the cursor at press time).
     pub pivot: Option<Vec3>,
+    /// The feet of the walker.
+    pub gait: Gait,
     /// Box of what the 3D editor has selected, set before each frame: `Viewport::e3` is away then.
     pub picked: Option<Aabb>,
+    /// Only rooms are selected: where the lowest ceiling over them begins.
+    pub room_top: Option<f32>,
     /// Point of the model held by the current pan or zoom drag.
     pub held: Option<Vec3>,
     /// Hit point under the cursor before the current drag.
@@ -390,6 +430,7 @@ pub struct Nav {
 impl Default for Nav {
     fn default() -> Self {
         Self {
+            before_walk: None,
             hint_used: false,
             hint_waits: false,
             strip: None,
@@ -415,8 +456,11 @@ impl Default for Nav {
             empty_act: None,
             loading: None,
             walk: None,
+            gait: Gait::default(),
+            late: Default::default(),
             center_orbit: None,
             picked: None,
+            room_top: None,
             held: None,
             press_hit: None,
             cube_turns: false,
@@ -424,6 +468,7 @@ impl Default for Nav {
             centre: None,
             anim: None,
             home: None,
+            past: Default::default(),
             pivot: None,
             level_view: None,
             labels: Labels::default(),
@@ -510,6 +555,19 @@ impl Nav {
         }
     }
 
+    /// Categories switched off in this view's graphics window, in the order of the list.
+    pub(crate) fn rule_hidden(&self) -> Vec<&'static str> {
+        CATS.iter().copied().filter(|c| self.rules.get(*c).is_some_and(|r| !r.visible)).collect()
+    }
+
+    /// They are on again; their transparency stays.
+    pub(crate) fn show_rule_cats(&mut self) {
+        self.rules.retain(|_, r| {
+            r.visible = true;
+            r.transparency > 0
+        });
+    }
+
     pub fn cat_transparency(&self, cat: &str) -> u8 {
         self.rules.get(cat).map_or(0, |r| r.transparency)
     }
@@ -521,8 +579,8 @@ impl Nav {
             return focus::coverage(self, keep);
         }
         let mut t = [1.0; 16];
-        for (i, c) in CATS.iter().enumerate() {
-            t[i + 1] = ddc_render::style::coverage(self.cat_visible(c), self.cat_transparency(c));
+        for (n, c) in CAT_NO.iter().zip(CATS) {
+            t[usize::from(*n)] = ddc_render::style::coverage(self.cat_visible(c), self.cat_transparency(c));
         }
         // both are "other" to the rules
         let other = t[scene::cat_index("other") as usize];
@@ -536,6 +594,7 @@ impl Nav {
         (self.current, self.temp, self.focus, self.level_view) = (None, None, None, None);
         // a place in the closed project
         (self.home, self.walk) = (None, None);
+        self.past = Default::default();
         self.rules.clear();
         self.pending.clear();
     }
@@ -704,9 +763,45 @@ impl Nav {
         self.go(cam, to);
     }
 
+    /// Each frame, before the camera moves: a view that stood for a while and is left now is one
+    /// to come back to. True: the command "Previous view" goes on or off.
+    pub(crate) fn remember(&mut self, cam: &OrbitCamera, now: f64) -> bool {
+        let moving = self.anim.is_some() || self.auto_orbit || self.walk.is_some();
+        self.past.note((cam.pose(), cam.ortho), moving, now)
+    }
+
+    pub(crate) fn has_past(&self) -> bool {
+        self.past.any()
+    }
+
+    /// When a view was left last, if there is one to go back to.
+    pub(crate) fn left_at(&self) -> Option<f64> {
+        self.past.left()
+    }
+
+    /// Back to the view before this one.
+    pub(crate) fn back(&mut self, cam: &mut OrbitCamera) {
+        if let Some(to) = self.past.back((cam.pose(), cam.ortho)) {
+            self.end_walk(cam);
+            cam.ortho = to.1;
+            self.go(cam, to.0);
+        }
+    }
+
+    /// The places kept here stay where they are in the model when the scene is measured from a
+    /// level `dz` higher.
+    pub(crate) fn lower_places(&mut self, dz: f32) {
+        for (p, _) in self.home.iter_mut().chain(self.past.iter_mut()) {
+            p.target.z -= dz;
+        }
+        if let Some(a) = &mut self.anim {
+            a.lower(dz);
+        }
+    }
+
     /// Home view: the saved or default angle with "zoom to fit".
     pub fn go_home(&mut self, cam: &mut OrbitCamera, b: Option<Aabb>, aspect: f32) {
-        self.walk = None;
+        self.end_walk(cam);
         match self.home {
             Some((p, ortho)) => {
                 cam.ortho = ortho;
@@ -757,18 +852,38 @@ impl Nav {
     pub fn toggle_walk(&mut self, cam: &mut OrbitCamera) {
         self.anim = None;
         self.walk = match self.walk {
-            Some(_) => None,
+            Some(_) => {
+                self.leave_walk(cam);
+                None
+            }
             None => {
+                self.before_walk = cam.ortho.then(|| cam.clone());
                 cam.ortho = false;
                 cam.to_first_person(1.0);
                 // scene z is measured from the current level
                 cam.stand(0.0);
+                self.gait = Gait { tall: Some(cam.eye().z), rise: 0.0 };
                 Some(Walk {
                     fly: false,
                     mult: 1.0,
                 })
             }
         };
+    }
+
+    /// Ends a walk, if there is one; `true`: the parallel view it began from is back.
+    pub(crate) fn end_walk(&mut self, cam: &mut OrbitCamera) -> bool {
+        let flat = self.walk.take().is_some() && self.before_walk.is_some();
+        if flat {
+            self.leave_walk(cam);
+        }
+        flat
+    }
+
+    fn leave_walk(&mut self, cam: &mut OrbitCamera) {
+        if let Some(c) = self.before_walk.take() {
+            *cam = c;
+        }
     }
 
     /// Walk mode: WASD/arrows — move, E/Q — up/down, Shift — ×4, [ ] — speed,
@@ -780,13 +895,14 @@ impl Nav {
         resp: &egui::Response,
         cam: &mut OrbitCamera,
         bounds: Option<&Aabb>,
+        under: Under,
     ) {
         let Some(mut w) = self.walk else {
             return;
         };
         use egui::Key;
         // the keyboard belongs to an input field (view name, box numbers): do not take focus and do not move
-        if ui.memory(|m| m.focused().is_some_and(|f| f != resp.id)) {
+        if crate::shell::pane_focus::focused(ui.ctx()).is_some_and(|f| f != resp.id) {
             return;
         }
         resp.request_focus();
@@ -823,11 +939,13 @@ impl Nav {
             ui.ctx()
                 .input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
             self.walk = None;
+            self.leave_walk(cam);
             resp.surrender_focus();
             return;
         }
         if toggle {
             w.fly = !w.fly;
+            self.gait = Gait::default();
         }
         if faster {
             w.mult = (w.mult * 1.25).min(20.0);
@@ -840,10 +958,117 @@ impl Nav {
         if keys != Move::default() {
             let mult = w.mult * if shift { 4.0 } else { 1.0 };
             let speed = nav::clamped_speed(nav::walk_speed(bounds, w.fly), mult);
-            cam.walk(keys, speed, dt, w.fly);
+            if w.fly {
+                cam.walk(keys, speed, dt, true);
+            } else {
+                self.stride(cam, keys, speed * dt, under);
+            }
+            ui.ctx().request_repaint();
+        }
+        if self.climb(cam, dt) {
             ui.ctx().request_repaint();
         }
         self.walk = Some(w);
+    }
+
+    /// A walker goes `m` times `way` metres: up and down stairs, steps and ramps with the floor.
+    /// Over a shaft or beside the building, where no floor is near, the height stays.
+    fn stride(&mut self, cam: &mut OrbitCamera, m: Move, way: f32, under: Under) {
+        /// The floor is looked for after so many metres, no more than `MOST` times.
+        const PACE: f32 = 0.2;
+        const MOST: f32 = 32.0;
+        /// What a foot steps up to, and what it steps down.
+        const UP: f32 = 0.3;
+        const DOWN: f32 = 1.2;
+        /// Eye heights of somebody who stands on a floor.
+        const TALL: std::ops::RangeInclusive<f32> = 0.3..=4.0;
+        let floor = Move { up: 0.0, ..m };
+        if floor != Move::default() {
+            let e = cam.eye();
+            let tall = self.gait.tall.unwrap_or_else(|| {
+                under(e).map(|f| e.z - f).filter(|t| TALL.contains(t)).unwrap_or(nav::EYE_HEIGHT)
+            });
+            self.gait.tall = Some(tall);
+            let n = (m.fwd.hypot(m.right) * way / PACE).ceil().clamp(1.0, MOST);
+            for _ in 0..n as usize {
+                cam.walk(floor, way / n, 1.0, false);
+                let e = cam.eye();
+                let feet = e.z + self.gait.rise - tall;
+                if let Some(f) = under(Vec3::new(e.x, e.y, feet + UP)).filter(|f| feet - f <= DOWN) {
+                    self.gait.rise += f - feet;
+                }
+            }
+        }
+        if m.up != 0.0 {
+            let dz = m.up * way;
+            cam.target.z += dz;
+            self.gait.tall = self.gait.tall.map(|t| t + dz).filter(|t| TALL.contains(t));
+        }
+    }
+
+    /// The eye follows the feet smoothly; `true`: there was something to climb or descend.
+    fn climb(&mut self, cam: &mut OrbitCamera, dt: f32) -> bool {
+        let rise = self.gait.rise;
+        if rise == 0.0 {
+            return false;
+        }
+        let dz = if rise.abs() < 2e-3 { rise } else { rise * (1.0 - (-10.0 * dt).exp()) };
+        cam.target.z += dz;
+        self.gait.rise = rise - dz;
+        true
+    }
+
+    /// The wheel and two fingers of a walker are steps on the floor; `false`: nobody walks here.
+    pub fn walk_wheel(&mut self, cam: &mut OrbitCamera, n: &crate::nav_cursor::WheelNav, under: Under) -> bool {
+        /// Metres per notch, and per point of a two-finger scroll.
+        const STEP: (f32, f32) = (0.6, 0.01);
+        let Some(w) = self.walk.filter(|w| !w.fly) else {
+            return false;
+        };
+        let notches = n.zoom.ln() / crate::nav_scheme::pro::WHEEL_STEP.ln();
+        let m = Move {
+            fwd: notches * STEP.0 + n.pan.y * STEP.1,
+            right: -n.pan.x * STEP.1,
+            up: 0.0,
+        };
+        if m != Move::default() {
+            self.stride(cam, m, w.mult, under);
+        }
+        true
+    }
+
+    /// A double click of a walker along `ray`: to the floor hit there, or where nothing is hit to
+    /// the ground at the walker's feet. A wall or a ceiling is no place to stand.
+    pub fn walk_to(&mut self, cam: &OrbitCamera, ray: &ddc_render::Ray, hit: Option<(Vec3, Vec3)>) {
+        const FAR: f32 = 200.0;
+        let feet = cam.eye().z - nav::EYE_HEIGHT;
+        let to = match hit {
+            Some((p, normal)) => (normal.z > 0.7).then_some(p),
+            None => (ray.dir.z < -1e-3).then(|| ray.at((feet - ray.origin.z) / ray.dir.z)),
+        };
+        let Some(p) = to.filter(|p| p.distance(cam.eye()) < FAR) else {
+            return;
+        };
+        let mut c = cam.clone();
+        c.stand_on(p);
+        self.gait = Gait { tall: Some(nav::EYE_HEIGHT), rise: 0.0 };
+        self.go(cam, c.pose());
+    }
+
+    /// A double click of a walker on a door at `at`, its threshold at `floor`: to the other side,
+    /// square to the wall, whose direction in the plan is `along` (none: straight on).
+    pub fn walk_through(&mut self, cam: &OrbitCamera, at: Vec3, floor: f32, along: Option<Vec3>) {
+        /// How far behind the door the walker stops, m.
+        const PAST: f32 = 1.0;
+        let ahead = Vec3::new(at.x - cam.eye().x, at.y - cam.eye().y, 0.0);
+        let square = along.map(|u| Vec3::new(-u.y, u.x, 0.0)).and_then(Vec3::try_normalize);
+        let Some(n) = square.map(|n| if n.dot(ahead) < 0.0 { -n } else { n }).or(ahead.try_normalize()) else {
+            return;
+        };
+        let mut c = cam.clone();
+        c.stand_on(Vec3::new(at.x, at.y, floor) + n * PAST);
+        self.gait = Gait { tall: Some(nav::EYE_HEIGHT), rise: 0.0 };
+        self.go(cam, c.pose());
     }
 
     /// Walk speed for the hint, m/s (walking — human pace, flying — scaled to the model).
@@ -865,7 +1090,9 @@ pub fn sel_category(ed: &crate::editor::Editor, s: Sel) -> &'static str {
         Sel::Curtain(_) | Sel::Panel(..) => "curtain",
         Sel::Slab(_) => "floor",
         Sel::Mep(_) => "mep",
-        Sel::Comp(_) | Sel::Room(_) => "other",
+        Sel::Body(..) | Sel::Ext(..) => crate::edit3d::pick::Target::from_sel(s)
+            .and_then(|t| crate::edit3d::scene3d::rule_cat(t, 0))
+            .unwrap_or("other"),
         #[allow(unreachable_patterns)]
         _ => "other",
     }
@@ -941,7 +1168,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
     if app.view.nav.north_rev != app.ed.revision {
         let settings = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
         if settings.focal_mm != app.view.settings.focal_mm {
-            crate::render_look::set_lens(&mut app.view.camera, &settings);
+            crate::render_look::lens_changed(&mut app.view.camera, app.view.settings.focal_mm, &settings);
         }
         app.view.settings = settings;
         app.view.nav.north_deg = app.ed.model.site().map_or(0.0, |s| s.north_deg);
@@ -962,6 +1189,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
     focus::refresh(app);
     game_cut(app);
     crate::pointcloud::set_scene_z0(e);
+    crate::pointcloud::set_scene_xy([app.ed.plan_origin.x, app.ed.plan_origin.y]);
     for a in std::mem::take(&mut app.view.nav.pending) {
         saved::apply(app, a);
     }
@@ -1029,7 +1257,18 @@ fn h_projection(a: &mut EditorApp) {
     overlay::set_ortho(&mut a.view, &a.scene, on);
     a.show_3d();
 }
+/// Pressed from another view, a mode already on here is shown, not switched off unseen.
+fn shown_only(a: &mut EditorApp, on: bool) -> bool {
+    let only = on && a.view.nav.late.away;
+    if only {
+        a.show_3d();
+    }
+    only
+}
 fn h_walk(a: &mut EditorApp) {
+    if shown_only(a, a.view.nav.walk.is_some()) {
+        return;
+    }
     a.view.nav.toggle_walk(&mut a.view.camera);
     a.show_3d();
 }
@@ -1040,12 +1279,10 @@ fn h_orbit_center(a: &mut EditorApp) {
     a.say_outcome("view.orbit_center", state);
 }
 fn h_orbit_auto(a: &mut EditorApp) {
-    let n = &mut a.view.nav;
-    n.auto_orbit = !n.auto_orbit;
-    if n.auto_orbit {
-        n.walk = None;
-        overlay::set_ortho(&mut a.view, &a.scene, false);
+    if shown_only(a, a.view.nav.auto_orbit) {
+        return;
     }
+    overlay::switch_auto_orbit(&mut a.view, &a.scene);
     a.show_3d();
 }
 fn h_home(a: &mut EditorApp) {
@@ -1054,15 +1291,32 @@ fn h_home(a: &mut EditorApp) {
     a.view.nav.go_home(&mut a.view.camera, b, aspect);
     a.show_3d();
 }
+/// Box of the `ranges` of the scene and of the bodies picked with them: columns and solids have no
+/// range there.
+pub(crate) fn box_of(a: &EditorApp, ranges: &[(u32, u32)]) -> Option<Aabb> {
+    let bodies = a.view.e3.sel_aabb().filter(|_| a.view.e3.has_selection_of(&a.ed));
+    match (a.scene.bounds_of_set(ranges), bodies) {
+        (Some(mut r), Some(b)) => {
+            r.union(&b);
+            Some(r)
+        }
+        (r, b) => r.or(b),
+    }
+}
+/// As [`box_of`], for a section box: of rooms it ends under the ceiling.
+pub(crate) fn cut_box(a: &EditorApp, ranges: &[(u32, u32)]) -> Option<Aabb> {
+    let top = a.view.e3.room_top().filter(|_| ranges.is_empty());
+    box_of(a, ranges).map(|b| boxdrag::look_in(b, top))
+}
 fn selection_box(a: &EditorApp) -> Option<Aabb> {
-    a.scene.bounds_of_set(&a.ed.highlight_all()).or_else(|| a.view.e3.sel_aabb())
+    box_of(a, &a.ed.highlight_all())
 }
 fn h_zoom_sel(a: &mut EditorApp) {
     let Some(b) = selection_box(a) else {
         return msg(a, "v3d.msg.no_sel");
     };
     let aspect = a.view.nav.aspect;
-    a.view.nav.walk = None;
+    a.view.nav.end_walk(&mut a.view.camera);
     // the picked bodies' own vertices when there are any: a diagonal body's box is much larger than it
     let mut pts = a.view.e3.sel_points(&a.scene);
     if pts.is_empty() {
@@ -1080,10 +1334,10 @@ fn h_zoom_sel(a: &mut EditorApp) {
     a.show_3d();
 }
 fn h_box_fit(a: &mut EditorApp) {
-    let Some(b) = selection_box(a).or(a.scene.focus).or(a.scene.bounds) else {
+    let Some(b) = cut_box(a, &a.ed.highlight_all()).or(a.scene.focus).or(a.scene.bounds) else {
         return msg(a, "v3d.msg.empty");
     };
-    let pad = Vec3::splat(0.3);
+    let pad = Vec3::splat(boxdrag::PAD);
     a.view.change_cut(|v| {
         v.turn = 0.0;
         v.section_box = Some(Aabb {
@@ -1096,6 +1350,9 @@ fn h_box_fit(a: &mut EditorApp) {
 }
 /// Temporary section plane through the selection (else the model) facing the camera; again: off.
 fn h_section_plane(a: &mut EditorApp) {
+    if shown_only(a, section_plane::active(&a.view).is_some()) {
+        return;
+    }
     let bounds = a.view.nav.deco.base_bounds.or(a.scene.bounds);
     let sel = selection_box(a);
     if a.view.change_cut(|v| section_plane::toggle(v, bounds, sel)) {
@@ -1123,6 +1380,9 @@ fn h_section_flip(a: &mut EditorApp) {
 /// Section on a face: the next click in 3D lays the plane on the face under it. Again while
 /// waiting: not after all; with such a plane on the view: it goes.
 fn h_section_face(a: &mut EditorApp) {
+    if shown_only(a, a.view.face_pick || a.view.free.is_some()) {
+        return;
+    }
     free_plane::press(&mut a.view);
     a.show_3d();
 }
@@ -1153,22 +1413,31 @@ fn h_level(a: &mut EditorApp) {
         v.turn = 0.0;
         v.section_box = Some(bx);
         v.nav.level_view = Some((level, cut));
+        v.nav.caps = true;
     });
-    a.view.nav.caps = true;
-    a.view.nav.walk = None;
+    a.view.nav.end_walk(&mut a.view.camera);
     let aspect = a.view.nav.aspect;
     let d = OrbitCamera::default();
     let to = a.view.camera.fit_pose(&bx, aspect, d.yaw, 0.9);
     a.view.nav.go(&a.view.camera, to);
     a.show_3d();
 }
+/// "3D view N" for a view saved without a name: a number no saved view has.
+fn next_view_name(saved: &[(i64, String)], word: &str) -> String {
+    (saved.len() + 1..)
+        .map(|n| format!("{word} {n}"))
+        .find(|t| saved.iter().all(|(_, s)| s != t))
+        .unwrap_or_default()
+}
 fn h_save(a: &mut EditorApp) {
-    let n = a.view.nav.saved.len() + 1;
-    let name = format!("{} {n}", a.sh.cat.t("v3d.view_name"));
+    let name = next_view_name(&a.view.nav.saved, &a.sh.cat.t("v3d.view_name"));
     a.view.nav.pending.push(Action::Save(name));
     a.show_3d();
 }
 fn h_vg(a: &mut EditorApp) {
+    if shown_only(a, a.view.nav.vg_open) {
+        return;
+    }
     a.view.nav.vg_open = !a.view.nav.vg_open;
     a.show_3d();
 }
@@ -1178,8 +1447,8 @@ fn selected_cats(a: &EditorApp) -> BTreeSet<String> {
         .map(|s| sel_category(&a.ed, *s).to_string())
         .collect()
 }
-/// Columns, beams, roofs and the like have no category of their own: when only such things are
-/// selected, "category" means everything of the same kind, not the whole class of other things.
+/// Columns, beams, railings and the like share a category with things of another kind: when only
+/// such things are selected, "category" means everything of the same kind, not the whole class.
 fn same_kind(a: &EditorApp) -> Option<Vec<Sel>> {
     let own = |s: &Sel| matches!(s, Sel::Body(..) | Sel::Ext(..) | Sel::Mass(..));
     let sel = &a.ed.selection;
@@ -1192,10 +1461,18 @@ fn same_kind(a: &EditorApp) -> Option<Vec<Sel>> {
         (Sel::Mass(..), Sel::Mass(..)) => true,
         _ => false,
     };
-    let drawn = a.view.e3.ext.iter().filter_map(|t| t.sel());
+    // every level, as walls and floors go
+    let drawn = a.view.e3.ext.iter().copied().chain(a.view.e3.cache.drawn()).filter_map(|t| t.sel());
     let mut all: Vec<Sel> = drawn.filter(|x| sel.iter().any(|y| alike(x, y))).collect();
     all.extend(sel.iter().copied());
     Some(all)
+}
+
+/// What a command changed in 3D alone is brought in sight.
+fn show_if_away(a: &mut EditorApp) {
+    if a.view.nav.late.away {
+        a.show_3d();
+    }
 }
 
 fn h_hide_cat(a: &mut EditorApp) {
@@ -1217,6 +1494,7 @@ fn h_hide_cat(a: &mut EditorApp) {
         _ => TempCats::Hide(c),
     });
     a.ed.selection.clear();
+    show_if_away(a);
 }
 fn h_isolate_cat(a: &mut EditorApp) {
     if let Some(all) = same_kind(a) {
@@ -1229,20 +1507,39 @@ fn h_isolate_cat(a: &mut EditorApp) {
     }
     focus::leave(&mut a.view);
     a.view.nav.temp = Some(TempCats::Isolate(c));
+    show_if_away(a);
 }
 /// The building services alone in colour; run again to go back.
 fn h_services(a: &mut EditorApp) {
+    if shown_only(a, focus::is_on(&a.view.nav)) {
+        return;
+    }
     if focus::is_on(&a.view.nav) {
         return focus::leave(&mut a.view);
     }
     focus::enter(&mut a.view, focus::services());
     a.show_3d();
 }
+/// Temporary hiding goes first; with none left, the elements this view keeps hidden come back.
+/// Categories switched off are settings without undo: they stay, and it says where they are.
 fn h_reveal(a: &mut EditorApp) {
+    let v = &a.plan.b.vis;
+    let temporary = a.view.nav.temp.is_some() || v.temp_on() || !v.parts.is_empty() || !v.links.is_empty();
     focus::leave(&mut a.view);
     a.view.nav.temp = None;
     a.view.nav.set_view_hidden(HashSet::new());
-    a.plan.b.vis.reset();
+    if temporary {
+        a.plan.b.vis.reset();
+    } else {
+        a.plan.b.vis.show_all(&mut a.ed, ddc_model::ViewKey::ThreeD);
+        let off = a.view.nav.rule_hidden();
+        if !off.is_empty() {
+            let names: Vec<_> = off.iter().map(|c| a.view.nav.t(&cat_key(c)).to_owned()).collect();
+            let what = a.sh.cat.tf("iso.hidden_count", &[("n", names.join(", ").as_str())]);
+            let msg = format!("{what} ({})", a.sh.cat.t("cmd.view.vg_3d"));
+            a.ed.say(crate::status::Severity::Info, msg);
+        }
+    }
 }
 
 /// Commands of the 3D views (`commands.d/g8.json`).
@@ -1276,5 +1573,26 @@ pub fn register(a: &mut EditorApp) {
     ];
     for (id, h) in list {
         a.register_command(id, *h);
+    }
+}
+
+#[cfg(test)]
+mod walk_back_tests {
+    use super::*;
+
+    #[test]
+    fn leaving_a_walk_gives_the_orthographic_view_back() {
+        let (mut nav, mut cam) = (Nav::default(), OrbitCamera { ortho: true, ..OrbitCamera::default() });
+        let was = format!("{cam:?}");
+        nav.toggle_walk(&mut cam);
+        assert!(!cam.ortho);
+        nav.toggle_walk(&mut cam);
+        assert_eq!(format!("{cam:?}"), was);
+        // a walk from a perspective view leaves the camera where it ended
+        cam.ortho = false;
+        nav.toggle_walk(&mut cam);
+        let walking = format!("{cam:?}");
+        nav.toggle_walk(&mut cam);
+        assert_eq!(format!("{cam:?}"), walking);
     }
 }

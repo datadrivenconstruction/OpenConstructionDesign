@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Nom du SRC",
  "data_export.info.crs_vertical": "Datum vertical",
  "data_export.web.saved": "Téléchargé : {file}",
- "data_export.web.desktop": "Pas encore disponible dans le navigateur : utilisez le programme de bureau"
+ "data_export.web.desktop": "Pas encore disponible dans le navigateur : utilisez le programme de bureau",
+ "data_export.links_left": "Les modèles liés ne sont pas dans le fichier : {names}",
+ "data_export.left.items": "Non écrit : {what}",
+ "data_export.left.rebar": "Jeux d'armatures non écrits : {n}",
+ "data_export.left.cut": "Découpe non écrite : {what}",
+ "data_export.left.open": "Corps non fermé : {what}"
 }

@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "مسیر فایل",
- "dlg.imp.unsupported": "فایل‌های .{ext} قابل ورود نیستند",
+ "dlg.imp.unsupported": "فایل‌های .{ext} قابل ورود نیستند. پشتیبانی می‌شود: {list}. فایل را در یکی از این قالب‌ها ذخیره کنید.",
  "dlg.imp.module_missing": "برای باز کردن فایل‌های {label}، ماژولش را نصب کنید",
  "dlg.imp.module_untrusted": "ماژول {label} نصب است، اما امضایش تأیید نشده",
  "dlg.imp.ready": "آماده",

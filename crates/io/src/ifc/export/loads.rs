@@ -59,7 +59,8 @@ pub(super) fn kept_loads(c: &mut Ctx, model: &Model) {
 /// The force and temperature units the actions are written in; empty without load data.
 pub(super) fn units(c: &mut Ctx, model: &Model, len: u32) -> Result<Vec<u32>, String> {
     let kept = crate::ifc::foreign::load(model.sql());
-    if !has_loads(model)? && !kept.iter().any(|u| crate::ifc::foreign::is_structural(&u.class)) {
+    let springs = has_springs(model)?;
+    if !springs && !has_loads(model)? && !kept.iter().any(|u| crate::ifc::foreign::is_structural(&u.class)) {
         return Ok(vec![]);
     }
     let force = c.s.add("IFCSIUNIT", &[s("*"), s(".FORCEUNIT."), s(NONE), s(".NEWTON.")]);
@@ -78,7 +79,27 @@ pub(super) fn units(c: &mut Ctx, model: &Model, len: u32) -> Result<Vec<u32>, St
         // the fourth is IFC4X3's Name, cut again for IFC4
         out.push(c.s.add("IFCDERIVEDUNIT", &[list(&els), s(kind), s(NONE), s(NONE)]));
     }
+    if springs {
+        // support stiffness: N/m and N m/rad
+        let radian = c.s.add("IFCSIUNIT", &[s("*"), s(".PLANEANGLEUNIT."), s(NONE), s(".RADIAN.")]);
+        for (kind, parts) in [
+            (".LINEARSTIFFNESSUNIT.", vec![(force, 1), (len, -1)]),
+            (".ROTATIONALSTIFFNESSUNIT.", vec![(force, 1), (len, 1), (radian, -1)]),
+        ] {
+            let els: Vec<u32> = parts.into_iter().map(|(u, n)| c.s.add("IFCDERIVEDUNITELEMENT", &[r(u), n.to_string()])).collect();
+            out.push(c.s.add("IFCDERIVEDUNIT", &[list(&els), s(kind), s(NONE), s(NONE)]));
+        }
+    }
     Ok(out)
+}
+
+/// A support of the analytical model that will be exported stands on springs.
+fn has_springs(model: &Model) -> Result<bool, String> {
+    let e = |e: ddc_model::Error| format!("loads: {e}");
+    if !model.has_analysis_input().map_err(e)? {
+        return Ok(false);
+    }
+    Ok(model.analytical().map_err(e)?.supports.iter().any(|s| s.springs.iter().any(|k| *k > 0.0)))
 }
 
 fn has_loads(model: &Model) -> Result<bool, String> {

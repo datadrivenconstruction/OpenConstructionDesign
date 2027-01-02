@@ -185,5 +185,7 @@
  "sch.group_fold": "Thu gọn nhóm",
  "sch.group_unfold": "Mở rộng nhóm",
  "sch.partial_tip": "Tổng một phần: chỉ {n}/{m} hàng có giá trị. Không có giá trị: {rows}",
- "sch.partial_total": "{total} ({n}/{m})"
+ "sch.partial_total": "{total} ({n}/{m})",
+ "sch.f.empty_zero": "Tính là không, không có giá trị ở: {cols}",
+ "sch.f.empty_note": "Số ô tính giá trị trống là không: {n}"
 }

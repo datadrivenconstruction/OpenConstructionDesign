@@ -18,6 +18,7 @@
  "ai.att.share": "Compartilhar com a IA",
  "ai.att.underlay": "Base no pavimento",
  "ai.att.underlay_tip": "Posiciona o desenho no pavimento atual como base à qual você pode encaixar",
+ "ai.att.ifc_ask": "IFC: importar (os elementos ficam editáveis) ou vincular (fica como referência, menu Arquivo)?",
  "ai.att.no_text": "Nenhum texto foi lido deste arquivo.",
  "ai.att.req.title": "Requisitos do projeto",
  "ai.att.req.confirmed": "confirmado",
@@ -50,7 +51,7 @@
  "ai.att.fix_corners": "{n} pontas de parede movidas para seus cantos",
  "ai.att.fix_dims": "{n} paredes movidas para as cotas {axis} impressas",
  "ai.att.fix_openings": "{n} aberturas movidas para suas paredes",
- "ai.att.fix_scale": "Escala da folha 1:{scale} lida das cotas: {n} números conferem",
+ "ai.att.fix_scale": "Escala da prancha 1:{scale} lida das cotas: {n} números conferem",
  "ai.att.plan_tip": "Leia este ficheiro como planta de piso: paredes, portas, janelas e divisões chegam como rascunho que verifica antes de Aplicar. Um desenho é lido neste computador; uma imagem é enviada ao modelo num único pedido.",
  "ai.att.plan_done": "Lido da planta: {walls} paredes, {doors} portas, {windows} janelas, {rooms} divisões. Verifique o rascunho e depois prima Aplicar."
 }

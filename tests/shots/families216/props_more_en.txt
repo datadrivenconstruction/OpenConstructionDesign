@@ -1,0 +1,42 @@
+# Column, beam, the parameters of a family and an element of a linked file (language: en).
+# "# see" before a picture: a text the picture has to show; a test checks it.
+size 1400x1700
+lang en
+sample-demo house
+panel-demo fill
+panel-demo frame
+panel-demo width props 420
+frames 8
+
+# A column: the section of its type, and how many elements change with it.
+panel-demo select column
+# see SECTION OF THE TYPE
+# see All 2 of this type
+shot 1_column.png
+
+# 300 -> 350 for the whole type: the new name is offered.
+press Width >
+key ctrl+a
+type 350
+key enter
+# see Rename to C 350x400
+shot 2_column_changed.png
+press Rename to C 350x400
+
+# A steel beam: height, width, web and flange of the section.
+panel-demo select beam
+# see Web thickness
+shot 3_beam.png
+
+# The parameters of a family, on the type of the selected board.
+panel-demo select board
+panel-demo params
+# see Family parameters
+shot 4_family_parameters.png
+panel-demo close
+
+# An element of a linked file: where it comes from and what to do instead of changing it here.
+panel-demo link
+# see This element is in a linked file
+# see Reload links
+shot 5_linked.png

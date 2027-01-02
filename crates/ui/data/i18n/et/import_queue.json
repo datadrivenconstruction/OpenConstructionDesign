@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Järjekorras käimasoleva töö taga: {n}",
- "import_queue.queue_full": "Järjekord on täis, {n} faili ei lisatud",
+ "import_queue.queue_full": "Järjekord on täis, {n} faili ei lisatud. Lisage ülejäänud, kui need on imporditud.",
  "import_queue.changed": "{name} uuendati pärast selle projekti tegemist. Avati eelmine projekt.",
  "import_queue.import_again": "Impordi uuesti",
  "import_queue.kept": "Valmis import jäetakse alles",

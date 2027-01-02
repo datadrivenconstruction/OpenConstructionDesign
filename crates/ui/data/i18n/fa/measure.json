@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "زنجیره نقاط",
  "measure.orphan": "ارجاع گم شد",
  "measure.not_planar": "وجه‌ها موازی نیستند",
- "measure.unsupported": "این را نمی‌توان اندازه گرفت",
+ "measure.unsupported": "این را نمی‌توان اندازه گرفت. عنصر دیگری انتخاب کنید.",
  "cmd.ann.measure_distance": "اندازه‌گیری فاصله",
  "cmd.ann.measure_gap": "اندازه‌گیری فاصله بین وجوه",
  "cmd.ann.measure_angle": "اندازه‌گیری زاویه",

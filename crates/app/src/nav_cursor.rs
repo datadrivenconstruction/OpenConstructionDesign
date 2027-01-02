@@ -233,7 +233,16 @@ pub fn nav_2d(
 
 /// The smoothed vertical scroll as a zoom, `k` per point.
 pub fn scroll_zoom(k: f32) -> impl FnOnce(&egui::InputState) -> WheelNav {
-    move |i| WheelNav { zoom: (i.smooth_scroll_delta.y * k).exp(), ..Default::default() }
+    move |i| {
+        // in the page two fingers arrive as a small pixel scroll and a pinch: they move and zoom
+        if crate::web_files::in_browser() {
+            let n = wheel_nav(touchpad_scroll(i), i.smooth_scroll_delta, i.zoom_delta());
+            if n.pan != egui::Vec2::ZERO || i.zoom_delta() != 1.0 {
+                return n;
+            }
+        }
+        WheelNav { zoom: (i.smooth_scroll_delta.y * k).exp(), ..Default::default() }
+    }
 }
 
 impl Nav2 {
@@ -551,5 +560,25 @@ mod tests {
         assert_eq!(backing_px((1280.0, 810.0), 1.0, (1280, 810)), None);
         assert_eq!(backing_px((0.0, 0.0), 2.0, (1, 1)), None);
         assert_eq!(backing_px((1280.0, 810.0), f64::NAN, (1, 1)), None);
+    }
+
+    /// Two fingers on a sheet, a section or a drafting view of the page (`attachTouch` sends them
+    /// as wheel events) move it and pinch it, in every navigation scheme; before, they only zoomed.
+    #[test]
+    fn two_fingers_of_the_page_pan_and_pinch_a_view_that_zooms_by_the_wheel() {
+        let read = |delta: egui::Vec2, ctrl: bool| {
+            let modifiers = if ctrl { egui::Modifiers::COMMAND } else { Default::default() };
+            let wheel = egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers };
+            let (ctx, mut out) = (egui::Context::default(), None);
+            let raw = egui::RawInput { events: vec![wheel], modifiers, ..Default::default() };
+            let mut k = Some(scroll_zoom(0.0025));
+            let _ = ctx.run(raw, |c| out = k.take().map(|f| c.input(f)));
+            out.unwrap()
+        };
+        crate::web_files::play(true);
+        let (moved, pinched) = (read(egui::vec2(6.0, -9.0), false), read(egui::vec2(0.0, 12.0), true));
+        crate::web_files::play(false);
+        assert!(moved.pan != egui::Vec2::ZERO && moved.zoom == 1.0, "{moved:?}");
+        assert!(pinched.pan == egui::Vec2::ZERO && pinched.zoom > 1.0, "{pinched:?}");
     }
 }

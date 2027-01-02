@@ -1,0 +1,7 @@
+size 1600x1000
+mode select
+mep-line-demo
+quiet
+fit
+frames 30
+shot mep_line.png

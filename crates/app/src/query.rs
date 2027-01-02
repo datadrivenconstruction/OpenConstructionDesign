@@ -4,6 +4,7 @@
 //! `doors width>900`, `walls type=Masonry 200 level=2`, `windows or doors L2`, `not rooms`,
 //! `... -> width=width+100`. Parse → expression (and/or/not, parentheses) → rows of all levels (SQL);
 //! assignment after `->` is one operation (one undo step); project filters; palette rows (Ctrl+K) and picking from it.
+use crate::fault::Said as _;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::expr_field::Scope;
@@ -346,13 +347,22 @@ pub(crate) fn is_length(key: &str) -> bool {
     LENGTHS.contains(&key)
 }
 
-/// Stored text (metres) of a length in tool text: bare numbers as [`is_length`] says, any unit named.
+/// Sizes of a run's section that stand beside its width and height. A filter reads none of them.
+const SECTION_SIZES: [&str; 3] = ["insulation", "lining", "diameter"];
+
+/// A tool text without a unit is in project units for this field, a JSON number is metres.
+pub(crate) fn bare_in_units(key: &str) -> bool {
+    is_length(key) || SECTION_SIZES.contains(&key)
+}
+
+/// Stored text (metres) of a length in tool text: bare numbers as [`bare_in_units`] says, any unit named.
 pub(crate) fn tool_metres(key: &str, text: &str, u: Units) -> Option<String> {
     let t = tool_text(text)?;
     let body = t.trim();
     let body = body.strip_prefix(['+', '-']).map_or(body, str::trim_start);
     let key = match is_length(key) {
         true => key,
+        false if bare_in_units(key) => LENGTHS[0],
         // machine text has no UI language: the invariant form is the bare number
         false if ddc_model::parse_invariant(body).is_some() => return Some(t),
         false => LENGTHS[0],
@@ -1061,6 +1071,20 @@ fn cat_is(r: &Row, c: &str) -> bool {
     r.cat == c
         || (c == "opening" && (r.cat == "door" || r.cat == "window"))
         || (c == "footing" && (r.cat == "iso_footing" || r.cat == "strip_footing"))
+}
+
+/// The material an "is" condition names when the project has no material of that name.
+pub(crate) fn missing_material(m: &ddc_model::Model, e: &Expr) -> Option<String> {
+    match e {
+        Expr::And(v) | Expr::Or(v) => v.iter().find_map(|x| missing_material(m, x)),
+        Expr::Cmp { key, op: Op::Eq, val } if canon(key) == "material" && !val.trim().is_empty() => {
+            let all = m.materials().ok()?;
+            let known = |n: &str| all.iter().any(|x| x.spec.name.trim().to_lowercase() == n.trim().to_lowercase());
+            // several layers are compared as their joined "A, B" text
+            (!known(val) && !val.split(',').all(known)).then(|| val.trim().to_string())
+        }
+        _ => None,
+    }
 }
 
 /// Condition prepared once per query (keys, values, levels, numbers).
@@ -2177,6 +2201,44 @@ thread_local! {
     static LEGACY: RefCell<(bool, Vec<(String, String)>)> = const { RefCell::new((false, Vec::new())) };
     /// Properties panel buffers: (selection, formula), (selection, [name, number]).
     static BUF: RefCell<(Vec<Sel>, String, [String; 2])> = RefCell::new(Default::default());
+    static SHARED: RefCell<Option<Shared>> = const { RefCell::new(None) };
+}
+
+/// What the selected rows of one category share; the rows, language, category and selection
+/// it was read from.
+struct Shared {
+    of: (Rc<Vec<Row>>, bool, String, Vec<Sel>),
+    read: Rc<(Vec<Sel>, [String; 2])>,
+}
+
+/// The selected elements of `cat` and their common name and number. Read once for a selection
+/// and a state of the model: the panel is drawn on every frame.
+fn shared_of(ed: &Editor, ru: bool, cat: &str) -> Rc<(Vec<Sel>, [String; 2])> {
+    let all = plain_rows(ed);
+    let hit = SHARED.with(|s| {
+        s.borrow()
+            .as_ref()
+            .filter(|x| Rc::ptr_eq(&x.of.0, &all) && x.of.1 == ru && x.of.2 == cat && x.of.3 == ed.selection)
+            .map(|x| x.read.clone())
+    });
+    if let Some(r) = hit {
+        return r;
+    }
+    let want: HashSet<Sel> = ed.selection.iter().copied().collect();
+    let rs: Vec<&Row> = all.iter().filter(|r| want.contains(&r.sel) && cat_is(r, cat)).collect();
+    let various = crate::tr_lang(ru, "quick.various", &[]);
+    let common = |f: &dyn Fn(&Row) -> String| -> String {
+        match rs.first().map(|r| f(r)) {
+            Some(v) if rs.iter().all(|r| f(r) == v) => v,
+            Some(_) => various.to_string(),
+            None => String::new(),
+        }
+    };
+    let names = [common(&|r| r.name.clone()), common(&|r| r.mark.clone())];
+    let read = Rc::new((rs.iter().map(|r| r.sel).collect(), names));
+    let of = (all.clone(), ru, cat.to_string(), ed.selection.clone());
+    SHARED.with(|s| *s.borrow_mut() = Some(Shared { of, read: read.clone() }));
+    read
 }
 
 /// Filters kept per project; the oldest goes first past this count.
@@ -2281,7 +2343,7 @@ pub fn save_mark(ed: &mut Editor, q: &str, mark: DecimalMark) -> Result<String, 
         // a failed reload after the write still leaves the filter stored
         let kept = ed.model.saved_filters().ok().flatten();
         if kept.as_ref().and_then(|v| v.last()) != Some(&q) {
-            return Err(QErr::new("query.err.filter_not_saved").with("e", e.to_string()));
+            return Err(QErr::new("query.err.filter_not_saved").with("e", e.in_words()));
         }
     }
     Ok(q)
@@ -2486,7 +2548,7 @@ fn extras_as(ed: &Editor, q: &str, word: &str, ru: bool) -> (Vec<Extra>, bool) {
         }
         Err(e) => v.push(Extra {
             key: "@none".into(),
-            label: format!("{}: {e}", tr("query.pal.query")),
+            label: format!("{}: {e}", tr("query.pal.query"), e = e.in_words()),
             detail: String::new(),
             icon: "warning".into(),
         }),
@@ -2662,7 +2724,7 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
                 select(app, s);
             }
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.in_words())]));
             }
         },
         "find" => {
@@ -2706,18 +2768,18 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
         }
         "save" => match save(&mut app.ed, arg) {
             Ok(name) => app.ed.status = Some(crate::tr("query.status.filter_saved", &[("name", &name)])),
-            Err(e) => app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())])),
+            Err(e) => app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.in_words())])),
         },
         "sq" => match eval_saved(&app.ed, arg) {
             Ok(s) => select(app, s),
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.in_words())]));
             }
         },
         "set" => match run_text(&mut app.ed, arg) {
             Ok((s, _)) => app.ed.selection = s,
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.in_words())]));
             }
         },
         _ => {}
@@ -2730,36 +2792,20 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
 /// Multi-select fields: room name/number and a formula for all (`width=width+100`).
 pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
     let sels: Vec<Sel> = ed.selection.clone();
-    let want: HashSet<Sel> = sels.iter().copied().collect();
-    let all = plain_rows(ed);
-    let rs: Vec<&Row> = all
-        .iter()
-        .filter(|r| want.contains(&r.sel) && cat_is(r, cat))
-        .collect();
+    let shared = shared_of(ed, ru, cat);
     let t = |k: &str| crate::tr_lang(ru, k, &[]);
     let various = t("quick.various");
-    let common = |f: &dyn Fn(&Row) -> String| -> String {
-        match rs.first().map(|r| f(r)) {
-            Some(v) if rs.iter().all(|r| f(r) == v) => v,
-            Some(_) => various.to_string(),
-            None => String::new(),
-        }
-    };
     let (mut f, mut rb) = BUF.with(|b| {
         let b = b.borrow();
         if b.0 == sels {
             (b.1.clone(), b.2.clone())
         } else {
-            (
-                String::new(),
-                [common(&|r| r.name.clone()), common(&|r| r.mark.clone())],
-            )
+            (String::new(), shared.1.clone())
         }
     });
     let tip = t("query.bulk.tip");
     // (an unparsed assignment: the name with quotes as is) or the formula text
     let mut todo: Option<Result<Assign, String>> = None;
-    let mine: Vec<Sel> = rs.iter().map(|r| r.sel).collect();
     crate::ui_kit::props(ui, "q.bulk", |ui| {
         if cat == "room" {
             for (k, (key, label)) in [("name", "query.bulk.name"), ("mark", "query.bulk.number")]
@@ -2787,10 +2833,10 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
     crate::ui_kit::hint(ui, &t("query.bulk.hint"));
     if let Some(t) = todo {
         let r = match t {
-            Ok(a) => assign(ed, &mine, &[a]).map(|_| ()),
+            Ok(a) => assign(ed, &shared.0, &[a]).map(|_| ()),
             Err(t) => {
                 let keep = ed.selection.clone();
-                ed.selection = mine;
+                ed.selection = shared.0.clone();
                 let r = run_text(ed, &t).map(|_| ());
                 ed.selection = keep;
                 r
@@ -2802,7 +2848,7 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
                 return;
             }
             Err(e) => {
-                ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.to_string())]));
+                ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.in_words())]));
             }
         }
     }
@@ -3404,6 +3450,13 @@ mod tests {
         // a bare number of a listed length is in project units
         assert_eq!(m("offset", "-500"), s("-0.5"));
         assert_eq!(m("offset", "1,000.5"), s("1.0005"));
+        // the sizes of a run's section are read as its width is
+        for k in ["insulation", "lining", "diameter", "width"] {
+            for v in ["30", "30 mm", "0.03 m"] {
+                assert_eq!(m(k, v), s("0.03"), "{k} {v}");
+            }
+            assert_eq!(tool_metres(k, "2", Units::Imperial), s("0.0508"), "{k}");
+        }
         // a named unit is read for every length
         assert_eq!(m("base_offset", "-500 mm"), s("-0.5"));
         assert_eq!(m("base_offset", "-0.5 m"), s("-0.5"));

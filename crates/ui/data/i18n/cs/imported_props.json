@@ -19,6 +19,6 @@
  "imported_props.done": "{key} nastaveno u {n} prvku(ů)",
  "imported_props.err.name": "Název vlastnosti je prázdný: nic nezapsáno",
  "imported_props.err.number": "„{text}“ není konečné číslo: nic nezapsáno",
- "imported_props.err.locked": "Tuto hodnotu zde nelze upravit",
+ "imported_props.err.locked": "Tuto hodnotu zde nelze upravit. Změňte ji ve zdrojovém souboru.",
  "imported_props.err.failed": "Vlastnost nezapsána: {error}"
 }

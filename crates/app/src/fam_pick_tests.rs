@@ -309,8 +309,8 @@ fn the_menu_without_loaded_families_lists_the_library_and_a_click_takes_it() {
         assert!(items.len() >= 7, "{cmd}: {}", items.len());
         assert_eq!(
             h.a.type_choices(&h.ctx.clone(), cmd).len(),
-            items.len() + 1,
-            "{cmd}: all and the library row"
+            items.len() + 3,
+            "{cmd}: all, the library row, one to load and one to start"
         );
     }
     let first = list(&h.a.ed.model, h.a.ed.cache_key(), Scope::Window)[0].clone();

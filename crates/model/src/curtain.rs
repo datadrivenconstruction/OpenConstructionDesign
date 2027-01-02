@@ -273,6 +273,8 @@ pub struct CurtainLayout {
     pub panels: Vec<PanelSpec>,
     /// Bottom elevation (level + base_offset).
     pub z0: f64,
+    /// Cells of each door or window that covers more than one, as indices into `layout.cells`.
+    pub merged: Vec<Vec<usize>>,
 }
 
 impl CurtainLayout {
@@ -286,14 +288,21 @@ impl CurtainLayout {
             cells: self.layout.cells.len(),
             ..Default::default()
         };
-        for (c, p) in self.layout.cells.iter().zip(&self.panels) {
+        let mut counted = vec![false; self.merged.len()];
+        for (k, (c, p)) in self.layout.cells.iter().zip(&self.panels).enumerate() {
             q.gross_area += c.area;
             let skip_flat = skip_flat || !self.spec.top.is_empty();
             if p.kind == PanelKind::Empty || (skip_flat && c.net_area <= 1e-12) {
                 continue;
             }
-            q.panels += 1;
             q.panel_area += c.net_area;
+            // a merged door or window is one, however many cells it covers
+            if let Some(g) = self.merged.iter().position(|g| g.contains(&k)) {
+                if std::mem::replace(&mut counted[g], true) {
+                    continue;
+                }
+            }
+            q.panels += 1;
             match p.kind {
                 PanelKind::Glazed => {
                     q.glazed += 1;
@@ -316,6 +325,43 @@ impl CurtainLayout {
         }
         q.mullion_length = q.interior_length + q.border_length;
         q
+    }
+
+    /// Merged doors and windows as one panel each: the joined cell under the index of its first
+    /// cell, and the other cells it takes in. A group that is no rectangle, or that the top cuts,
+    /// is left as its cells.
+    pub fn joined(&self) -> (std::collections::BTreeMap<usize, curtain::Cell>, std::collections::BTreeSet<usize>) {
+        let (mut whole, mut taken) = (std::collections::BTreeMap::new(), std::collections::BTreeSet::new());
+        let cells = &self.layout.cells;
+        for g in &self.merged {
+            let of = |f: fn(&curtain::Cell) -> usize| {
+                let n = g.iter().map(|&k| f(&cells[k]));
+                (n.clone().min().unwrap_or(0), n.max().unwrap_or(0))
+            };
+            let ((i0, i1), (j0, j1)) = (of(|c| c.i), of(|c| c.j));
+            let at = |i: usize, j: usize| g.iter().map(|&k| &cells[k]).find(|c| (c.i, c.j) == (i, j));
+            let cut = g.iter().any(|&k| {
+                let c = &cells[k];
+                (c.net_area - (c.net[1] - c.net[0]).len() * (c.net[3].z - c.net[0].z)).abs() > 1e-9
+            });
+            let corners = (at(i0, j0), at(i1, j0), at(i1, j1), at(i0, j1));
+            let (Some(a), Some(b), Some(c), Some(d)) = corners else { continue };
+            if cut || g.len() != (i1 - i0 + 1) * (j1 - j0 + 1) {
+                continue;
+            }
+            let mut one = a.clone();
+            one.corners = [a.corners[0], b.corners[1], c.corners[2], d.corners[3]];
+            one.net = [a.net[0], b.net[1], c.net[2], d.net[3]];
+            one.width = (i0..=i1).filter_map(|i| at(i, j0)).map(|c| c.width).sum();
+            one.height = (j0..=j1).filter_map(|j| at(i0, j)).map(|c| c.height).sum();
+            one.area = g.iter().map(|&k| cells[k].area).sum();
+            one.net_area = (one.net[1] - one.net[0]).len() * (one.net[3].z - one.net[0].z);
+            one.skew = [a.skew[0], b.skew[1]];
+            let first = g[0];
+            whole.insert(first, one);
+            taken.extend(g.iter().copied().filter(|&k| k != first));
+        }
+        (whole, taken)
     }
 
     /// Body: panels (door/window/solid/glass, 25 mm thick) and mullions.
@@ -530,6 +576,78 @@ pub(crate) fn read(db: &Connection, id: i64) -> Result<CurtainSpec, Error> {
     })
 }
 
+/// Stores a row for each door and window, so that one made in the curtain window, which has
+/// none, can be turned.
+pub(crate) fn keep_swings(db: &Connection, cw: i64) -> Result<(), Error> {
+    let l = layout_db(db, cw)?;
+    for (c, p) in l.layout.cells.iter().zip(&l.panels) {
+        if matches!(p.kind, PanelKind::Door | PanelKind::Window) {
+            write_panel(db, cw, c.i as u32, c.j as u32, p)?;
+        }
+    }
+    Ok(())
+}
+
+/// Before the grid edit `e` is saved: where lines were added or removed, each name and swing
+/// moves with its cell (`CurtainEdit::was`).
+pub(crate) fn renumber_panels(db: &Connection, cw: i64, e: &ddc_geom::curtain_edit::CurtainEdit) -> Result<Inv, Error> {
+    if e.was.is_empty() {
+        return Ok(Inv::default());
+    }
+    let l = layout_db(db, cw)?;
+    let mut moved = vec![];
+    for (c, p) in l.layout.cells.iter().zip(&l.panels) {
+        if !p.name.is_empty() || p.swing_side || p.swing_hinge {
+            // of the halves of a split cell the lower-left one keeps the name
+            if let Some((&(i, j), _)) = e.was.iter().find(|(_, &o)| o == (c.i, c.j)) {
+                moved.push((i as u32, j as u32, p));
+            }
+        }
+    }
+    let inv = Inv::default().delete("curtain_panel", "cw", cw).restore(db, "curtain_panel", "cw", cw)?;
+    db.execute("DELETE FROM curtain_panel WHERE cw=?1", [cw])?;
+    for (i, j, p) in moved {
+        write_panel(db, cw, i, j, p)?;
+    }
+    Ok(inv)
+}
+
+/// The panel given to every cell of the merged panel each edited cell belongs to.
+fn whole_panels(db: &Connection, cw: i64, edits: &[(u32, u32, PanelSpec)]) -> Result<Vec<(u32, u32, PanelSpec)>, Error> {
+    let Some(e) = crate::wall_edit::curtain_edit_db(db, cw)? else { return Ok(edits.to_vec()) };
+    let spec = read(db, cw)?;
+    let ax = axis(&spec)?;
+    let groups = e.fit(ax.length(), spec.height).panels(&ax);
+    let mut out = vec![];
+    for (i, j, p) in edits {
+        let cell = (*i as usize, *j as usize);
+        match groups.iter().find(|g| g.cells.contains(&cell)) {
+            Some(g) => out.extend(g.cells.iter().map(|&(i, j)| (i as u32, j as u32, p.clone()))),
+            None => out.push((*i, *j, p.clone())),
+        }
+    }
+    Ok(out)
+}
+
+/// The tables of curtain grid edits, for an import that merges them.
+pub fn ensure_curtain_tables(db: &Connection) -> Result<(), Error> {
+    crate::wall_edit::ensure(db)
+}
+
+/// Writes a curtain grid read from a file, with its merged panels; the rows it replaces are
+/// saved in `snaps`.
+pub fn put_imported_curtain_edit(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    cw: i64,
+    e: &ddc_geom::curtain_edit::CurtainEdit,
+) -> Result<(), Error> {
+    crate::wall_edit::ensure(db)?;
+    snaps.save_over(db, "curtain_edit", "cw", cw)?;
+    crate::wall_edit::put_curtain_edit(db, cw, e)?;
+    Ok(())
+}
+
 fn write_panel(db: &Connection, cw: i64, i: u32, j: u32, p: &PanelSpec) -> Result<(), Error> {
     db.execute(
         "DELETE FROM curtain_panel WHERE cw=?1 AND i=?2 AND j=?3",
@@ -703,6 +821,42 @@ impl Model {
                 ));
             }
         }
+        // a wall edited in the grid editor is read from that edit: carry the change into it
+        let regrid = s.u != old.spec.u || s.v != old.spec.v;
+        let resection = s.interior != old.spec.interior || s.border != old.spec.border;
+        let mut rows: Vec<(u32, u32, PanelSpec)> = moved
+            .iter()
+            .map(|(k, (_, p, _))| (new.cells[*k].i as u32, new.cells[*k].j as u32, p.clone()))
+            .collect();
+        let mut edit = None;
+        if let Some(e) = self.curtain_edit(id)? {
+            // the moves above are on the spec grid, which such a wall is not read from
+            warnings.clear();
+            rows.clear();
+            let old_len = axis(&old.spec)?.length();
+            let mut g = e.fit(ax.length(), s.height);
+            if regrid {
+                let (u, v) = (
+                    if s.u != old.spec.u { s.u.nodes(ax.length()) } else { g.u.clone() },
+                    if s.v != old.spec.v { s.v.nodes(s.height) } else { g.v.clone() },
+                );
+                let (next, dropped) = g.regrid(u, v);
+                g = next;
+                let told = GridReplaced { u: s.u != old.spec.u, v: s.v != old.spec.v, dropped };
+                warnings.push(told.to_string());
+                carry_panels(id, &e.fit(old_len, old.spec.height), &old, &ax, z0n, &mut g, &mut rows, &mut warnings)?;
+            } else {
+                carry_by_number(id, &e, &old, (old_len, ax.length()), s.height, &g.layout(&ax, z0n), &mut rows, &mut warnings);
+            }
+            if regrid || resection {
+                // without a new grid the edit is stored as it was: a longer wall brings it all back
+                let mut kept = if regrid { g } else { e };
+                if resection {
+                    (kept.interior, kept.border) = (s.interior, s.border);
+                }
+                edit = Some(kept);
+            }
+        }
         let frame = self.curtain_frame_material(id)?;
         self.op("curtain_edit", |db| {
             let inv = Inv::default()
@@ -720,10 +874,13 @@ impl Model {
             let auto = if by_hand { 2 } else { auto };
             db.execute("UPDATE curtain_wall SET top_auto=?2 WHERE id=?1", params![id, auto])?;
             db.execute("UPDATE curtain_wall SET material=?2 WHERE id=?1", params![id, frame])?;
-            for (k, (_, p, _)) in &moved {
-                let c = &new.cells[*k];
-                write_panel(db, id, c.i as u32, c.j as u32, p)?;
+            for (i, j, p) in &rows {
+                write_panel(db, id, *i, *j, p)?;
             }
+            let inv = match &edit {
+                Some(e) => inv.then(crate::wall_edit::put_curtain_edit(db, id, e)?),
+                None => inv,
+            };
             Ok(((), id, inv))
         })?;
         Ok(warnings)
@@ -786,7 +943,10 @@ impl Model {
                 "cw",
                 cw,
             )?;
-            write_panel(db, cw, i, j, p)?;
+            let inv = inv.then(edit_kinds(db, cw, &[(i, j, p.kind)])?);
+            for (i, j, p) in whole_panels(db, cw, &[(i, j, p.clone())])? {
+                write_panel(db, cw, i, j, &p)?;
+            }
             Ok(((), cw, inv))
         })
     }
@@ -804,8 +964,10 @@ impl Model {
         }
         self.op("curtain_panel", |db| {
             let inv = Inv::default().delete("curtain_panel", "cw", cw).restore(db, "curtain_panel", "cw", cw)?;
-            for (i, j, p) in edits {
-                write_panel(db, cw, *i, *j, p)?;
+            let kinds: Vec<_> = edits.iter().map(|(i, j, p)| (*i, *j, p.kind)).collect();
+            let inv = inv.then(edit_kinds(db, cw, &kinds)?);
+            for (i, j, p) in whole_panels(db, cw, edits)? {
+                write_panel(db, cw, i, j, &p)?;
             }
             Ok(((), cw, inv))
         })
@@ -880,6 +1042,145 @@ fn build_layout_by(db: &Connection, spec: &CurtainSpec, rule: Rule) -> Result<(L
     ))
 }
 
+fn gone(id: i64, p: &PanelSpec, c: (usize, usize), why: &str) -> String {
+    format!("curtain wall {id}: {} panel in cell {},{} {why} and was removed", p.kind.as_str(), c.0, c.1)
+}
+
+fn resized(id: i64, p: &PanelSpec, was: &curtain::Cell, now: &curtain::Cell) -> Option<String> {
+    let fixed = matches!(p.kind, PanelKind::Door | PanelKind::Window);
+    (fixed && ((now.width - was.width).abs() > 1e-3 || (now.height - was.height).abs() > 1e-3)).then(|| {
+        format!(
+            "curtain wall {id}: {} in cell {},{} is now {:.3}×{:.3} (was {:.3}×{:.3})",
+            p.kind.as_str(),
+            now.i,
+            now.j,
+            now.width,
+            now.height,
+            was.width,
+            was.height
+        )
+    })
+}
+
+/// Puts each panel of a hand-edited wall, merged ones once from their first cell, into the new
+/// grid `g` where it stood.
+#[allow(clippy::too_many_arguments)]
+fn carry_panels(
+    id: i64,
+    was: &ddc_geom::curtain_edit::CurtainEdit,
+    old: &CurtainLayout,
+    ax: &Axis,
+    z0: f64,
+    g: &mut ddc_geom::curtain_edit::CurtainEdit,
+    rows: &mut Vec<(u32, u32, PanelSpec)>,
+    warnings: &mut Vec<String>,
+) -> Result<(), Error> {
+    use ddc_geom::curtain_edit::PanelType;
+    let field = |l: &[f64], x: f64| l.windows(2).position(|w| x <= w[1]).unwrap_or(l.len().saturating_sub(2));
+    let old_axis = axis(&old.spec)?;
+    let mut taken = std::collections::BTreeSet::new();
+    // panel types change neither the merged fields nor the cell sizes
+    let (groups, now) = (g.panels(ax), g.layout(ax, z0));
+    let end = (g.u.last().copied().unwrap_or(0.0), g.v.last().copied().unwrap_or(0.0));
+    for panel in was.panels(&old_axis) {
+        let first = panel.cells[0];
+        let Some(k) = old.layout.cells.iter().position(|c| (c.i, c.j) == first) else { continue };
+        let (c, p) = (&old.layout.cells[k], &old.panels[k]);
+        if *p == PanelSpec::default() {
+            continue;
+        }
+        let m = (c.corners[0] + c.corners[2]) * 0.5;
+        let fixed = matches!(p.kind, PanelKind::Door | PanelKind::Window);
+        if !fixed && (ax.param_of(v2(m.x, m.y)) > end.0 || m.z - z0 > end.1) {
+            warnings.push(gone(id, p, first, "is outside the new wall"));
+            continue;
+        }
+        // a door on the floor stays on the floor, however tall it was
+        let j = if p.kind == PanelKind::Door && c.j == 0 { 0 } else { field(&g.v, m.z - z0) };
+        let cell = (field(&g.u, ax.param_of(v2(m.x, m.y))), j);
+        let Some(group) = groups.iter().find(|x| x.cells.contains(&cell)) else { continue };
+        if !taken.insert(group.cells[0]) {
+            warnings.push(gone(id, p, first, "lost its cell to another panel"));
+            continue;
+        }
+        let t = PanelType::parse(p.kind.as_str()).unwrap_or_default();
+        if p.kind != PanelKind::Glazed && g.set_panel(cell, t).is_err() {
+            warnings.push(gone(id, p, first, "no longer reaches the floor"));
+            continue;
+        }
+        if let Some(n) = now.cells.iter().find(|n| (n.i, n.j) == cell) {
+            warnings.extend(resized(id, p, c, n));
+        }
+        rows.extend(group.cells.iter().map(|&(i, j)| (i as u32, j as u32, p.clone())));
+    }
+    Ok(())
+}
+
+/// Keeps names and swings with their cell number, as `CurtainEdit::fit` keeps the kinds on a
+/// wall of a new size.
+#[allow(clippy::too_many_arguments)]
+fn carry_by_number(
+    id: i64,
+    saved: &ddc_geom::curtain_edit::CurtainEdit,
+    old: &CurtainLayout,
+    len: (f64, f64),
+    height: f64,
+    new: &Layout,
+    rows: &mut Vec<(u32, u32, PanelSpec)>,
+    warnings: &mut Vec<String>,
+) {
+    // the lines `fit` takes away: pinned ones outside the wall
+    let cut = |l: &[f64], pins: &[bool], to: f64| -> Vec<usize> {
+        let end = l.last().copied().unwrap_or(to);
+        if (end - to).abs() < 1e-9 || to <= 0.0 {
+            return vec![];
+        }
+        (1..l.len().saturating_sub(1)).filter(|&k| pins[k] && l[k] >= to - 1e-6).collect()
+    };
+    // old cell number -> saved number -> new number
+    let number = |i: usize, was: &[usize], now: &[usize]| -> Option<usize> {
+        let k = (0..).filter(|k| !was.contains(k)).nth(i)?;
+        (!now.contains(&k)).then(|| k - now.iter().filter(|&&r| r < k).count())
+    };
+    let u = (cut(&saved.u, &saved.pin_u, len.0), cut(&saved.u, &saved.pin_u, len.1));
+    let v = (cut(&saved.v, &saved.pin_v, old.spec.height), cut(&saved.v, &saved.pin_v, height));
+    for (c, p) in old.layout.cells.iter().zip(&old.panels) {
+        if *p == PanelSpec::default() {
+            continue;
+        }
+        let at = number(c.i, &u.0, &u.1).zip(number(c.j, &v.0, &v.1));
+        let Some(n) = at.and_then(|at| new.cells.iter().find(|n| (n.i, n.j) == at)) else {
+            warnings.push(gone(id, p, (c.i, c.j), "is outside the new wall"));
+            continue;
+        };
+        warnings.extend(resized(id, p, c, n));
+        rows.push((n.i as u32, n.j as u32, p.clone()));
+    }
+}
+
+/// Panel kinds given to a wall with a saved grid edit: the edit is what the layout reads.
+fn edit_kinds(db: &Connection, cw: i64, kinds: &[(u32, u32, PanelKind)]) -> Result<Inv, Error> {
+    use ddc_geom::curtain_edit::PanelType;
+    let Some(saved) = crate::wall_edit::curtain_edit_db(db, cw)? else {
+        return Ok(Inv::default());
+    };
+    let spec = read(db, cw)?;
+    let mut e = saved.fit(axis(&spec)?.length(), spec.height);
+    let mut changed = false;
+    for &(i, j, kind) in kinds {
+        let cell = (i as usize, j as usize);
+        let t = PanelType::parse(kind.as_str()).unwrap_or_default();
+        if e.cell_kinds().get(&cell).copied().unwrap_or_default() != t {
+            e.set_panel(cell, t).map_err(Error::Invalid)?;
+            changed = true;
+        }
+    }
+    if !changed {
+        return Ok(Inv::default());
+    }
+    crate::wall_edit::put_curtain_edit(db, cw, &e)
+}
+
 /// Curtain wall body (panels and mullions).
 pub(crate) fn mesh_db(db: &Connection, id: i64) -> Result<ddc_geom::mesh::Mesh, Error> {
     Ok(layout_db(db, id)?.mesh())
@@ -919,12 +1220,50 @@ fn edited_layout_db(
             PanelType::Window => PanelKind::Window,
         };
     }
+    let at = |&(i, j): &(usize, usize)| layout.cells.iter().position(|c| (c.i, c.j) == (i, j));
+    let merged = e
+        .panels(&ax)
+        .iter()
+        .filter(|p| p.cells.len() > 1 && matches!(p.kind, PanelType::Door | PanelType::Window))
+        .map(|p| p.cells.iter().filter_map(at).collect())
+        .collect();
     Ok(CurtainLayout {
         spec,
         layout,
         panels,
         z0,
+        merged,
     })
+}
+
+/// Warning of a new grid spacing put on a wall whose grid was edited by hand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GridReplaced {
+    /// The vertical lines were replaced.
+    pub u: bool,
+    /// The horizontal lines were replaced.
+    pub v: bool,
+    /// Removed segments and own mullions that stood on lines that are gone.
+    pub dropped: usize,
+}
+
+impl std::fmt::Display for GridReplaced {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let axes = match (self.u, self.v) {
+            (true, true) => "U and V",
+            (true, false) => "U",
+            _ => "V",
+        };
+        write!(f, "grid lines edited by hand replaced along {axes}; hand edits dropped: {}", self.dropped)
+    }
+}
+
+impl GridReplaced {
+    pub fn parse(message: &str) -> Option<Self> {
+        let rest = message.strip_prefix("grid lines edited by hand replaced along ")?;
+        let (axes, n) = rest.split_once("; hand edits dropped: ")?;
+        Some(Self { u: axes.contains('U'), v: axes.contains('V'), dropped: n.parse().ok()? })
+    }
 }
 
 /// A panel set by hand in a field that the edge mullion takes whole: stored, not built.
@@ -1014,7 +1353,29 @@ pub(crate) fn recounted(db: &Connection) -> Result<Vec<Recounted>, Error> {
 fn layout_db_by(db: &Connection, id: i64, rule: Rule) -> Result<CurtainLayout, Error> {
     let spec = read(db, id)?;
     if let Some(e) = crate::wall_edit::curtain_edit_db(db, id)? {
-        return edited_layout_db(db, spec, &e, rule);
+        let mut l = edited_layout_db(db, spec, &e, rule)?;
+        // names and swings are kept per cell, the grid editor holds only the kinds
+        let mut st = db.prepare("SELECT i,j,name,swing_side,swing_hinge FROM curtain_panel WHERE cw=?1")?;
+        let rows = st.query_map([id], |r| {
+            Ok((r.get::<_, i64>(0)? as usize, r.get::<_, i64>(1)? as usize, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?;
+        for row in rows {
+            let (i, j, name, side, hinge): (usize, usize, String, bool, bool) = row?;
+            if let Some(k) = l.layout.cells.iter().position(|c| c.i == i && c.j == j) {
+                let p = &mut l.panels[k];
+                (p.name, p.swing_side, p.swing_hinge) = (name, side, hinge);
+            }
+        }
+        // a merged door or window is one: the first name and swing given to any of its cells
+        for g in &l.merged {
+            let given = g.iter().map(|&k| &l.panels[k]).find(|p| !p.name.is_empty() || p.swing_side || p.swing_hinge);
+            if let Some(p) = given.cloned() {
+                for &k in g {
+                    l.panels[k] = p.clone();
+                }
+            }
+        }
+        return Ok(l);
     }
     let (layout, z0) = build_layout_by(db, &spec, rule)?;
     let v = &layout.v;
@@ -1052,6 +1413,7 @@ fn layout_db_by(db: &Connection, id: i64, rule: Rule) -> Result<CurtainLayout, E
         layout,
         panels,
         z0,
+        merged: vec![],
     })
 }
 
@@ -1076,6 +1438,190 @@ mod tests {
             lines: Default::default(),
             top: vec![],
         }
+    }
+
+    #[test]
+    fn a_panel_of_a_wall_edited_by_hand_can_still_be_replaced() {
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let e = ddc_geom::curtain_edit::CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        m.save_curtain_edit(id, &e).unwrap();
+        let door = PanelSpec { kind: PanelKind::Door, name: "D1".into(), swing_side: true, swing_hinge: false };
+        m.set_curtain_panel(id, 1, 0, &door).unwrap();
+        assert_eq!(m.curtain_layout(id).unwrap().panels[2], door);
+        assert_eq!(m.curtain_quantities(id).unwrap().doors, 1);
+        m.undo().unwrap();
+        assert_eq!(m.curtain_quantities(id).unwrap().doors, 0);
+        assert_eq!(m.curtain_edit(id).unwrap(), Some(e.clone()));
+        let solid = PanelSpec { kind: PanelKind::Solid, ..PanelSpec::default() };
+        m.set_curtain_panels(id, &[(0, 1, solid)]).unwrap();
+        assert_eq!(m.curtain_layout(id).unwrap().panels[1].kind, PanelKind::Solid);
+        assert!(m.set_curtain_panel(id, 0, 1, &door).is_err(), "a door above the sill row");
+    }
+
+    #[test]
+    fn a_new_spacing_and_mullion_reach_a_wall_edited_by_hand() {
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let mut e = ddc_geom::curtain_edit::CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        e.set_panel((0, 0), ddc_geom::curtain_edit::PanelType::Door).unwrap();
+        m.save_curtain_edit(id, &e).unwrap();
+        let mut wide = m.curtain_wall(id).unwrap();
+        wide.interior = Section::Rect { w: 0.1, d: 0.2 };
+        m.set_curtain_wall(id, &wide).unwrap();
+        let now = m.curtain_edit(id).unwrap().unwrap();
+        assert_eq!((now.interior, now.u.clone()), (wide.interior, e.u.clone()));
+        let mut fine = wide.clone();
+        fine.u = GridLines::Spacing(1.0);
+        m.set_curtain_wall(id, &fine).unwrap();
+        let l = m.curtain_layout(id).unwrap();
+        assert_eq!((l.layout.u.len(), l.layout.v.len()), (7, 3));
+        assert_eq!(m.curtain_quantities(id).unwrap().doors, 1);
+        m.undo().unwrap();
+        assert_eq!(m.curtain_layout(id).unwrap().layout.u.len(), 3);
+    }
+
+    #[test]
+    fn a_new_spacing_keeps_the_hand_edits_on_the_lines_that_stay() {
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let own = Section::Circle { d: 0.1 };
+        let mut e = ddc_geom::curtain_edit::CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        e.set_mullion((false, 1, 1), own).unwrap();
+        e.remove_segment((true, 1, 0)).unwrap();
+        m.save_curtain_edit(id, &e).unwrap();
+        let mut fine = m.curtain_wall(id).unwrap();
+        fine.u = GridLines::Spacing(1.0);
+        let told = m.set_curtain_wall(id, &fine).unwrap();
+        let now = m.curtain_edit(id).unwrap().unwrap();
+        assert_eq!(now.v, e.v, "the other direction is left alone");
+        assert!(now.removed.contains(&(true, 2, 0)), "{:?}", now.removed);
+        assert_eq!(now.mullion.get(&(false, 1, 5)), Some(&own));
+        assert_eq!(GridReplaced::parse(&told[0]), Some(GridReplaced { u: true, v: false, dropped: 0 }));
+        fine.u = GridLines::Spacing(4.0);
+        let told = m.set_curtain_wall(id, &fine).unwrap();
+        // the removed segment and three of the four mullion pieces had nowhere to go
+        assert_eq!(GridReplaced::parse(&told[0]).map(|g| g.dropped), Some(4), "{told:?}");
+    }
+
+    #[test]
+    fn a_merged_door_stays_one_door_under_a_new_spacing() {
+        use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let mut e = CurtainEdit::new(vec![0.0, 2.0, 4.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        e.remove_segment((false, 1, 2)).unwrap();
+        e.set_panel((2, 0), PanelType::Door).unwrap();
+        m.save_curtain_edit(id, &e).unwrap();
+        let mut fine = m.curtain_wall(id).unwrap();
+        fine.v = GridLines::Spacing(0.75);
+        m.set_curtain_wall(id, &fine).unwrap();
+        let l = m.curtain_layout(id).unwrap();
+        let doors: Vec<_> = l.layout.cells.iter().zip(&l.panels).filter(|(_, p)| p.kind == PanelKind::Door).collect();
+        assert_eq!(doors.len(), 1, "{doors:?}");
+        assert_eq!((doors[0].0.i, doors[0].0.j), (2, 0));
+        assert_eq!(m.curtain_quantities(id).unwrap().doors, 1);
+    }
+
+    #[test]
+    fn a_door_keeps_its_name_when_a_grid_line_is_added_before_it() {
+        use ddc_geom::curtain_edit::CurtainEdit;
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let e = CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        m.save_curtain_edit(id, &e).unwrap();
+        let door = PanelSpec { kind: PanelKind::Door, name: "D1".into(), swing_side: true, swing_hinge: true };
+        m.set_curtain_panel(id, 1, 0, &door).unwrap();
+        let mut more = m.curtain_edit(id).unwrap().unwrap();
+        more.add_line(true, 1.0).unwrap();
+        m.save_curtain_edit(id, &more).unwrap();
+        assert_eq!(m.curtain_layout(id).unwrap().panels[4], door);
+        m.undo().unwrap();
+        assert_eq!(m.curtain_layout(id).unwrap().panels[2], door);
+    }
+
+    #[test]
+    fn names_follow_lines_added_evened_and_removed_in_one_go() {
+        use ddc_geom::curtain_edit::CurtainEdit;
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let e = CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        m.save_curtain_edit(id, &e).unwrap();
+        let door = PanelSpec { kind: PanelKind::Door, name: "D1".into(), swing_side: true, swing_hinge: true };
+        m.set_curtain_panel(id, 1, 0, &door).unwrap();
+        let mut more = m.curtain_edit(id).unwrap().unwrap();
+        more.add_line(true, 1.0).unwrap();
+        more.even_out(true);
+        m.save_curtain_edit(id, &more).unwrap();
+        assert_eq!(m.curtain_layout(id).unwrap().panels[4], door);
+        // one line out and one in: as many lines, other numbers
+        let mut other = m.curtain_edit(id).unwrap().unwrap();
+        other.remove_line(true, 1).unwrap();
+        other.add_line(true, 5.0).unwrap();
+        m.save_curtain_edit(id, &other).unwrap();
+        assert_eq!(m.curtain_layout(id).unwrap().panels[2], door);
+    }
+
+    #[test]
+    fn a_name_set_on_any_cell_of_a_merged_door_is_the_doors() {
+        use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let mut e = CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        e.remove_segment((false, 1, 1)).unwrap();
+        e.set_panel((1, 0), PanelType::Door).unwrap();
+        m.save_curtain_edit(id, &e).unwrap();
+        let door = PanelSpec { kind: PanelKind::Door, name: "D2".into(), swing_side: true, swing_hinge: false };
+        m.set_curtain_panel(id, 1, 1, &door).unwrap();
+        let l = m.curtain_layout(id).unwrap();
+        assert_eq!((&l.panels[2], &l.panels[3]), (&door, &door));
+    }
+
+    #[test]
+    fn a_mirrored_door_made_in_the_grid_window_turns() {
+        use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let mut e = CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        e.set_panel((1, 0), PanelType::Door).unwrap();
+        m.save_curtain_edit(id, &e).unwrap();
+        m.mirror_elements(&[crate::Target::Curtain(id)], (0.0, 5.0), (6.0, 5.0), false).unwrap();
+        assert!(m.curtain_layout(id).unwrap().panels[2].swing_side);
+    }
+
+    #[test]
+    fn a_door_over_two_merged_cells_counts_as_one() {
+        use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let mut e = CurtainEdit::new(vec![0.0, 2.0, 4.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        e.remove_segment((false, 1, 2)).unwrap();
+        e.set_panel((2, 0), PanelType::Door).unwrap();
+        m.save_curtain_edit(id, &e).unwrap();
+        let q = m.curtain_quantities(id).unwrap();
+        assert_eq!((q.cells, q.panels, q.doors, q.glazed), (6, 5, 1, 4));
+        let l = m.curtain_layout(id).unwrap();
+        let (whole, taken) = l.joined();
+        let (&first, door) = whole.iter().next().unwrap();
+        assert_eq!((taken.len(), door.i, door.j), (1, 2, 0));
+        let parts = door.net_area - l.layout.cells[first].net_area - l.layout.cells[first + 1].net_area;
+        assert!(parts.abs() < 1e-9, "{parts}");
+    }
+
+    #[test]
+    fn a_longer_wall_keeps_the_name_and_swing_with_the_door() {
+        let mut s = spec(0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let e = ddc_geom::curtain_edit::CurtainEdit::new(vec![0.0, 2.0, 6.0], vec![0.0, 1.0, 3.0], s.interior, s.border);
+        m.save_curtain_edit(id, &e).unwrap();
+        let door = PanelSpec { kind: PanelKind::Door, name: "D1".into(), swing_side: true, swing_hinge: true };
+        m.set_curtain_panel(id, 1, 0, &door).unwrap();
+        let mut long = m.curtain_wall(id).unwrap();
+        long.b = (12.0, 0.0);
+        m.set_curtain_wall(id, &long).unwrap();
+        let l = m.curtain_layout(id).unwrap();
+        assert_eq!(l.panels[2], door);
+        assert_eq!(l.panels[0], PanelSpec::default());
     }
 
     #[test]

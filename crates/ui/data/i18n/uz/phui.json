@@ -5,7 +5,7 @@
  "phui.current": "Joriy",
  "phui.current_tip": "Yangi elementlar bosqichi",
  "phui.delete_tip": "O'chirish: elementlar qo'shni bosqichga o'tadi",
- "phui.delete_last": "Oxirgi bosqichni o'chirib bo'lmaydi",
+ "phui.delete_last": "Oxirgi bosqichni o'chirib bo'lmaydi. Avval boshqa bosqich qo‘shing.",
  "phui.new_hint": "Yangi bosqich",
  "phui.name_needed": "Bosqich nomini kiriting",
  "phui.add": "Qo'shish",

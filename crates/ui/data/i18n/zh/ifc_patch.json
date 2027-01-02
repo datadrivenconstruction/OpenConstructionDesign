@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "旧版本按错误的单位读取了此文件中的重量，因此不写入：请重新导入该文件",
  "ifc_patch.reason.no_export": "此新元素在 IFC 中没有对应表示。请保存项目以保留它",
  "ifc_patch.reason.new_kind": "此新元素未写入源文件。请保存项目以保留它，或将项目导出为新的 IFC 文件",
+ "ifc_patch.reason.circuits": "此配电盘的电路已更改或删除，源文件中仍是旧的。请保存项目以保留更改，或将项目导出为新的 IFC 文件",
+ "ifc_patch.reason.zone": "此房间的分区已更改，源文件中没有此更改。请保存项目以保留更改，或将项目导出为新的 IFC 文件",
  "ifc_patch.reason.openings": "此元素的洞口或天窗已更改或删除，源文件中仍是旧的。请保存项目以保留更改，或将项目导出为新的 IFC 文件",
  "ifc_patch.reason.link": "元素在文件中，但未写入其与材质或类型的链接；已列为未写入",
  "ifc_patch.drop": "丢弃",

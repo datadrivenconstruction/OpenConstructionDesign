@@ -22,7 +22,7 @@
  "drafting_view.deleted": "제도 뷰 \"{name}\"을(를) 삭제했습니다",
  "drafting_view.err": "제도 뷰: {e}",
  "drafting_view.name_taken": "\"{name}\" 이름의 제도 뷰가 이미 있습니다",
- "drafting_view.name_empty": "이름은 비워 둘 수 없습니다",
+ "drafting_view.name_empty": "이름은 비워 둘 수 없습니다. 이름을 입력하세요.",
  "drafting_view.stale": "완료했지만 뷰를 새로 고치지 못했습니다: {e}",
  "drafting_view.delete_ask": "\"{name}\" 및 주석 {n}개를 삭제할까요?",
  "drafting_view.delete_yes": "삭제",

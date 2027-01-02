@@ -13,7 +13,7 @@
  "versions.list_failed": "संस्करण नहीं पढ़े जा सके: {e}",
  "versions.newest": "{time} (नवीनतम)",
  "versions.no_elements": "कोई तत्व नहीं",
- "versions.not_found": "वह संस्करण अब नहीं रखा गया है",
+ "versions.not_found": "वह संस्करण अब नहीं रखा गया है। कोई दूसरा संस्करण चुनें।",
  "versions.pair": "{older} से तुलना में {newer}",
  "versions.reading": "सहेजे गए संस्करण पढ़े जा रहे हैं…",
  "versions.restore": "बहाल करें",

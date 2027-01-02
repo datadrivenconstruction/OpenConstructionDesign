@@ -47,6 +47,9 @@ fn standard(set: &str, name: &str) -> Option<Std> {
 /// quantity set of the file is written unless the exporter computed one of that name.
 const SKIP: [&str; 4] = ["IFC.", "Material.", "DDC_", "Classification."];
 
+/// Switches the program keeps as properties: nothing else in the file says them.
+const KEPT: [&str; 2] = [ddc_model::COLUMN_LIMITS_ROOMS, ddc_model::CEILING_GRID];
+
 enum Unit {
     /// Project unit, or a unit the reader takes from the measure type: `$`.
     Plain,
@@ -64,7 +67,24 @@ enum Unit {
         base: usize,
         dims: [i32; 7],
     },
+    /// Product of SI units: (type, prefix, name, exponent).
+    Derived {
+        ty: &'static str,
+        of: &'static [(&'static str, &'static str, &'static str, i32)],
+    },
 }
+
+const KG: (&str, &str, &str, i32) = (".MASSUNIT.", ".KILO.", ".GRAM.", 1);
+const PER_KG: (&str, &str, &str, i32) = (".MASSUNIT.", ".KILO.", ".GRAM.", -1);
+const METRE: (&str, &str, &str, i32) = (".LENGTHUNIT.", NONE, ".METRE.", 1);
+const PER_M: (&str, &str, &str, i32) = (".LENGTHUNIT.", NONE, ".METRE.", -1);
+const PER_M2: (&str, &str, &str, i32) = (".AREAUNIT.", NONE, ".SQUARE_METRE.", -1);
+const M3: (&str, &str, &str, i32) = (".VOLUMEUNIT.", NONE, ".CUBIC_METRE.", 1);
+const PER_M3: (&str, &str, &str, i32) = (".VOLUMEUNIT.", NONE, ".CUBIC_METRE.", -1);
+const PER_S: (&str, &str, &str, i32) = (".TIMEUNIT.", NONE, ".SECOND.", -1);
+const PER_K: (&str, &str, &str, i32) = (".THERMODYNAMICTEMPERATUREUNIT.", NONE, ".KELVIN.", -1);
+const WATT: (&str, &str, &str, i32) = (".POWERUNIT.", NONE, ".WATT.", 1);
+const JOULE: (&str, &str, &str, i32) = (".ENERGYUNIT.", NONE, ".JOULE.", 1);
 
 const LEN: &str = "IFCLENGTHMEASURE";
 const AREA: &str = "IFCAREAMEASURE";
@@ -73,6 +93,25 @@ const ANG: &str = "IFCPLANEANGLEMEASURE";
 
 fn si(ty: &'static str, prefix: &'static str, name: &'static str) -> Unit {
     Unit::Si { ty, prefix, name }
+}
+
+/// "K" of a source read before temperatures were converted: the file's own number, whatever its unit.
+const RAW_KELVIN: &str = "K?";
+
+/// Relabels such temperatures among the units of the rows of element (`kind`, `id`).
+fn raw_kelvin<'a>(model: &ddc_model::Model, kind: &str, id: i64, units: impl Iterator<Item = &'a mut String>) {
+    let mut units = units.filter(|u| u.as_str() == "K").peekable();
+    if units.peek().is_none() {
+        return;
+    }
+    let raw = model.sql().prepare_cached(
+        "SELECT EXISTS(SELECT 1 FROM ext_ref e JOIN src_file f ON f.source=e.source WHERE e.ref=?2 \
+         AND (e.kind=?1 OR ?1='opening' AND e.kind='opening_fill') AND f.format='ifc' AND instr(f.reader_version, ?3)=0)",
+    );
+    let raw = raw.and_then(|mut st| st.query_row(rusqlite::params![kind, id, crate::ifc::import::MEASURES_IN_SI], |r| r.get::<_, bool>(0)));
+    if raw.unwrap_or(false) {
+        units.for_each(|u| *u = RAW_KELVIN.to_string());
+    }
 }
 
 fn spec(label: &str) -> Option<(&'static str, Unit)> {
@@ -120,8 +159,27 @@ fn spec(label: &str) -> Option<(&'static str, Unit)> {
                 dims: [0; 7],
             },
         ),
-        "K" => ("IFCTHERMODYNAMICTEMPERATUREMEASURE", Unit::Plain),
+        "K" => ("IFCTHERMODYNAMICTEMPERATUREMEASURE", si(".THERMODYNAMICTEMPERATUREUNIT.", NONE, ".KELVIN.")),
         "W/(m2K)" => ("IFCTHERMALTRANSMITTANCEMEASURE", Unit::Plain),
+        RAW_KELVIN => ("IFCTHERMODYNAMICTEMPERATUREMEASURE", Unit::Plain),
+        "\u{b0}C" => ("IFCTHERMODYNAMICTEMPERATUREMEASURE", si(".THERMODYNAMICTEMPERATUREUNIT.", NONE, ".DEGREE_CELSIUS.")),
+        "s" => ("IFCTIMEMEASURE", si(".TIMEUNIT.", NONE, ".SECOND.")),
+        "W" => ("IFCPOWERMEASURE", si(".POWERUNIT.", NONE, ".WATT.")),
+        "Pa" => ("IFCPRESSUREMEASURE", si(".PRESSUREUNIT.", NONE, ".PASCAL.")),
+        "N" => ("IFCFORCEMEASURE", si(".FORCEUNIT.", NONE, ".NEWTON.")),
+        "A" => ("IFCELECTRICCURRENTMEASURE", si(".ELECTRICCURRENTUNIT.", NONE, ".AMPERE.")),
+        "V" => ("IFCELECTRICVOLTAGEMEASURE", si(".ELECTRICVOLTAGEUNIT.", NONE, ".VOLT.")),
+        "Hz" => ("IFCFREQUENCYMEASURE", si(".FREQUENCYUNIT.", NONE, ".HERTZ.")),
+        "J" => ("IFCENERGYMEASURE", si(".ENERGYUNIT.", NONE, ".JOULE.")),
+        "lm" => ("IFCLUMINOUSFLUXMEASURE", si(".LUMINOUSFLUXUNIT.", NONE, ".LUMEN.")),
+        "lx" => ("IFCILLUMINANCEMEASURE", si(".ILLUMINANCEUNIT.", NONE, ".LUX.")),
+        "m3/s" => ("IFCVOLUMETRICFLOWRATEMEASURE", Unit::Derived { ty: ".VOLUMETRICFLOWRATEUNIT.", of: &[M3, PER_S] }),
+        "kg/s" => ("IFCMASSFLOWRATEMEASURE", Unit::Derived { ty: ".MASSFLOWRATEUNIT.", of: &[KG, PER_S] }),
+        "m/s" => ("IFCLINEARVELOCITYMEASURE", Unit::Derived { ty: ".LINEARVELOCITYUNIT.", of: &[METRE, PER_S] }),
+        "kg/m3" => ("IFCMASSDENSITYMEASURE", Unit::Derived { ty: ".MASSDENSITYUNIT.", of: &[KG, PER_M3] }),
+        "W/(mK)" => ("IFCTHERMALCONDUCTIVITYMEASURE", Unit::Derived { ty: ".THERMALCONDUCTANCEUNIT.", of: &[WATT, PER_M, PER_K] }),
+        "J/(kgK)" => ("IFCSPECIFICHEATCAPACITYMEASURE", Unit::Derived { ty: ".SPECIFICHEATCAPACITYUNIT.", of: &[JOULE, PER_KG, PER_K] }),
+        "W/m2" => ("IFCHEATFLUXDENSITYMEASURE", Unit::Derived { ty: ".HEATFLUXDENSITYUNIT.", of: &[WATT, PER_M2] }),
         _ => return None,
     })
 }
@@ -153,6 +211,20 @@ fn unit_ent(c: &mut Ctx, cache: &mut Cache, base: [u32; 4], label: &str, u: &Uni
                 &[format!("{measure}({})", real(*factor)), r(base[*b])],
             );
             c.s.add("IFCCONVERSIONBASEDUNIT", &[r(dim), s(ty), text(name), r(m)])
+        }
+        Unit::Derived { ty, of } => {
+            let mut els = vec![];
+            for (kind, prefix, name, exp) in *of {
+                let u = match *kind {
+                    ".LENGTHUNIT." => base[0],
+                    ".AREAUNIT." => base[1],
+                    ".VOLUMEUNIT." => base[2],
+                    _ => c.s.add("IFCSIUNIT", &[s("*"), s(kind), s(prefix), s(name)]),
+                };
+                els.push(c.s.add("IFCDERIVEDUNITELEMENT", &[r(u), exp.to_string()]));
+            }
+            // the fourth is IFC4X3's Name, cut again for IFC4
+            c.s.add("IFCDERIVEDUNIT", &[list(&els), s(ty), s(NONE), s(NONE)])
         }
     };
     cache.insert(label.to_string(), id);
@@ -320,7 +392,8 @@ fn element(
         // (`topo`), a stair's flight set on its flights (`stairs`)
         let derived = (k == "project" && (key.starts_with("Site.") || key.starts_with("Georef.")))
             || (k == "stair" && key.starts_with(crate::ifc::import::FLIGHT_SET));
-        if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(at) {
+        // the import's own mark is not a property of the element
+        if derived || key == crate::ifc::import::MADE_KEY || (SKIP.iter().any(|p| key.starts_with(p)) && !KEPT.contains(&key.as_str())) || !c.prod.contains_key(at) {
             continue;
         }
         let plain = if named.contains(&key) { crate::ifc::import::OWN_SET } else { crate::ifc::import::PLAIN_SET };
@@ -390,7 +463,8 @@ pub(super) fn write(
         };
         let take = !wall_turn || next_stored == next_wall;
         let group = if take { groups.next().or_else(db)? } else { None };
-        let stored = group.map(|(key, found)| {
+        let stored = group.map(|(key, mut found)| {
+            raw_kelvin(model, &key.0, key.1, found.iter_mut().map(|r| &mut r.2));
             let marks = marked.get(&key).map_or(&[][..], Vec::as_slice);
             let el = element(c, &key, found, marks, &mut classes);
             (key, el)
@@ -425,7 +499,28 @@ pub(super) fn write(
             if qs.is_some_and(|q| q.contains(&set)) {
                 // an IFC2X3 BaseQuantities set holds the standard ones the export writes itself
                 let base_set = set == "BaseQuantities";
-                let props: Vec<_> = props.into_iter().filter(|p| !(base_set && c.has_quantity(ent, &text(&p.0)))).collect();
+                // sides read are stale once the slab or raft is no rectangle; those that still fit an
+                // outline close to a rectangle stay
+                let slab_set = base_set || set == "Qto_SlabBaseQuantities";
+                let own = slab_set && matches!(k.as_str(), "slab" | "raft");
+                let near = c.near_rects.get(&(k.clone(), id)).copied();
+                let thick = k == "slab" && c.thick_depths.contains(&id);
+                let fits = |v: &Value, side: f64| number(v).is_some_and(|x| (x - side).abs() <= 0.01 * side);
+                let stale = |p: &(String, Value, String)| match p.0.as_str() {
+                    "Width" => true,
+                    "Length" => !near.is_some_and(|s| fits(&p.1, s.0)),
+                    "Depth" => !thick && !near.is_some_and(|s| fits(&p.1, s.1)),
+                    _ => false,
+                };
+                let mut props: Vec<_> = props
+                    .into_iter()
+                    .filter(|p| !(base_set && c.has_quantity(ent, &text(&p.0))) && !(own && stale(p)))
+                    .collect();
+                if slab_set && !own {
+                    if c.class_of.get(&ent).is_some_and(|n| n.starts_with("IFCSLAB")) {
+                        thickness_as_width(&mut props);
+                    }
+                }
                 // a set the export computed keeps its own; what the file measured beyond it
                 // goes in a second set of the same name that the post pass merges
                 if !props.is_empty() {
@@ -630,7 +725,8 @@ pub(super) fn type_sets(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], k
             return vec![];
         };
         let rows = st.query_map(rusqlite::params![kind, el], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)));
-        let v: Vec<(String, Value, String)> = rows.into_iter().flatten().flatten().collect();
+        let mut v: Vec<(String, Value, String)> = rows.into_iter().flatten().flatten().collect();
+        raw_kelvin(model, kind, el, v.iter_mut().map(|r| &mut r.2));
         v
     };
     let over: BTreeMap<String, (Value, String)> = all
@@ -754,6 +850,35 @@ fn as_type(ty: &str, v: &Value, unit: &str) -> Option<String> {
 
 /// The set of the project parameters that name no group of their own.
 const PARAM_SET: &str = ddc_model::PARAM_SET;
+
+fn number(v: &Value) -> Option<f64> {
+    match v {
+        Value::Real(x) => Some(*x),
+        Value::Integer(i) => Some(*i as f64),
+        _ => None,
+    }
+}
+
+/// A raft of an earlier file states its full thickness as `Depth`, which in this set is a side
+/// of the rectangle and never stands without `Length`: it is the `Width` where the thickness is
+/// constant (area times thickness is the volume). The import drops it from our own files where the
+/// edge is thickened; what another program said stays.
+fn thickness_as_width(props: &mut [(String, Value, String)]) {
+    const SAID: [&str; 5] = ["Depth", "Perimeter", "GrossArea", "GrossVolume", "NetVolume"];
+    let known = |n: &str| SAID.contains(&n) || matches!(n, "GrossWeight" | "NetWeight");
+    let of = |n: &str| props.iter().find(|p| p.0 == n).and_then(|p| number(&p.1));
+    let [Some(depth), Some(_), Some(area), Some(volume), Some(net)] = SAID.map(of) else { return };
+    if !props.iter().all(|p| known(&p.0)) || (net - volume).abs() > 1e-6 * volume.abs() {
+        return;
+    }
+    // the numbers of another program are often rounded to the millimetre
+    let slack = 1e-3 * volume.abs();
+    if (depth * area - volume).abs() <= slack {
+        for p in props.iter_mut().filter(|p| p.0 == "Depth") {
+            p.0 = "Width".into();
+        }
+    }
+}
 
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its
 /// unit label (values are stored in metres, kilograms and seconds).
@@ -1033,6 +1158,14 @@ mod tests {
                 .unwrap();
         }
         assert!(!export_ifc(&m).unwrap().contains("Pset_Gone"));
+    }
+
+    #[test]
+    fn the_mark_of_the_import_is_not_written_as_a_property() {
+        let m = wall_model(&[]);
+        let q = "INSERT INTO prop(kind, ref, key, value, unit) SELECT 'wall', id, ?1, 1, '' FROM wall";
+        m.sql().execute(q, [crate::ifc::import::MADE_KEY]).unwrap();
+        assert!(!export_ifc(&m).unwrap().contains("roof_void"));
     }
 
     #[test]

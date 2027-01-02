@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "kenttää \"{key}\" ei voi muuttaa valituille elementeille",
+ "query.err.cannot_change": "kenttää \"{key}\" ei voi muuttaa valituille elementeille. Valitse toinen kenttä.",
  "query.err.div0": "nollalla jakaminen",
  "query.err.empty_cond": "tyhjä ehto",
  "query.err.expect_assign": "odotettiin muotoa \"kenttä=arvo\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# huone",
   "other": "# huonetta"
- }
+ },
+ "query.err.no_material": "Materiaalia ”{name}” ei ole: se on nimetty uudelleen tai poistettu."
 }

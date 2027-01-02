@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Η προβολή σχεδίασης \"{name}\" διαγράφηκε",
  "drafting_view.err": "Προβολή σχεδίασης: {e}",
  "drafting_view.name_taken": "Υπάρχει ήδη προβολή σχεδίασης με το όνομα \"{name}\"",
- "drafting_view.name_empty": "Το όνομα δεν μπορεί να είναι κενό",
+ "drafting_view.name_empty": "Το όνομα δεν μπορεί να είναι κενό. Πληκτρολογήστε ένα όνομα.",
  "drafting_view.stale": "Ολοκληρώθηκε, αλλά η προβολή δεν ανανεώθηκε: {e}",
  "drafting_view.delete_ask": "Διαγραφή του \"{name}\" και των {n} σχολίων του;",
  "drafting_view.delete_yes": "Διαγραφή",

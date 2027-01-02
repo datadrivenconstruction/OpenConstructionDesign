@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "スクリプトはまだありません",
  "view_cmds.scripts.empty_hint": "スクリプトは編集ファイル (JSON エンベロープ) です。スクリプトを追加すると、このフォルダにコピーされます。",
  "view_cmds.scripts.pick": "一覧からスクリプトを選択",
- "view_cmds.scripts.blocked": "このスクリプトは読み込めません",
+ "view_cmds.scripts.blocked": "このスクリプトは読み込めません。別のスクリプトを選んでください。",
  "view_cmds.scripts.unreadable": "スクリプトを読み取れませんでした: {e}",
  "view_cmds.scripts.group": "{title}: {n} 件の操作",
  "view_cmds.scripts.counts": "作成 {new}、変更 {changed}、削除 {deleted}",

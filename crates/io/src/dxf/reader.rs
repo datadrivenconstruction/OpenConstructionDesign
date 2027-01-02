@@ -383,6 +383,30 @@ fn read_pairs_at(
     Ok(doc)
 }
 
+/// Runs `read` under the memory rules of [`crate::mem_guard`]; `read` polls the stop it is given.
+fn guarded<T>(
+    path: &Path,
+    c: &crate::job::Progress,
+    read: impl FnOnce(&dyn Fn() -> bool) -> Result<T, DxfError>,
+) -> Result<T, DxfError> {
+    use crate::mem_guard::{admit, drawing_need, reason, MemoryGuard};
+    let why = || DxfError(reason(c).unwrap_or_else(|| crate::job::CANCELLED.into()));
+    let size = ddc_model::fs::metadata(path).map_err(|e| DxfError(e.to_string()))?.len();
+    if !admit(c, drawing_need(size)) {
+        return Err(why());
+    }
+    // the guard needs a reporter it can keep; its stop goes on to `c`
+    let own = crate::job::Progress::new();
+    own.set_memory_floor(c.memory_floor());
+    let _guard = MemoryGuard::watch(&own);
+    let r = read(&|| c.is_cancelled() || own.is_cancelled());
+    if r.is_err() && own.out_of_memory() {
+        c.run_out_of_memory();
+        return Err(why());
+    }
+    r
+}
+
 /// [`read_file_with`] reporting on `c`: stage `job.stage.read` (bytes, 0–50 %), then
 /// `job.stage.parse` (code pairs by section, 50–100 %); `c` also carries the cancel.
 /// A .dwg parses in one step: its stage shows without a count.
@@ -392,9 +416,17 @@ pub fn read_file_ctl(path: &Path, c: &crate::job::Progress) -> Result<DxfDocumen
 
 /// [`read_file_ctl`] as the first `share` of a longer job.
 pub fn read_file_part(path: &Path, c: &crate::job::Progress, share: f32) -> Result<DxfDocument, DxfError> {
+    guarded(path, c, |stop| read_part(path, c, share, stop))
+}
+
+fn read_part(
+    path: &Path,
+    c: &crate::job::Progress,
+    share: f32,
+    stop: &dyn Fn() -> bool,
+) -> Result<DxfDocument, DxfError> {
     use std::io::Read;
     let io = |e: std::io::Error| DxfError(e.to_string());
-    let stop = || c.is_cancelled();
     c.phase("job.stage.read", 0.0, 0.5 * share);
     c.set_bytes(true);
     let mut f = ddc_model::fs::File::open(path).map_err(io)?;
@@ -415,7 +447,7 @@ pub fn read_file_part(path: &Path, c: &crate::job::Progress, share: f32) -> Resu
     }
     c.phase("job.stage.parse", 0.5 * share, share);
     if crate::dwg::is_dwg(&bytes) {
-        return crate::dwg::read_bytes_stop(&bytes, &stop).map_err(|e| DxfError(e.to_string()));
+        return crate::dwg::read_bytes_stop(&bytes, stop).map_err(|e| DxfError(e.to_string()));
     }
     let progress = |d: u64, t: u64, what: &'static str| {
         c.set_total(t);
@@ -423,33 +455,69 @@ pub fn read_file_part(path: &Path, c: &crate::job::Progress, share: f32) -> Resu
         c.set_detail(what);
     };
     if is_binary_dxf(&bytes) {
-        return read_pairs_at(super::bin::pairs(&bytes, &stop)?, &stop, &progress);
+        return read_pairs_at(super::bin::pairs(&bytes, stop)?, stop, &progress);
     }
     let text = decode_bytes(&bytes);
     drop(bytes);
-    read_str_at(&text, &stop, &progress)
+    read_str_at(&text, stop, &progress)
 }
 
-/// Decodes raw DXF bytes: UTF-8 first, else the `$DWGCODEPAGE` single-byte page, else Latin-1.
+/// Decodes raw DXF bytes: a file that is [`in_page`] by its `$DWGCODEPAGE` (Latin-1 without one),
+/// else as UTF-8, where only the lines that are not use the page.
 fn decode_bytes(bytes: &[u8]) -> String {
-    if let Ok(s) = std::str::from_utf8(bytes) {
+    let marked = bytes.starts_with(b"\xEF\xBB\xBF");
+    let whole = std::str::from_utf8(bytes).ok();
+    if let Some(s) = whole.filter(|_| marked || bytes.is_ascii()) {
         return s.to_string();
     }
-    super::codepage::decode(
-        bytes,
-        header_codepage(bytes).and_then(super::codepage::page),
-    )
+    let page = header_value(bytes, b"$DWGCODEPAGE", "3").and_then(super::codepage::page);
+    let old = header_value(bytes, b"$ACADVER", "1").is_none_or(|v| v < "AC1021");
+    let lines = bytes.split(|&b| b == b'\n').filter(|l| !l.is_ascii());
+    if (old || !marked) && in_page(old, page, lines) {
+        return super::codepage::decode(bytes, page);
+    }
+    if let Some(s) = whole {
+        return s.to_string();
+    }
+    let mut out = String::with_capacity(bytes.len());
+    for line in bytes.split_inclusive(|&b| b == b'\n') {
+        match std::str::from_utf8(line) {
+            Ok(s) => out.push_str(s),
+            Err(_) => out.push_str(&super::codepage::decode(line, page)),
+        }
+    }
+    out
 }
 
-/// Value of `$DWGCODEPAGE` read straight from the bytes (the header is ASCII).
-fn header_codepage(bytes: &[u8]) -> Option<&str> {
-    const KEY: &[u8] = b"$DWGCODEPAGE";
-    let at = bytes.windows(KEY.len()).position(|w| w == KEY)? + KEY.len();
+/// Whether a file was written in its stated page, by its non-ASCII `strings`. One that is UTF-8
+/// and two bytes of a double-byte page as well is weak evidence. An `old` file (before AC1021)
+/// should be in its page: one string that is not UTF-8 settles it, or none that is only UTF-8.
+/// A newer one should be UTF-8: most strings have to speak against it.
+pub(super) fn in_page<'a>(old: bool, page: Option<usize>, strings: impl Iterator<Item = &'a [u8]>) -> bool {
+    let (mut bad, mut good, mut both) = (0usize, 0usize, 0usize);
+    for b in strings {
+        let paged = || page.is_some_and(|p| super::codepage::is_double_byte(b, p));
+        match std::str::from_utf8(b) {
+            Err(_) => bad += 1,
+            Ok(s) if s.chars().all(|c| c < '\u{800}') && paged() => both += 1,
+            Ok(_) => good += 1,
+        }
+    }
+    if old {
+        bad > 0 || (good == 0 && both > 0)
+    } else {
+        page.is_some() && bad > good && bad >= both
+    }
+}
+
+/// Value of a header variable read straight from the bytes (the header is ASCII).
+fn header_value<'a>(bytes: &'a [u8], key: &[u8], group: &str) -> Option<&'a str> {
+    let at = bytes.windows(key.len()).position(|w| w == key)? + key.len();
     let head = &bytes[at..bytes.len().min(at + 64)];
     let mut lines = head.split(|&b| b == b'\n').skip(1);
     let code = std::str::from_utf8(lines.next()?).ok()?.trim();
     let val = std::str::from_utf8(lines.next()?).ok()?.trim();
-    (code == "3").then_some(val)
+    (code == group).then_some(val)
 }
 
 /// Also accepts .dwg bytes (detected by signature), read natively into the same structure.
@@ -474,6 +542,11 @@ pub fn read_file(path: &Path) -> Result<DxfDocument, DxfError> {
 
 /// [`read_file`] that reads in blocks and polls `stop` all the way (DXF text and .dwg).
 pub fn read_file_with(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocument, DxfError> {
+    let c = crate::job::Progress::default();
+    guarded(path, &c, |mem| read_blocks_of(path, &|| stop() || mem()))
+}
+
+fn read_blocks_of(path: &Path, stop: &dyn Fn() -> bool) -> Result<DxfDocument, DxfError> {
     use std::io::Read;
     let io = |e: std::io::Error| DxfError(e.to_string());
     let mut f = ddc_model::fs::File::open(path).map_err(io)?;

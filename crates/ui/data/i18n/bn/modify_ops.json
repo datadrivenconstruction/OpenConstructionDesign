@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "ছাদ, মেঝে বা লেভেলে সংযুক্তি ছাড়া কপি করা দেয়াল, উচ্চতা অপরিবর্তিত: {n}",
+ "modify_ops.loose_group": "{name} গ্রুপের অনুলিপিটি আলাদা উপাদান, গ্রুপ নয়: যে অংশ বাদ পড়া উপাদানেরও, যেমন অন্য দেয়ালের উপর দিয়ে যাওয়া মোল্ডিং, সেটি কপি হয়নি",
  "modify_ops.op.done": "{op}: সম্পন্ন",
+ "modify_ops.loose_copies": "গ্রুপ {name}: নতুন দরজা ও জানালাগুলো আলাদা উপাদান। এগুলো যোগ করতে গ্রুপ সম্পাদনা করুন",
  "modify_ops.op.failed": "অপারেশন প্রয়োগ হয়নি: {why}",
  "modify_ops.op.select_first": "আগে উপাদান নির্বাচন করুন",
  "modify_ops.op.nothing_selected": "কিছু নির্বাচিত নেই",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "একটি কার্টেন ওয়াল বেছে নিন",
  "modify_ops.con.refused": "সম্পাদনা বাতিল: {why}। লক সরান (এর ব্যাজে ক্লিক করুন) অথবা মান বদলান",
  "modify_ops.con.breaks": "সম্পাদনা সীমাবদ্ধতা ভাঙে",
+ "modify_ops.con.needs_straight": "“{rule}”-এর জন্য সরল রেখা দরকার, কিন্তু {line} চাপ হয়ে যাবে",
+ "modify_ops.con.would_collapse": "{line}-এর কোনো দৈর্ঘ্য থাকবে না",
  "modify_ops.con.added": "{title}: যোগ হয়েছে",
  "modify_ops.con.removed": "সীমাবদ্ধতা সরানো হয়েছে",
  "modify_ops.con.lock_length": "দৈর্ঘ্য লক",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "কাটটি শেষ প্রান্তে: লাইনের উপর একটি বিন্দু বেছে নিন",
  "modify_ops.line.bend": "কাটটি বাঁকে বা উল্লম্ব অংশে",
  "modify_ops.line.mep_joined": "এই প্রান্তটি রান {what}-এর সাথে যুক্ত: আগে এটি আলাদা করুন",
- "modify_ops.line.mep_tap": "রান {what} সরানো হবে এমন অংশ থেকে শাখা বের করে"
+ "modify_ops.line.mep_tap": "রান {what} সরানো হবে এমন অংশ থেকে শাখা বের করে",
+ "modify_ops.line.unite_line": "{what}: প্রথম টুকরোর সঙ্গে এক রেখা বা এক বৃত্তে নেই",
+ "modify_ops.line.unite_overlap": "{what}: অন্যগুলোর ওপর পড়ে বা তাদের মাঝে দাঁড়িয়ে আছে",
+ "modify_ops.line.unite_circle": "একসঙ্গে টুকরোগুলো বৃত্তটি বন্ধ করে দেবে",
+ "modify_ops.line.unite_type": "{what}: দেয়ালের ধরন আলাদা",
+ "modify_ops.line.unite_height": "{what}: তল, ভিত্তি বা উচ্চতা আলাদা",
+ "modify_ops.line.unite_side": "{what}: অবস্থান রেখা বা হেলান আলাদা, অথবা স্তরগুলো উল্টো",
+ "modify_ops.line.unite_top": "{what}: ওপরের প্রান্ত বা সম্মুখভাগের আকার বা সংযুক্তি আলাদা",
+ "modify_ops.line.unite_state": "{what}: অন্য পর্যায়, বিকল্প বা গোষ্ঠীর অন্তর্ভুক্ত",
+ "modify_ops.line.unite_carries": "{what}: রড, ভার, ভিত বা মোল্ডিং আলাদা",
+ "modify_ops.level_ended": "এখন অন্য একটি লেভেল সক্রিয়, তাই কমান্ডটি শেষ হয়েছে"
 }

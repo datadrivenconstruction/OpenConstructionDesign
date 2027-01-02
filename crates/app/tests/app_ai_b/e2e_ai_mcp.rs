@@ -1002,7 +1002,7 @@ fn use_tool_reaches_nothing_a_direct_call_cannot() {
         assert!(is_error, "{reply}");
     }
     // a closed schema stays closed by name: the smuggled field fails and nothing changes
-    let (reply, is_error) = r.call(mcp::tools::USE_TOOL, json!({"name": "get_context", "arguments": {"mcp.policy": "auto"}}));
+    let (reply, is_error) = r.call(mcp::tools::READ_TOOL, json!({"name": "get_context", "arguments": {"mcp.policy": "auto"}}));
     assert!(is_error, "{reply}");
     assert_eq!(live_policy(&r.ed), McpPolicy::Confirm);
 }

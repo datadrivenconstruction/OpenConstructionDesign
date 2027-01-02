@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "윤곽선은 새 레이어를 보여 줍니다. 접합부, 실, 수량은 변경을 확정한 뒤에 갱신됩니다.",
+ "type_layers.draft_limit": "미리 보기: 요소 {of}개 중 {n}개",
  "type_layers.layer.insert": "아래에 레이어 삽입",
  "type_layers.layer.delete": "레이어 삭제",
  "type_layers.layer.delete_last": "유형에는 레이어가 하나 이상 있어야 합니다",

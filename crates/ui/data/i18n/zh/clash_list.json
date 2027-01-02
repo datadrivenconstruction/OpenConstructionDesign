@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "已一步修复 {found} 处交叉中的 {fixed} 处",
  "clash_list.fix_all_hint": "对同一系统穿过同一类构件的每处交叉应用所选修复；会先显示数量，一次撤销即可全部还原",
  "clash_list.fix_all_none": "此组中没有可修复的项",
- "clash_list.fix_all_preview": "{found} 处交叉中有 {fixable} 处可修复，{skipped} 处保留"
+ "clash_list.fix_all_preview": "{found} 处交叉中有 {fixable} 处可修复，{skipped} 处保留",
+  "clash_list.show_way": "显示绕行路线",
+  "clash_list.way_shown": "已画出绕行路线，尚未做任何更改。"
 }

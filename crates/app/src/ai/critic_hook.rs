@@ -411,6 +411,7 @@ fn view(yaw: f64, pitch: f64, ortho: bool) -> Render3d {
         pitch: Some(pitch),
         ortho,
         max_px: SNAP_PX,
+        picture: None,
     }
 }
 
@@ -514,6 +515,51 @@ mod tests {
         let again = critic_note(c).unwrap_or_default();
         assert!(again.contains("no progress"), "{again}");
         assert!(c.critic_left >= 1 && c.critic_cycles == 1, "{} {}", c.critic_left, c.critic_cycles);
+    }
+
+    /// A tool the critic does not follow names the fault it made, and only that one.
+    #[test]
+    fn a_move_that_lays_one_wall_in_another_says_so_in_its_reply() {
+        use serde_json::json;
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "move_sanity");
+        let args = json!({"title": "Walls", "cat": "wall", "items": [{"a": [100, 100], "b": [105, 100]}, {"a": [100, 103], "b": [105, 103]}]});
+        let o = run.call("create_elements", &args);
+        assert!(!o.is_error, "{}", o.text);
+        let target = json!({"refs": ["wall:n2"]});
+        let clear = run.call("move_elements", &json!({"title": "Aside", "target": target, "by": [0.0, 1.0, 0.0]}));
+        assert!(!clear.is_error, "{}", clear.text);
+        assert!(!clear.text.contains("[wall_overlap]"), "{}", clear.text);
+        let o = run.call("move_elements", &json!({"title": "Onto", "target": target, "by": [2.0, -4.0, 0.0]}));
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("[wall_overlap] wall:"), "{}", o.text);
+    }
+
+    #[test]
+    fn a_reply_names_the_level_the_free_stretch_and_the_room_left_open() {
+        use serde_json::json;
+        let fx = crate::geom_props::tests::storey_fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "reply_facts");
+        let walls = json!({"title": "Walls", "cat": "wall", "items": [
+            {"start": [100, 100], "end": [105, 100]}, {"a": [105, 100], "b": [105, 105]},
+            {"a": [105, 105], "b": [100, 105]}, {"a": [100, 105], "b": [100, 100]}]});
+        let o = run.call("create_elements", &walls);
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("\"on_level\":["), "{}", o.text);
+        assert!(o.text.contains("`start` read as `a`"), "{}", o.text);
+        let o = run.call("create_elements", &json!({"title": "Room", "cat": "room", "items": [{"point": [102, 102], "name": "Office"}]}));
+        assert!(!o.is_error, "{}", o.text);
+        let door = json!({"title": "Door", "cat": "door", "items": [{"host": "wall:n1", "along": 4.5, "width": 1.0, "height": 2.1}]});
+        let o = run.call("create_elements", &door);
+        // past the end of the wall: refused, and the answer says where it would go
+        assert!(o.is_error && o.text.contains("opening fits at along 0.000 to 4.000"), "{}", o.text);
+        // the next call of the same turn takes the far end of that range
+        let again = json!({"title": "Door", "cat": "door", "items": [{"host": "wall:n1", "along": 4.0, "width": 1.0, "height": 2.1}]});
+        let o = run.call("create_elements", &again);
+        assert!(!o.is_error && o.text.contains("door:n"), "{}", o.text);
+        let o = run.call("delete_elements", &json!({"title": "Open", "target": {"refs": ["wall:n3"]}}));
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("is left open"), "{}", o.text);
     }
 
     #[test]

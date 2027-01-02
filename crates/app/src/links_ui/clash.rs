@@ -151,7 +151,7 @@ pub fn start(
     xf: Transform,
     done: impl FnOnce(&mut EditorApp, i64, Result<Found, String>) + 'static,
 ) -> bool {
-    crate::export_job::start_copy(
+    let started = crate::export_job::start_copy(
         a,
         TITLE,
         STAGES,
@@ -162,7 +162,8 @@ pub fn start(
             check(&items, &host, &elems, &xf, LIMIT, Some(c))
         },
         move |a, r| done(a, link, r),
-    )
+    );
+    crate::export_job::writes_project(a, started)
 }
 
 /// A link clash check runs.

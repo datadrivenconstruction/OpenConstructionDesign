@@ -26,5 +26,7 @@
  "off_why.in_use": "Den er i brug",
  "off_why.unsaved": "Gem først",
  "off_why.read_end": "Læs først teksten til ende",
- "off_why.read_width": "Gør vinduet bredere for at se hele teksten"
+ "off_why.read_width": "Gør vinduet bredere for at se hele teksten",
+ "off_why.no_sheet": "Åbn først et tegningsblad",
+ "off_why.no_set": "Der er endnu intet bladsæt"
 }

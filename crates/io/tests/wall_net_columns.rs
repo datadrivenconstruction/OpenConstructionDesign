@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A column in a wall comes off the net volume of the wall once, joined to it or not, and every
-//! export gives the same volume.
+//! export gives the same volume. The IFC file states it beside the net volume of the body, which
+//! a column without a join does not cut.
 
 use ddc_io::ifc::{export_ifc_with, IfcOptions};
 use ddc_model::{ColumnSpec, LayerSpec, MemberShape, Model, RoofKind, RoofSpec, WallSpec};
@@ -77,8 +78,8 @@ impl House {
         self.m.sql().query_row(q, [self.wall], |r| r.get(0)).unwrap()
     }
 
-    /// `NetVolume` and `GrossVolume` of the IFC file.
-    fn ifc(&self) -> (f64, f64) {
+    /// `NetVolume`, `GrossVolume` and, where it is stated, `TakeoffVolume` of the IFC file.
+    fn ifc(&self) -> (f64, f64, Option<f64>) {
         let (t, _) = export_ifc_with(&self.m, &IfcOptions::default()).unwrap();
         let lines: Vec<&str> = t.lines().collect();
         // a wall writes its volumes right after its net side area
@@ -87,7 +88,8 @@ impl House {
             let (_, rest) = line.split_once(&format!("IFCQUANTITYVOLUME('{name}',")).unwrap();
             rest.split(',').nth(2).unwrap().parse().unwrap()
         };
-        (value(lines[at + 1], "NetVolume"), value(lines[at + 2], "GrossVolume"))
+        let takeoff = lines.iter().find(|l| l.contains("'TakeoffVolume'")).map(|l| value(l, "TakeoffVolume"));
+        (value(lines[at + 1], "NetVolume"), value(lines[at + 2], "GrossVolume"), takeoff)
     }
 
     /// The wall in the estimate, in the elements for the ERP and in the workbook.
@@ -117,12 +119,16 @@ impl House {
         [("estimate", estimate), ("ERP", erp), ("workbook", book)]
     }
 
-    /// The columns take `part` out of `whole`; net and part make the gross volume.
-    fn check(&mut self, whole: f64, part: f64, tol: f64, name: &str) {
+    /// The columns take `part` out of `whole`, `free` of it without a join; net and part make the
+    /// gross volume.
+    fn check(&mut self, whole: f64, (part, free): (f64, f64), tol: f64, name: &str) {
         let net = self.net();
         assert!((whole - net - part).abs() < tol, "{name}: {} taken, not {part}", whole - net);
-        let (ifc_net, gross) = self.ifc();
-        assert!((ifc_net - net).abs() < 1e-5, "{name}: IFC net {ifc_net}, model {net}");
+        let (body, gross, takeoff) = self.ifc();
+        assert_eq!(takeoff.is_some(), free > 0.0, "{name}: takeoff volume {takeoff:?}");
+        let ifc_net = takeoff.unwrap_or(body);
+        assert!((ifc_net - net).abs() < 1e-5, "{name}: IFC takeoff {ifc_net}, model {net}");
+        assert!((body - net - free).abs() < tol, "{name}: IFC net {body}, model {net} + {free}");
         assert!((ifc_net + part - gross).abs() < tol, "{name}: net {ifc_net} + {part}, gross {gross}");
         for (to, v) in self.others(name) {
             assert!((v - net).abs() < 1e-5, "{name}: {to} {v}, model {net}");
@@ -145,10 +151,12 @@ fn all_sets(bulge: f64, gable: bool, tol: f64, name: &str) {
     for (set, columns, part) in sets {
         let mut h = house(bulge, gable);
         let whole = h.net();
+        let mut free = 0.0;
         for (along, off, joined) in columns {
             h.column(along, off, joined);
+            free += if joined { 0.0 } else if off == 0.0 { WHOLE } else { half };
         }
-        h.check(whole, part, tol, &format!("{name}_{set}"));
+        h.check(whole, (part, free), tol, &format!("{name}_{set}"));
     }
 }
 
@@ -191,7 +199,7 @@ fn taking_the_join_away_changes_nothing() {
 fn check_top(h: &mut House, along: f64, part: f64, name: &str) {
     let whole = h.net();
     let c = h.column_to(6.0, along, 0.0, false);
-    h.check(whole, part, 1e-5, name);
+    h.check(whole, (part, part), 1e-5, name);
     let free = h.net();
     h.m.join_geometry(("col", c), ("wall", h.wall)).unwrap();
     assert!((h.net() - free).abs() < 1e-5, "{name}: free {free}, solid {}", h.net());
@@ -217,7 +225,7 @@ fn a_column_is_taken_out_from_the_raised_bottom_up() {
     h.m.set_wall_profile(h.wall, Some(&p)).unwrap();
     let whole = h.net();
     h.column_to(6.0, -2.0, 0.0, false);
-    h.check(whole, 0.04 * 2.5, 1e-5, "raised_bottom");
+    h.check(whole, (0.04 * 2.5, 0.04 * 2.5), 1e-5, "raised_bottom");
 }
 
 #[test]

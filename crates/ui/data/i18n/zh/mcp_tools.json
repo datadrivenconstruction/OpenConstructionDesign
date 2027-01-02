@@ -7,7 +7,7 @@
  "mcp.check.running": "正在检查",
  "mcp.check.tip": "以 AI 客户端的方式连接到此服务器，并指出问题所在及下一步操作。",
  "mcp.check.result": "结果",
- "mcp.check.ok": "已连接",
+ "mcp.check.ok": "服务器有响应",
  "mcp.check.bad": "未连接",
  "mcp.check.mark.ok": "正常",
  "mcp.check.mark.failed": "失败",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "尚未保存访问令牌。在此开启 MCP 服务器以创建令牌，然后复制客户端配置。",
  "mcp.check.next.token_rejected": "保存的令牌与运行中编辑器使用的不一致（已更新、另一个编辑器或旧版本）。请重新复制客户端配置；命令 ddc mcp stdio 会自行读取当前令牌。",
  "mcp.check.next.editor_not_taking_calls": "服务器已启动，但编辑器窗口暂不接受调用：将其置于前台，关闭对话框，等待当前操作完成后再次检查。",
- "mcp.check.next.broken": "服务器有响应，但与预期不符：阅读上面的内容，更新编辑器后重试。"
+ "mcp.check.next.broken": "服务器有响应，但与预期不符：阅读上面的内容，更新编辑器后重试。",
+ "mcp.client.label": "AI 客户端",
+ "mcp.client.other": "其他 (HTTP)",
+ "mcp.client.run": "请在终端中运行。",
+ "mcp.client.paste": "将此内容添加到 {file}。",
+ "mcp.client.token": "复制的文本包含访问令牌。",
+ "mcp.client.waiting": "正在等待客户端的首次调用。添加配置后请重启客户端。",
+ "mcp.client.connected": "已连接：{name}"
 }

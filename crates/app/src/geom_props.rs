@@ -4,6 +4,7 @@
 //! model op through `Editor::run_op`, so plan, 3D and undo follow the normal path. Tests fail
 //! when a spec field is neither a row nor listed in `ELSEWHERE`.
 
+use crate::fault::Said as _;
 use crate::edit3d::grips::{ceiling_spec, opening_row, wall_spec};
 use crate::editor::bodies::BodyItem;
 use crate::editor::{Editor, OpFn, Sel};
@@ -258,8 +259,9 @@ pub(crate) fn wall_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -
 }
 
 fn opening_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut OpeningSpec)) -> Result<(), Error> {
-    let (_, mut s) = opening_row(m, id)?;
+    let (wall, mut s) = opening_row(m, id)?;
     f(&mut s);
+    m.opening_under_top(wall, Some(id), &s)?;
     m.update_opening(id, &s)
 }
 
@@ -1053,7 +1055,14 @@ pub fn rows() -> Vec<Row> {
             ScenePlan,
             &["width"],
             true,
-            field!(stair, update_stair, |s| s.width),
+            pair(
+                |m: &Model, id: i64| Ok(with_flights(m, id)?.width),
+                |m: &mut Model, id: i64, v: f64| {
+                    let mut s = with_flights(m, id)?;
+                    s.width = v;
+                    m.update_stair(id, &s)
+                },
+            ),
         ),
         row(
             "stair",
@@ -1075,7 +1084,14 @@ pub fn rows() -> Vec<Row> {
             Scene,
             &["landing"],
             true,
-            field!(stair, update_stair, |s| s.landing),
+            pair(
+                |m: &Model, id: i64| Ok(with_flights(m, id)?.landing),
+                |m: &mut Model, id: i64, v: f64| {
+                    let mut s = with_flights(m, id)?;
+                    s.landing = v;
+                    m.update_stair(id, &s)
+                },
+            ),
         ),
         row(
             "stair",
@@ -1099,12 +1115,12 @@ pub fn rows() -> Vec<Row> {
             &["tread"],
             true,
             pair(
-                |m: &Model, id: i64| match m.stair(id)?.tread {
+                |m: &Model, id: i64| match with_flights(m, id)?.tread {
                     Some(t) => Ok(t),
                     None => Ok(m.stair_layout(id)?.tread),
                 },
                 |m: &mut Model, id: i64, v: f64| {
-                    let mut s = m.stair(id)?;
+                    let mut s = with_flights(m, id)?;
                     s.tread = Some(v);
                     m.update_stair(id, &s)
                 },
@@ -1263,25 +1279,14 @@ pub fn rows() -> Vec<Row> {
             "geom.width",
             Unit::Len,
             SIZE,
-            0.125,
+            // from one catalog size of the test pipe to another: a pipe keeps a nominal diameter
+            0.054,
             Scene,
             &["section"],
             false,
             pair(
                 |m: &Model, id: i64| Ok(m.mep_run(id)?.section.shape.wh().0),
-                |m: &mut Model, id: i64, v: f64| {
-                    let mut s = m.mep_run(id)?;
-                    let (_, h) = s.section.shape.wh();
-                    s.section.shape = match s.section.shape {
-                        MepShape::Round { .. } => {
-                            s.dn = None;
-                            MepShape::Round { d: v }
-                        }
-                        MepShape::Oval { .. } => MepShape::Oval { w: v, h },
-                        _ => MepShape::Rect { w: v, h },
-                    };
-                    m.update_mep_run(id, &s)
-                },
+                |m: &mut Model, id: i64, v: f64| set_run_side(m, id, v, true),
             ),
         ),
         row(
@@ -1289,25 +1294,14 @@ pub fn rows() -> Vec<Row> {
             "geom.height",
             Unit::Len,
             SIZE,
-            0.125,
+            // from one catalog size of the test pipe to another: a pipe keeps a nominal diameter
+            0.054,
             Scene,
             &["section"],
             false,
             pair(
                 |m: &Model, id: i64| Ok(m.mep_run(id)?.section.shape.wh().1),
-                |m: &mut Model, id: i64, v: f64| {
-                    let mut s = m.mep_run(id)?;
-                    let (w, _) = s.section.shape.wh();
-                    s.section.shape = match s.section.shape {
-                        MepShape::Round { .. } => {
-                            s.dn = None;
-                            MepShape::Round { d: v }
-                        }
-                        MepShape::Oval { .. } => MepShape::Oval { w, h: v },
-                        _ => MepShape::Rect { w, h: v },
-                    };
-                    m.update_mep_run(id, &s)
-                },
+                |m: &mut Model, id: i64, v: f64| set_run_side(m, id, v, false),
             ),
         ),
         row(
@@ -1460,6 +1454,15 @@ fn stair_post_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     m.update_stair(id, &s)
 }
 
+/// The stair, if it has straight flights: a spiral takes its going and width from radius and turn.
+fn with_flights(m: &Model, id: i64) -> Result<ddc_model::StairSpec, Error> {
+    let s = m.stair(id)?;
+    if matches!(s.shape, ddc_model::StairShape::Spiral { .. }) {
+        return Err(Error::Invalid("a spiral stair has no flight: set spiral [radius, core, turn]".into()));
+    }
+    Ok(s)
+}
+
 fn no_stringer() -> Error {
     Error::Invalid("stair has no stringer".into())
 }
@@ -1606,7 +1609,7 @@ pub fn commit(ed: &mut Editor, r: &Row, id: i64, v: f64) {
     let op = OpFn(Arc::new(move |m: &mut Model| set(m, id, v)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -1644,14 +1647,33 @@ pub fn show_rows(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, keep: 
     if let Some((r, v)) = pending {
         commit(ed, &r, id, v);
     }
-    if matches!(kind, "slab" | "roof" | "ceiling") && ui_kit::secondary_button(ui, tr("type_pick.pick.edit", &[])).clicked() {
-        if let Ok(Some((_, t))) = ed.model.type_of(kind, id) {
-            crate::shell::panels::with_type_dialog(ed, crate::shell::panels::type_dialog::Fam::Slab, t);
-        }
+    if kind == "col" {
+        limits_rooms_row(ui, ed, id, kw);
     }
     // the kinds whose own panel has no material field
     if matches!(kind, "stair" | "railing") {
         material_row(ui, ed, kind, id, kw);
+    }
+}
+
+/// Whether the column takes its section off the rooms it stands in.
+fn limits_rooms_row(ui: &mut egui::Ui, ed: &mut Editor, id: i64, kw: f32) {
+    let Ok(was) = ed.model.column_limits_rooms(id) else {
+        return;
+    };
+    let mut on = was;
+    ui_kit::props_at(ui, &format!("geom.col.{id}.limits_rooms"), kw, |ui| {
+        ui_kit::kv_widget(ui, &tr("sched.col.limits_rooms", &[]), |ui| {
+            let th = ddc_ui::theme::of(ui.ctx());
+            ddc_ui::widgets::checkbox(ui, &th, &mut on, &tr(if was { "sch.val.yes" } else { "sch.val.no" }, &[]));
+        });
+    });
+    if on != was {
+        let op = OpFn(Arc::new(move |m: &mut Model| m.set_column_limits_rooms(id, on)));
+        ed.status = Some(match ed.run_op(op) {
+            Ok(()) => tr("geom.changed", &[]),
+            Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
+        });
     }
 }
 
@@ -1675,6 +1697,9 @@ fn material_row(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, kw: f32
             let r = ui.add(egui::TextEdit::singleline(&mut text).id(key.with("edit")));
             left = r.lost_focus();
             done = left && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+            if r.has_focus() && (f.get)(&ed.model, id).is_ok_and(|now| now != text) {
+                ddc_ui::widgets::field::note_typing(ui.ctx(), r.id, &tr("sp.material", &[]), &text);
+            }
         });
     });
     if done && (f.get)(&ed.model, id).is_ok_and(|now| now != text.trim()) {
@@ -1692,7 +1717,7 @@ pub(crate) fn commit_text(ed: &mut Editor, f: &'static crate::elem::fields::Fiel
     let op = OpFn(Arc::new(move |m: &mut Model| (f.set)(m, id, &text)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -1759,8 +1784,10 @@ pub fn mesh_block(ui: &mut egui::Ui, ed: &mut Editor, b: &BodyItem) {
     if let Some((r, v)) = pending {
         commit(ed, &r, b.id, v);
     }
-    let button = ui
-        .button(tr("geom.make_editable", &[]))
+    note(ui, tr("geom.from_shape", &[("cmd", &tr("geom.make_editable", &[]))]));
+    let th = ddc_ui::theme::of(ui.ctx());
+    let button = ddc_ui::widgets::Button::secondary(&tr("geom.make_editable", &[]))
+        .show(ui, &th)
         .on_hover_text(tr("geom.make_editable_tip", &[]));
     if button.clicked() {
         make_editable(ed, b.id);
@@ -1772,7 +1799,7 @@ pub fn make_editable(ed: &mut Editor, id: i64) {
     let found = match ed.model.recognize_mesh(id, None) {
         Ok(c) => c,
         Err(e) => {
-            ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
             return;
         }
     };
@@ -1797,7 +1824,7 @@ pub fn make_editable(ed: &mut Editor, id: i64) {
         Ok(())
     }));
     if let Err(e) = ed.run_op(op) {
-        ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+        ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
         return;
     }
     let rep = report.lock().ok().and_then(|g| g.clone());
@@ -2102,7 +2129,8 @@ pub fn refusal(m: &Model, r: &Row, ids: &[i64], v: f64, u: Units) -> Option<Stri
 /// Returns how many elements changed.
 pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
     if let Some(why) = refusal(&ed.model, r, ids, v, ed.tool.units) {
-        ed.status = Some(tr("geom_props.refused", &[("e", why.as_str())]));
+        let why = crate::units::named_reason(crate::ui_is_ru(), &tr(r.key, &[]), &why);
+        ed.say(crate::status::Severity::Refusal, tr("geom_props.refused", &[("e", why.as_str())]));
         return 0;
     }
     let todo: Vec<i64> = ids
@@ -2115,7 +2143,7 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
         .collect();
     let n = todo.len();
     if n == 0 {
-        ed.status = Some(tr("geom_props.same", &[("n", ids.len().to_string().as_str())]));
+        ed.say(crate::status::Severity::Info, tr("geom_props.same", &[("n", ids.len().to_string().as_str())]));
         return 0;
     }
     let (set, kind) = (r.set, format!("{}_geom_multi", r.kind));
@@ -2133,11 +2161,11 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
         }
         // the record is written and only the reload failed
         Err(e) if ed.model.op_top().ok() != top => {
-            ed.status = Some(tr("geom_props.not_refreshed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom_props.not_refreshed", &[("e", e.in_words().as_str())]));
             n
         }
         Err(e) => {
-            ed.status = Some(tr("geom_props.refused", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom_props.refused", &[("e", e.in_words().as_str())]));
             0
         }
     }
@@ -2198,8 +2226,6 @@ fn multi_row(
 }
 
 /// Shared values and pinned count of one table group, read once per model revision.
-type MultiCache = (u64, Vec<(Row, Option<f64>)>, usize);
-
 /// One table block: table, ids, shared values, pinned count.
 type MultiGroup = (&'static str, Vec<i64>, Vec<(Row, Option<f64>)>, usize);
 
@@ -2207,39 +2233,28 @@ type MultiGroup = (&'static str, Vec<i64>, Vec<(Row, Option<f64>)>, usize);
 /// elements have; a differing value shows as varying, Enter writes it to all of them in one
 /// undo step. False: no selected table has such rows (the caller shows its own hint).
 pub fn show_multi(ui: &mut egui::Ui, ed: &mut Editor, sels: &[Sel]) -> bool {
-    let rev = ed.revision;
-    let groups: Vec<MultiGroup> = tables_of(sels)
-        .into_iter()
-        .map(|(table, ids)| {
-            let key = egui::Id::new(("geom_multi.vals", table, &ids));
-            let hit = ui
-                .data(|d| d.get_temp::<MultiCache>(key))
-                .filter(|c| c.0 == rev);
-            let (vals, pinned) = match hit {
-                Some(c) => (c.1, c.2),
-                None => {
-                    let vals = multi_values(&ed.model, table, &ids);
-                    let pinned = pinned_count(&ed.model, table, &ids);
-                    ui.data_mut(|d| d.insert_temp(key, (rev, vals.clone(), pinned)));
-                    (vals, pinned)
-                }
-            };
-            (table, ids, vals, pinned)
-        })
-        .filter(|g| !g.2.is_empty())
-        .collect();
+    let groups = crate::selection::kept(ui, "geom_multi", ed.cache_key(), sels, || {
+        tables_of(sels)
+            .into_iter()
+            .map(|(table, ids)| {
+                let vals = multi_values(&ed.model, table, &ids);
+                let pinned = pinned_count(&ed.model, table, &ids);
+                (table, ids, vals, pinned)
+            })
+            .filter(|g| !g.2.is_empty())
+            .collect::<Vec<MultiGroup>>()
+    });
     if groups.is_empty() {
         return false;
     }
     let mut pending = None;
     let shown: &Editor = ed;
-    for (table, ids, vals, pinned) in &groups {
+    for (table, ids, vals, pinned) in groups.iter() {
         let kind = tr(&format!("geom_props.kind.{table}"), &[]);
         let n = ids.len().to_string();
         let head = tr("geom_props.head", &[("kind", kind.as_str()), ("n", n.as_str())]);
-        if !ui_kit::heading(ui, &head) {
-            continue;
-        }
+        let Some(mut rows_ui) = ui_kit::section_keyed(ui, &format!("geom_props.head.{table}"), &head, None) else { continue };
+        let ui = rows_ui.ui();
         ui_kit::props(ui, &format!("geom.multi.{table}"), |ui| {
             for (r, common) in vals {
                 if let Some(v) = multi_row(ui, shown, r, ids, *common) {
@@ -2257,6 +2272,29 @@ pub fn show_multi(ui: &mut egui::Ui, ed: &mut Editor, sels: &[Sel]) -> bool {
     true
 }
 
+/// Width or height of a run's section. A pipe of a catalog keeps a nominal diameter: the one whose
+/// outer diameter is nearest.
+fn set_run_side(m: &mut Model, id: i64, v: f64, width: bool) -> Result<(), Error> {
+    let mut s = m.mep_run(id)?;
+    let (w, h) = s.section.shape.wh();
+    let (w, h) = if width { (v, h) } else { (w, v) };
+    if let (MepShape::Round { .. }, Some(of)) = (s.section.shape, s.material) {
+        let nearest = of.sizes().into_iter().min_by(|a, b| (a.od - v).abs().total_cmp(&(b.od - v).abs()));
+        if let Some(size) = nearest {
+            return m.update_mep_run(id, &ddc_model::with_dn(&s, size.dn)?);
+        }
+    }
+    s.section.shape = match s.section.shape {
+        MepShape::Round { .. } => {
+            s.dn = None;
+            MepShape::Round { d: v }
+        }
+        MepShape::Oval { .. } => MepShape::Oval { w, h },
+        _ => MepShape::Rect { w, h },
+    };
+    m.update_mep_run(id, &s)
+}
+
 #[cfg(test)]
 #[path = "geom_props_multi_tests.rs"]
 mod multi_tests;
@@ -2268,6 +2306,21 @@ pub(crate) mod tests;
 #[cfg(test)]
 mod column_tests {
     use super::*;
+
+    #[test]
+    fn a_pipe_keeps_a_nominal_diameter_when_its_width_is_set() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let system = m.add_mep_system("CW", ddc_model::SystemKind::ColdWater).unwrap();
+        let steel = ddc_model::PipeMaterial::Steel;
+        let sizes = steel.sizes();
+        let (from, to) = (sizes[5], sizes[8]);
+        let points = vec![(0.0, 0.0, 2.0), (4.0, 0.0, 2.0)];
+        let id = m.add_mep_run(&ddc_model::RunSpec::pipe(system, level, steel, from.dn, points).unwrap()).unwrap();
+        set_run_side(&mut m, id, to.od + 0.0004, true).unwrap();
+        let s = m.mep_run(id).unwrap();
+        assert_eq!((s.dn, s.section.shape.wh().0, s.section.wall), (Some(to.dn), to.od, to.wall));
+    }
 
     /// The one-query read of a row gives what its reader gives element by element.
     #[test]

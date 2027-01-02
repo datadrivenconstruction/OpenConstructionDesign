@@ -19,6 +19,6 @@
  "imported_props.done": "{key} {n} элементке орнатылды",
  "imported_props.err.name": "Қасиет атауы бос: ештеңе жазылмады",
  "imported_props.err.number": "“{text}” — ақырлы сан емес: ештеңе жазылмады",
- "imported_props.err.locked": "Бұл мәнді мұнда өңдеуге болмайды",
+ "imported_props.err.locked": "Бұл мәнді мұнда өңдеуге болмайды. Оны бастапқы файлда өзгертіңіз.",
  "imported_props.err.failed": "Қасиет жазылмады: {error}"
 }

@@ -1,3 +1,3 @@
 {
- "far_origin.note": "Acest model are coordonate de până la {km} km față de origine. Imaginea 3D poate tremura, iar acroșarea și măsurarea în 3D sunt inexacte: acolo pozițiile sunt rotunjite în pași de {mm} mm. Exportul glTF este rotunjit la fel. Coordonatele salvate nu se schimbă, iar exportul IFC le scrie integral."
+ "far_origin.note": "Acest model are coordonate de până la {km} km față de origine. Imaginea 3D poate tremura, iar acroșarea și măsurarea în 3D sunt inexacte: acolo pozițiile sunt rotunjite în pași de {mm} mm. Exportul glTF este rotunjit la fel. Coordonatele salvate nu se schimbă, iar exportul IFC le scrie integral. Pentru lucru exact în 3D, mutați modelul aproape de zero în fișierul sursă și importați-l din nou. Un proiect nou păstrează poziția pe hartă pe care un fișier IFC o indică împreună cu un sistem de coordonate denumit (IfcMapConversion)."
 }

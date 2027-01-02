@@ -35,6 +35,8 @@ pub struct MepBuild {
     pub above: i64,
     /// Component connectors joined to a system: (component, connector, system).
     pub links: Vec<(i64, String, SysRef)>,
+    /// Design flows of linked connectors over their family value: (component, connector, flow).
+    pub flows: Vec<(i64, String, f64)>,
     /// Voids cut in walls where runs cross them.
     pub sleeves: Vec<(i64, OpeningSpec)>,
     /// Holes added to slabs (rings in plan) where risers and drops cross them.
@@ -218,6 +220,9 @@ impl Model {
                 }
                 for (comp, conn, sys) in &links {
                     inv = link_port(db, *comp, conn, *sys, None)?.then(inv);
+                }
+                for (comp, conn, flow) in &b.flows {
+                    db.execute("UPDATE mep_port SET flow=?1 WHERE comp=?2 AND connector=?3", rusqlite::params![flow, comp, conn])?;
                 }
                 // the standing ones first: a way they keep is not free for a new one
                 for (i, id) in &b.standing_circuits {

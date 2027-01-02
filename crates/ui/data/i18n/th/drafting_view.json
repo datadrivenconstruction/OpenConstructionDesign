@@ -22,7 +22,7 @@
  "drafting_view.deleted": "ลบมุมมองเขียนแบบ “{name}” แล้ว",
  "drafting_view.err": "มุมมองเขียนแบบ: {e}",
  "drafting_view.name_taken": "มีมุมมองเขียนแบบชื่อ “{name}” อยู่แล้ว",
- "drafting_view.name_empty": "ชื่อต้องไม่ว่าง",
+ "drafting_view.name_empty": "ชื่อต้องไม่ว่าง พิมพ์ชื่อ",
  "drafting_view.stale": "เสร็จแล้ว แต่ไม่ได้รีเฟรชมุมมอง: {e}",
  "drafting_view.delete_ask": "ลบ “{name}” และคำอธิบายประกอบ {n} รายการหรือไม่?",
  "drafting_view.delete_yes": "ลบ",

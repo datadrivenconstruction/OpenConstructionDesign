@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Slab",
  "rebar_hosts.kind.footing": "Footing",
  "rebar_hosts.kind.raft": "Foundation slab",
+ "rebar_hosts.kind.strip_footing": "Strip footing",
  "rebar_hosts.n.column": {
   "one": "# column",
   "other": "# columns"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# foundation slab",
   "other": "# foundation slabs"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# strip footing",
+  "other": "# strip footings"
  },
  "rebar_hosts.mixed_note": "Columns and beams take bars and stirrups; walls, slabs and foundations take mesh. Select one group to add rebar.",
  "rebar_hosts.why.mixed": "The selection mixes columns or beams with walls, slabs or foundations. Select one group.",

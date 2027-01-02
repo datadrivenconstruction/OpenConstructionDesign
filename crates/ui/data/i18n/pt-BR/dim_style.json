@@ -12,7 +12,7 @@
  "dim_style.now": "Cotas novas",
  "dim_style.now_tip": "O estilo que as cotas novas recebem. Os estilos são criados nas propriedades de uma cota selecionada.",
  "dim_style.chains": "Cotas externas",
- "dim_style.chains_tip": "O estilo das cadeias de cotas que esta vista desenha sozinha nas folhas, em PDF e em DXF.",
+ "dim_style.chains_tip": "O estilo das cadeias de cotas que esta vista desenha sozinha nas pranchas, em PDF e em DXF.",
  "dim_style.height": "Altura do texto",
  "dim_style.ends": "Extremidades da linha",
  "dim_style.ends_size": "Tamanho das extremidades",

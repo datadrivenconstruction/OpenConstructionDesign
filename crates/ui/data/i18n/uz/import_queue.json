@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Ishlayotgan vazifa ortidan navbatda: {n}",
- "import_queue.queue_full": "Navbat to'lgan, {n} ta fayl qo'shilmadi",
+ "import_queue.queue_full": "Navbat to'lgan, {n} ta fayl qo'shilmadi. Qolganini bular import qilingach qo‘shing.",
  "import_queue.changed": "{name} bu loyiha yaratilgandan keyin yangilangan. Oldingi loyiha ochildi.",
  "import_queue.import_again": "Qayta import qilish",
  "import_queue.kept": "Tugallangan import saqlanadi",

@@ -20,6 +20,7 @@ pub mod summary;
 pub mod viewcache;
 pub mod window;
 
+use crate::fault::Said as _;
 use crate::shell::EditorApp;
 use card::{Card, Choice};
 use ddc_ui::notify::Level;
@@ -328,7 +329,7 @@ fn exec(app: &mut EditorApp, step: Step) -> bool {
                 let name = name_of(&path);
                 let msg = app.sh.cat.tf(
                     "open_file.spawn_failed",
-                    &[("name", name.as_str()), ("err", e.to_string().as_str())],
+                    &[("name", name.as_str()), ("err", e.in_words().as_str())],
                 );
                 toast(app, Level::Warning, msg);
             }
@@ -413,6 +414,9 @@ fn open_known(app: &mut EditorApp, p: PathBuf) {
 }
 
 fn spawn_process(path: &Path) -> std::io::Result<()> {
+    if crate::file_pick::refuse_in_browser() {
+        return Ok(());
+    }
     std::process::Command::new(std::env::current_exe()?)
         .arg(path)
         .spawn()
@@ -771,5 +775,18 @@ mod tests {
         assert!(a.chrome.start.open);
         assert_eq!(a.sh.toasts.live.len(), 1);
         assert_eq!(a.sh.toasts.history[0].0, Level::Warning);
+    }
+}
+
+#[cfg(test)]
+mod page_window_tests {
+    #[test]
+    fn a_second_window_says_why_in_a_page() {
+        crate::web_files::play(true);
+        crate::file_pick::refused();
+        assert!(super::spawn_process(std::path::Path::new("a.ddc")).is_ok());
+        let said = crate::file_pick::refused();
+        crate::web_files::play(false);
+        assert!(said);
     }
 }

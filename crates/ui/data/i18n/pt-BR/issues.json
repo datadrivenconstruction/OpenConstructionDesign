@@ -53,7 +53,7 @@
  "issues.issue.created": "Problema criado: {title}",
  "issues.issue.open": "Abrir",
  "issues.issue.exists": "Isto já está registado como o problema n.º {id}.",
- "issues.issue.elems_gone": "Nenhum dos elementos associados existe neste modelo.",
+ "issues.issue.elems_gone": "Nenhum dos elementos associados existe neste modelo. Verifique se este é o projeto certo.",
  "issues.bcf.import_title": "Importar BCF",
  "issues.bcf.export_title": "Exportar BCF",
  "issues.bcf.imported": "{n} problemas importados ({created} novos, {updated} atualizados). Elementos correspondidos: {matched}, não encontrados: {unmatched}.",
@@ -74,5 +74,6 @@
  "issues.sort.modified": "Última alteração",
  "issues.filter.overdue": "Somente atrasados",
  "issues.filter.anyone": "Qualquer pessoa",
- "tool.remark": "Alteração de problema"
+ "tool.remark": "Alteração de problema",
+ "issues.mark.draw": "Desenhar esta anotação na prancha aberta; com um problema escolhido, junta-se a esse problema"
 }

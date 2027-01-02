@@ -5,7 +5,7 @@
  "phui.current": "Hiện tại",
  "phui.current_tip": "Giai đoạn của cấu kiện mới",
  "phui.delete_tip": "Xóa: cấu kiện chuyển sang giai đoạn liền kề",
- "phui.delete_last": "Không thể xóa giai đoạn cuối cùng",
+ "phui.delete_last": "Không thể xóa giai đoạn cuối cùng. Hãy thêm một giai đoạn khác trước.",
  "phui.new_hint": "Giai đoạn mới",
  "phui.name_needed": "Nhập tên giai đoạn",
  "phui.add": "Thêm",

@@ -18,7 +18,7 @@
  "joint.note.cases": "Casos de carga sin coeficientes: aún no hay combinación de estado límite.",
  "joint.note.suspect": "El cálculo del pórtico es dudoso: revise cargas y apoyos.",
  "joint.note.welds": "Las soldaduras no se comprueban.",
- "joint.note.unmet": "Estos tornillos o soldaduras no pueden resistir el momento con esta disposición.",
+ "joint.note.unmet": "Estos tornillos o soldaduras no pueden resistir el momento con esta disposición. Cambie los pernos, las soldaduras o la disposición.",
  "joint.basis": "Preliminar, no es una justificación. Reparto elástico entre tornillos y soldadura; no se comprueban flexión de la placa, efecto palanca ni desgarro de bloque. Compare EN 1993-1-8, 3.6.1, 3.12 y 4.5.3.3. Un ingeniero cualificado comprueba la unión.",
  "joint.err.kind": "Este tipo de unión aún no tiene comprobación de resistencia.",
  "joint.err.no_loads": "No hay cargas: añada primero un caso de carga.",

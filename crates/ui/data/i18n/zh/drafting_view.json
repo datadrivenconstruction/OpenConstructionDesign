@@ -22,7 +22,7 @@
  "drafting_view.deleted": "已删除绘图视图“{name}”",
  "drafting_view.err": "绘图视图：{e}",
  "drafting_view.name_taken": "已存在名为“{name}”的绘图视图",
- "drafting_view.name_empty": "名称不能为空",
+ "drafting_view.name_empty": "名称不能为空。请输入名称。",
  "drafting_view.stale": "已完成，但视图未刷新：{e}",
  "drafting_view.delete_ask": "删除“{name}”及其 {n} 个注释？",
  "drafting_view.delete_yes": "删除",

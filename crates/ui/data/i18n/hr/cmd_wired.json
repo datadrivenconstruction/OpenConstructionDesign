@@ -85,6 +85,7 @@
  "wprof.err.outside": "Točke moraju ostati između početka i kraja zida.",
  "wprof.err.few": "Obris treba najmanje tri točke koje zatvaraju površinu.",
  "wprof.err.cross": "Obris siječe sam sebe. Pomakni točku da se rubovi ne sijeku.",
+ "wprof.err.curved": "Niša se još ne može izrezati u zakrivljenom zidu. Uklonite nišu iz obrisa ili ostavite zid ravnim.",
  "wprof.err.model": "Profil nije primijenjen: {e}",
  "why.what": "Što je",
  "why.what.text": "{what}, broj {id}.",

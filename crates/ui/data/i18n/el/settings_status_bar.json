@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Εμφάνιση χώρων σε 3D",
  "plan.hud.axes_tip": "Κρατήστε {key} για πλήρεις άξονες",
  "status.axes_full.on": "Πλήρεις άξονες ενεργοί",
- "status.axes_full.off": "Πλήρεις άξονες ανενεργοί"
+ "status.axes_full.off": "Πλήρεις άξονες ανενεργοί",
+ "status.snaps.on": "Συνδέσεις αντικειμένων ενεργές",
+ "status.snaps.off": "Συνδέσεις αντικειμένων ανενεργές"
 }

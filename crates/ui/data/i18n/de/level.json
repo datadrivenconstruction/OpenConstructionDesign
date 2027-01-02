@@ -6,9 +6,10 @@
  "level.err_edit": "Geschoss nicht geändert: {e}",
  "level.edited": "Geschoss „{name}“ geändert",
  "level.edited_stale": "Geschoss „{name}“ geändert, Ansicht nicht aktualisiert: {e}",
- "level.last": "Das letzte Geschoss kann nicht gelöscht werden",
+ "level.last": "Das letzte Geschoss kann nicht gelöscht werden. Fügen Sie zuerst eine weitere Ebene hinzu.",
  "level.deleted": "Geschoss gelöscht",
  "level.not_empty": "Geschoss ist nicht leer: zuerst seine Elemente löschen",
  "level.err_delete": "Geschoss nicht gelöscht: {e}",
- "level.left_behind": "Nicht an die neue Geschosshöhe angepasst: {list}"
+ "level.left_behind": "Nicht an die neue Geschosshöhe angepasst: {list}",
+ "level.inserted": "Ebene „{name}“ eingefügt; um {h} angehobene Ebenen: {n}"
 }

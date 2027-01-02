@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Argumentet är inte låst till ett plan: det finns inget att låsa upp.",
+ "fe.ref.unresolved": "Läget för planet {name} är okänt: rätta familjen först. Ingenting har ändrats.",
  "cmd.mgr.family_editor": "Familjeredigerare",
  "cmd.mgr.family_new": "Ny familj",
  "cmd.mgr.family_flex": "Flexfamilj",

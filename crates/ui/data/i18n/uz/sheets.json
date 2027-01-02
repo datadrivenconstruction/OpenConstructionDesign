@@ -7,7 +7,7 @@
  "browser.place": "Varaqqa joylash",
  "sheets.tab": "Varaq · {number} {name}",
  "sheets.err.no_number": "Varaq raqami bo'sh",
- "sheets.err.not_created": "varaq yaratilmadi",
+ "sheets.err.not_created": "varaq yaratilmadi. Qayta urinib ko‘ring; takrorlansa, Yordam orqali xabar bering.",
  "sheets.default_set": "Chiqarish",
  "sheets.default_name": "Varaq",
  "sheets.print.none": "chop etish uchun varaq yo'q",

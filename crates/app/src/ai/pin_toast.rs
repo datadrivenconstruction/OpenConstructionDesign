@@ -4,6 +4,7 @@
 //! "Pin": the part becomes a geometry lock of the project, so a revision keeps it in place
 //! and places the rest around it.
 
+use crate::fault::Said as _;
 use super::project_plan::{self, PinAt};
 use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
@@ -71,7 +72,7 @@ pub fn fire(a: &mut EditorApp) {
     };
     let (level, text) = match pin_part(&mut a.ed, pid, at) {
         Ok(()) => (Level::Success, crate::tr("gen.pin.done", &[])),
-        Err(e) => (Level::Error, format!("{}: {e}", crate::tr("gen.pin.failed", &[]))),
+        Err(e) => (Level::Error, format!("{}: {e}", crate::tr("gen.pin.failed", &[]), e = e.in_words())),
     };
     a.sh.toasts.push(level, text, None);
 }

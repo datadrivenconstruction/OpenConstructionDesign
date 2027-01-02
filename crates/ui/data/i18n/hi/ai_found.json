@@ -16,7 +16,7 @@
  "ai_found.found.isolate_btn": "अलग करें",
  "ai_found.found.isolate_tip": "रीसेट व्यू तक केवल ये तत्व दिखाएँ",
  "ai_found.found.select_btn": "चुनें",
- "ai_found.found.select_tip": "दृश्य हिलाए बिना ये तत्व चुनें",
+ "ai_found.found.select_tip": "व्यू हिलाए बिना ये तत्व चुनें",
  "ai_found.legend.title": "{by} के अनुसार रंग",
  "ai_found.legend.row_tip": "इन तत्वों को चुनने के लिए क्लिक करें",
  "ai_found.legend.empty_value": "कोई मान नहीं",

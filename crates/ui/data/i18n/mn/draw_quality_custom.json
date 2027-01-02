@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Хэрэглэх үү, эсвэл хаях уу?",
  "draw_quality.halftone": "{category} хагас өнгө",
  "draw_quality.styles.name": "Шугамын загварууд",
- "draw_quality.styles.other_level": "{level} түвшний хадгалаагүй загварын засвар: энэ түвшинг засахын тулд хэрэглэх эсвэл буцаана уу."
+ "draw_quality.styles.other_level": "{level} түвшний хадгалаагүй загварын засвар: энэ түвшинг засахын тулд хэрэглэх эсвэл буцаана уу.",
+ "draw_quality.range.other_level": "{level} түвшний харагдацын муж хадгалагдаагүй: энэ түвшнийг засахын тулд хэрэглэх эсвэл буцаана уу."
 }

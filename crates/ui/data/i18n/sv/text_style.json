@@ -11,5 +11,6 @@
  "text_style.bad_number": "Ange ett tal från {min} till {max}",
  "text_style.tip.next_ring": "Stäng den här konturen och starta en ny i samma yta",
  "text_style.tip.edit_text": "Redigera texten på plats",
- "text_style.tip.add_leader": "Lägg till en ledarlinje till den här texten"
+ "text_style.tip.add_leader": "Lägg till en ledarlinje till den här texten",
+ "text_style.tip.drop_leader": "Ta bort en ledarlinje från den här texten"
 }

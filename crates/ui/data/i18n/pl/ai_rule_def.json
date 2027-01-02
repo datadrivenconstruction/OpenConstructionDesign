@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Otwór ma {0} mm, a jego typ {1} mm",
  "ai.check.more": "Kolejne {0} znalezisk tej reguły nie są wymienione",
  "ai.check.integrity": "Uszkodzone dane w {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Ruch niesprawdzony: {a}; formuła nie ogranicza toru ruchu",
  "ai.check.motion_blocked": "Ruch zablokowany: {a} × {b}",
  "ai.check.room_above_storey": "Pomieszczenie ma {0} m wysokości w kondygnacji o wysokości {1} m",
+ "ai.check.stair_headroom_blocked": "{0} przykrywa schody bez otworu: za mała wysokość w świetle",
  "ai.check.stair_no_arrival": "Schody kończą się bez podłogi: najbliższa podłoga jest w odległości {0} m",
  "ai.check.wall_in_opening": "Ściana kończy się wewnątrz {0}",
  "ai.check.grid_clear": "Oś {0} nie przechodzi przez żadną ścianę ani słup",

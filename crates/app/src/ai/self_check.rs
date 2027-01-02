@@ -119,7 +119,7 @@ fn collect(c: &mut Core, changed: &[(String, J)], ctl: &Progress, cancel: &Cance
     ctl.add(1);
     let mut failed = None;
     let before = out.views.len();
-    let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX };
+    let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX, picture: None };
     match shots.view3d(&r) {
         Ok(v) => out.views.push(CheckView { caption: "3D overview of the whole model".into(), image: v.out.image }),
         Err(e) => failed = Some(e),
@@ -471,7 +471,7 @@ mod tests {
                 let t = web_time::Instant::now();
                 let mut s = render_off::Shots::open(&ed, units).unwrap();
                 line += &format!(", shared open {} ms", ms(t));
-                let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX };
+                let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX, picture: None };
                 let t = web_time::Instant::now();
                 s.view3d(&r).unwrap();
                 line += &format!(", 3D {} ms", ms(t));

@@ -1,0 +1,20 @@
+size 1600x1000
+run arch.wall
+mode wall
+at 0,0
+at 6,0
+at 6,4
+at 1,4
+key escape
+run arch.wall
+at 0,4
+at 0,0
+key escape
+run arch.room
+at 3,2
+key escape
+key escape
+fit
+quiet
+frames 8
+shot gap.png

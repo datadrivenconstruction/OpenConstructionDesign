@@ -47,26 +47,55 @@ impl Editor {
 
     /// The text typed on the canvas and whether it cannot be read as it stands.
     pub fn typed_text(&self) -> Option<(&str, bool)> {
-        use crate::units::{parse_typed, parse_typed_metres, typed_unfinished};
-        let (u, mark) = (self.tool.units, self.tool.mark);
+        use crate::units::typed_unfinished;
+        let u = self.tool.units;
         let (s, bad) = if self.opening_mode {
             (self.otool.input.as_str(), self.otool.typed_bad())
         } else if let Some(t) = &self.mass {
             (t.input.as_str(), t.refusal().is_some())
-        } else if self.topo.tool.is_some() {
+        } else if let Some(tool) = self.topo.tool {
             let s = self.topo.input.as_str();
-            (s, parse_typed_metres(s, u, mark).is_err())
+            (s, crate::topo::typed_value(tool, s, u).is_err())
         } else {
-            let s = self.wall_draft().input.as_str();
-            (s, parse_typed(s, u, mark).is_err())
+            let dr = self.wall_draft();
+            if let Some(s) = dr.side.as_ref().filter(|s| !s.text.is_empty() || dr.input.is_empty()) {
+                return (!s.text.is_empty()).then(|| (s.text.as_str(), self.side_label().is_some_and(|l| l.1)));
+            }
+            (dr.input.as_str(), self.tool.read_typed(dr).is_err())
         };
         (!s.is_empty()).then(|| (s, bad && !typed_unfinished(s)))
+    }
+
+    /// The typed text with what it is read as, for the cursor and the status line: a length also
+    /// in project units, a pair or an angle as typed.
+    pub fn typed_label(&self) -> Option<(String, bool)> {
+        let dr = self.wall_draft();
+        if let Some((side, bad)) = self.side_label() {
+            let line = dr.typed();
+            return Some((if line.is_empty() { side } else { format!("{line} \u{b7} {side}") }, bad));
+        }
+        if !dr.tail.is_empty() {
+            let bad = self.typed_text().is_some_and(|t| t.1);
+            return Some((format!("{}\u{258f}{}", dr.input, dr.tail), bad));
+        }
+        let (s, bad) = self.typed_text()?;
+        if let (false, Some(t)) = (self.opening_mode, &self.mass) {
+            return t.typed_label().map(|l| (l, bad));
+        }
+        if let (false, Some(l)) = (self.opening_mode, crate::topo::typed_label(self)) {
+            return Some((l, bad));
+        }
+        let (u, mark) = (self.tool.units, if self.opening_mode { self.otool.mark } else { self.tool.mark });
+        let length = crate::units::parse_typed_signed(s, u, mark).is_ok();
+        Some((if length { crate::units::typed_reading(s, u, mark) } else { format!("{s}\u{258f}") }, bad))
     }
 
     /// Does Esc still have something to take back inside the drawing tool: the typed text, the
     /// held angle, a point, an outline? Only after that it leaves the tool.
     pub fn esc_steps(&self) -> bool {
         self.typed_text().is_some()
+            || self.wall_draft().side.is_some()
+            || !self.wall_draft().tail.is_empty()
             || self.wall_draft().lock_angle.is_some()
             || self.tool.esc_takes_point(self.wall_draft())
             || self.model_tool().is_some_and(|t| !t.pts.is_empty() || !t.picked.is_empty())
@@ -88,6 +117,11 @@ impl Editor {
         self.value_text().is_some()
             || self.grip.typing.as_ref().is_some_and(|t| !t.1.is_empty())
             || crate::sel_dims::typing_in(self).is_some_and(|t| !t.1.is_empty())
+    }
+
+    /// A tool holds something begun, which a click on a list row must not drop or disturb.
+    pub(crate) fn draft_begun(&self) -> bool {
+        !self.wall_idle() || self.esc_steps() || self.sketch.is_some() || self.shape.is_some()
     }
 
     /// Would a digit typed now begin a value?

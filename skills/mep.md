@@ -13,7 +13,8 @@ racks, power and data in plant rooms. Do not use it for walls, floors, structure
    pump, main), the rooms or fixtures it serves and the riser or shaft it uses. Rooms with their
    own requirement (operating theatres, clean rooms, server rooms) get their own system, not a
    branch of a general one.
-3. Propose in one group. `changeset_begin`, then place the equipment and fixtures, then
+3. Propose in one group. `changeset_begin` with a title that names the systems and what they
+   serve, then place the equipment and fixtures, then
    `route_mep` from each source to its targets: state the intent (system, flow, friction or
    velocity, fall for drains) and let the router size and fit the network. Do not place segments
    point by point. Try a large batch with `ops_dry_run` first. Close with `changeset_commit`.
@@ -22,7 +23,7 @@ racks, power and data in plant rooms. Do not use it for walls, floors, structure
    structure. `query_topology` or `query_elements` to confirm every served room is connected and
    each system is one connected network with no open ends.
 5. Look at it. `view_snapshot` of the plant room and one typical floor; say what you see.
-6. `draft_status`, then `request_apply` with a title that names the systems and what they serve.
+6. `draft_status`, then `request_apply`.
 
 ## Rules of thumb
 - One system is one connected graph: segments meet at fittings or ports, never end in the air.

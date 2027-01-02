@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "ابھی تک کوئی اسکرپٹ نہیں",
  "view_cmds.scripts.empty_hint": "اسکرپٹ ایک ایڈٹ فائل ہے (JSON لفافہ)۔ اسکرپٹ شامل کریں سے ایک شامل کریں؛ وہ اس فولڈر میں نقل ہو جاتی ہے۔",
  "view_cmds.scripts.pick": "فہرست میں اسکرپٹ منتخب کریں",
- "view_cmds.scripts.blocked": "یہ اسکرپٹ پڑھا نہیں جا سکتا",
+ "view_cmds.scripts.blocked": "یہ اسکرپٹ پڑھا نہیں جا سکتا۔ کوئی دوسرا اسکرپٹ منتخب کریں۔",
  "view_cmds.scripts.unreadable": "اسکرپٹ نہیں پڑھا گیا: {e}",
  "view_cmds.scripts.group": "{title}: {n} آپریشنز",
  "view_cmds.scripts.counts": "بنائے {new}، تبدیل {changed}، حذف {deleted}",

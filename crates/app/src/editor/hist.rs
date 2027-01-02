@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Undo stack for the "History" panel: a step label key by command kind, jumping to a step.
+use crate::fault::Said as _;
 use super::{Cmd, Editor};
 use crate::drawing::history::Step;
 
@@ -232,6 +233,11 @@ impl Editor {
         }
     }
 
+    /// The next Ctrl+Z takes back a cut of the 3D view and nothing else.
+    pub fn top_is_cut(&self) -> bool {
+        self.drag.is_none() && !self.drawing() && matches!(self.undo.last(), Some(Cmd::SectionBox(..)))
+    }
+
     pub fn undo_len(&self) -> usize {
         self.undo.len()
     }
@@ -265,6 +271,85 @@ impl Editor {
     /// Brings back entry `id` only while it is the next redo step.
     pub fn redo_entry(&mut self, id: u64) -> bool {
         self.step_entry(id, false)
+    }
+
+    /// Takes back every step made after `pushes`, all or none; redo brings each one back.
+    /// What the assistant may do is no part of the edit and stays as it is now.
+    pub(crate) fn undo_since(&mut self, pushes: u64) -> bool {
+        use crate::ai::ui::connect::{reach_of, switch_reach};
+        let reach = reach_of(&self.model);
+        let mut taken = 0;
+        while let Some(id) = self.entry_since(pushes) {
+            self.status = None;
+            if !self.undo_entry(id) {
+                let why = self.status.take().unwrap_or_else(|| crate::tr("undo.entry_busy", &[]));
+                for _ in 0..taken {
+                    self.redo();
+                }
+                self.say(crate::status::Severity::Refusal, why);
+                return false;
+            }
+            taken += 1;
+        }
+        if reach_of(&self.model) != reach {
+            if let Err(e) = switch_reach(&self.model, reach) {
+                self.say(crate::status::Severity::Error, e.in_words());
+                return false;
+            }
+        }
+        true
+    }
+
+    /// What command `c` does to the model, for a step that is made once more.
+    fn write_of(c: &Cmd) -> Option<super::OpFn> {
+        use ddc_model::Model as M;
+        type F = Box<dyn Fn(&mut M) -> Result<(), ddc_model::Error> + Send + Sync>;
+        let f: F = match c.clone() {
+            Cmd::Op(f) => return Some(f),
+            Cmd::Xlsx(e) => Box::new(move |m: &mut M| m.apply_edits(&e).map(|_| ())),
+            Cmd::EditWall(id, _, s) => Box::new(move |m: &mut M| Editor::wall_row(m, id, &s)),
+            Cmd::EditCurtain(id, s) => Box::new(move |m: &mut M| m.set_curtain_wall(id, &s).map(|_| ())),
+            Cmd::Panel(id, i, j, p) => Box::new(move |m: &mut M| m.set_curtain_panel(id, i, j, &p).map(|_| ())),
+            Cmd::SlabSlope(id, s) => Box::new(move |m: &mut M| m.set_slab_slope(id, s).map(|_| ())),
+            _ => return None,
+        };
+        Some(super::OpFn(std::sync::Arc::from(f)))
+    }
+
+    /// Step `id` is the last one and can be made so that its instance leaves the group.
+    pub(crate) fn can_own(&self, id: u64) -> bool {
+        let known = |c: &Cmd| matches!(c, Cmd::Ext(_)) || Self::write_of(c).is_some();
+        self.top_entry() == Some(id) && self.undo.last().is_some_and(known)
+    }
+
+    /// Step `id` made once more: the instance it changed becomes a group of its own and the others
+    /// are as before it. `None` with a status line when that is not possible; the step stays.
+    pub(crate) fn own_group_step(&mut self, id: u64) -> Option<Vec<ddc_model::Evened>> {
+        let Some(step) = self.undo.last().filter(|_| self.can_own(id)).cloned() else {
+            self.say(crate::status::Severity::Refusal, crate::tr("undo.entry_later", &[]));
+            return None;
+        };
+        let selection = self.selection.clone();
+        if !self.undo_entry(id) {
+            return None;
+        }
+        let done = match (&step, Self::write_of(&step)) {
+            (_, Some(f)) => {
+                let own = move |m: &mut ddc_model::Model| m.with_own_groups(|m| (f.0)(m));
+                self.run_op(super::OpFn(std::sync::Arc::new(own)))
+            }
+            (Cmd::Ext(r), None) => self.apply_ext(r.own_groups()),
+            _ => unreachable!("can_own"),
+        };
+        if let Err(e) = done {
+            self.redo();
+            self.say(crate::status::Severity::Refusal, e.in_words());
+            return None;
+        }
+        (self.status_cmd, self.status_entry) = (None, None);
+        self.selection = selection;
+        self.revision += 1;
+        Some(std::mem::take(&mut self.evened))
     }
 
     fn step_entry(&mut self, id: u64, undo: bool) -> bool {
@@ -393,7 +478,7 @@ impl Editor {
         let wrote = match self.model.set_display_units(u.key()) {
             Ok(wrote) => wrote,
             Err(e) => {
-                self.say(crate::status::Severity::Error, e.to_string());
+                self.say(crate::status::Severity::Error, e.in_words());
                 return false;
             }
         };

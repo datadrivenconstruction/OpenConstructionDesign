@@ -17,5 +17,7 @@
  "clash_list.fix_all_preview": "يمكن إصلاح {fixable} من {found} تقاطعًا، ويبقى {skipped}",
  "clash_list.fix_all_apply": "إصلاح {n}",
  "clash_list.fix_all_done": "تم إصلاح {fixed} من {found} تقاطعًا في خطوة واحدة",
- "clash_list.fix_all_none": "لا يوجد ما يُصلح في هذه المجموعة"
+ "clash_list.fix_all_none": "لا يوجد ما يُصلح في هذه المجموعة",
+  "clash_list.show_way": "إظهار المسار الالتفافي",
+  "clash_list.way_shown": "رُسم المسار الالتفافي؛ لم يتغير شيء بعد."
 }

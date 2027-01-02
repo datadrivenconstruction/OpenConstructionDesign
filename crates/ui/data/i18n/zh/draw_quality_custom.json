@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "应用，还是放弃？",
  "draw_quality.halftone": "{category} 半色调",
  "draw_quality.styles.name": "线型",
- "draw_quality.styles.other_level": "标高 {level} 的未保存线型编辑：请先应用或还原，再编辑此标高。"
+ "draw_quality.styles.other_level": "标高 {level} 的未保存线型编辑：请先应用或还原，再编辑此标高。",
+ "draw_quality.range.other_level": "标高 {level} 的视图范围尚未保存：请应用或还原后再编辑此标高。"
 }

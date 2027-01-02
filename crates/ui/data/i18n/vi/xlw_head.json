@@ -10,6 +10,6 @@
  "xlw.ft_export": "Xuất",
  "xlw.ft_review": "Xem lại",
  "xlw.ft_apply": "Áp dụng {n} thay đổi",
- "xlw.ft_delete_missing": "Xóa các thiếu",
+ "xlw.ft_delete_missing": "Xóa mục bị thiếu",
  "xlw.ft_keep_missing_tip": "Đang bật xóa: cấu kiện không có hàng sẽ bị xóa khi Áp dụng. Bỏ đánh dấu để giữ lại."
 }

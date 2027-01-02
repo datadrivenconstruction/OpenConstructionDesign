@@ -255,6 +255,30 @@ fn older(name: &str) -> &str {
         "erp-progress" => "phases",
         "erp-element" => "component",
         "erp-open" => "open",
+        "view-back" => "zoom-fit",
+        "wall-attach-base" => "wall-attach",
+        "wall-type-library" => "library",
+        "wall-type-swap" => "swap-type",
+        "host-change" => "attach",
+        "circuit" | "services-3d" => "system",
+        "orbit-center" | "orbit-auto" => "3d-view",
+        "measure-angle" => "dim-angular",
+        "measure-chain" => "dim-chain",
+        "modal-run" => "analytical",
+        "pointcloud" => "site",
+        "rebar-host" => "rebar",
+        "room-loads" => "room",
+        "scope" => "sheet-list",
+        "share" => "deliver",
+        "panes" => "tile",
+        "pane-max" => "maximize",
+        "scene-out" => "gltf-out",
+        "documents-out" => "pdf-out",
+        "measure-distance"
+        | "measure-gap"
+        | "measure-area"
+        | "measure-volume"
+        | "measure-slope" => "measure",
         _ => name,
     }
 }

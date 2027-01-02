@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "파일 경로",
- "dlg.imp.unsupported": ".{ext} 파일은 가져올 수 없습니다",
+ "dlg.imp.unsupported": ".{ext} 파일은 가져올 수 없습니다. 지원 형식: {list}. 이 중 하나로 저장하세요.",
  "dlg.imp.module_missing": "{label} 파일을 열려면 모듈을 설치하세요",
  "dlg.imp.module_untrusted": "{label} 모듈은 설치되어 있지만 서명이 확인되지 않았습니다",
  "dlg.imp.ready": "준비됨",

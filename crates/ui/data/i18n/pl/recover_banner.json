@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Te zmiany są starsze niż plik: zapisano go po nich. Po przywróceniu otworzą się jako osobna kopia, a plik pozostanie bez zmian.",
  "recover.untitled_note": "Ten projekt nigdy nie został zapisany",
- "recover.file_missing": "Nie znaleziono pliku projektu",
+ "recover.file_missing": "Nie znaleziono pliku projektu. Wybierz inną kopię lub otwórz plik z dysku.",
  "recover.banner": "Znaleziono niezapisane zmiany z wcześniejszej sesji dla {name}",
  "recover.banner_review": "Przejrzyj",
  "recover.later_archived": "Odłożono {n} razy: migawki przeniesiono do archiwum"

@@ -175,6 +175,23 @@ mod tests {
     }
 
     #[test]
+    fn a_project_of_a_newer_format_is_refused_with_the_format_it_needs() {
+        let p = std::env::temp_dir().join(format!("ddc-cli-newer-{}.ddc", std::process::id()));
+        let m = Model::open(":memory:").unwrap();
+        let (next, own) = (ddc_model::SCHEMA_VERSION + 1, ddc_model::SCHEMA_VERSION);
+        m.sql()
+            .execute_batch(&format!(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES
+                 ('schema_version', {next}), ('min_reader', {own}), ('min_reader_for', {next})"
+            ))
+            .unwrap();
+        m.snapshot_to(&p).unwrap();
+        let e = load(&p).err().expect("refused");
+        assert!(e.contains(&format!("version {next} is newer than supported {own}")), "{e}");
+        ddc_model::remove_db_files(&p);
+    }
+
+    #[test]
     fn a_project_made_from_another_format_sizes_cables_by_iec() {
         use ddc_model::Standard;
         let mut m = mem().unwrap();

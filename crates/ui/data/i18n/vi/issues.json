@@ -53,7 +53,7 @@
  "issues.issue.created": "Đã tạo vấn đề: {title}",
  "issues.issue.open": "Mở",
  "issues.issue.exists": "Vấn đề này đã được ghi nhận với số #{id}.",
- "issues.issue.elems_gone": "Không có phần tử liên kết nào tồn tại trong mô hình này.",
+ "issues.issue.elems_gone": "Không có phần tử liên kết nào tồn tại trong mô hình này. Hãy kiểm tra xem đây có đúng là dự án không.",
  "issues.bcf.import_title": "Nhập BCF",
  "issues.bcf.export_title": "Xuất BCF",
  "issues.bcf.imported": "Đã nhập {n} vấn đề ({created} mới, {updated} cập nhật). Phần tử khớp: {matched}, không tìm thấy: {unmatched}.",

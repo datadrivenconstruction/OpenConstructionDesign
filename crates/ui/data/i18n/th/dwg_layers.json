@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "แถว {row}: ไม่มีส่วนของแบบ {part}",
  "dwg_layers.err.value": "{part}: อ่านชื่อ สี หรือความหนาเส้นไม่ได้",
  "cmd.view.dwg_layers": "เลเยอร์ DWG…",
- "cmd.view.dwg_layers.desc": "กำหนดชื่อเลเยอร์และความหนาเส้นของแต่ละส่วนในแบบ DWG"
+ "cmd.view.dwg_layers.desc": "กำหนดชื่อเลเยอร์และความหนาเส้นของแต่ละส่วนในแบบ DWG",
+ "dwg_layers.by_category": "ตามหมวด",
+ "dwg_layers.by_category_note": "ถ้าเว้นชื่อว่างไว้ จะใช้เลเยอร์ของส่วนแบบเดิม การระบายสีเทาจะคงเฉดของตัวเองที่นี่",
+ "dwg_layers.col.category": "หมวด",
+ "dwg_layers.band.cut": "{category} ส่วนที่ถูกตัด",
+ "dwg_layers.band.view": "{category} ส่วนที่มองเห็น",
+ "dwg_layers.presets": "ตารางสำเร็จรูป:",
+ "dwg_layers.preset.category": "ตามหมวด",
+ "dwg_layers.preset.weight": "ตามความหนาเส้น",
+ "dwg_layers.links_left": "โมเดลที่ลิงก์จะไม่ถูกเขียนลงใน DWG ทั้งในรูปเรขาคณิตและการอ้างอิง: {names}"
 }

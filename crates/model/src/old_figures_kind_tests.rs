@@ -7,6 +7,7 @@ use std::path::Path;
 use super::KEEPS;
 
 const COMPUTES: &str = "
+level_retarget
 anno_dim_set anno_dim_style anno_style anno_text_style category_code category_ifc_class
 clash_status mep_run_props point_cloud
 ai_revert an_override an_override_delete analytical_adj anno_batch anno_drafting_add
@@ -35,7 +36,7 @@ member_gridshell_add member_gridshell_form member_gridshell_node member_system_a
 member_system_edit member_truss_add member_truss_edit member_type_add member_type_set
 mep_build_runs mep_country mep_insulation mep_port_flow mep_port_link mep_port_unlink
 mep_run_add mep_run_delete mep_run_edit mep_size_set mep_system_add mep_system_delete
-mep_system_retype mesh_add mesh_clean mesh_material mesh_merge mesh_move mesh_split norm_locale
+mep_system_rename mep_system_retype mesh_add mesh_clean mesh_material mesh_merge mesh_move mesh_split norm_locale
 norm_project object_style_set opening_type_set option_add option_members option_primary
 option_rename option_set_add option_set_rename panel_system_add panel_system_delete
 panel_system_edit param_lock param_unlock phase_add phase_delete phase_demolish phase_move
@@ -52,11 +53,11 @@ slab_type_add slab_type_set soffit_add soffit_delete soffit_edit solid_add solid
 solid_delete solid_edit solid_hosts solid_member src_detach src_drop_link stair_add stair_edit
 steel_conn_add steel_conn_delete steel_conn_edit sweep_add sweep_delete sweep_edit sweep_profile
 tag_add tag_delete tag_drag tag_elbow tag_leader tag_mark tag_move tag_orient tag_place
-tag_reset tag_type_add tag_type_delete tag_type_edit tag_type_set taper_add taper_delete taper_drain taper_edit topo_add topo_boundary topo_delete
+tag_reset tag_type_add tag_type_delete tag_type_edit tag_type_set survey_point_set taper_add taper_delete taper_drain taper_edit topo_add topo_boundary topo_delete
 topo_edit topo_pad_add topo_pad_delete topo_pad_edit topo_point_move topo_points_add
 topo_points_delete topo_points_move topo_props topo_region_add topo_region_delete topo_site
 trace_follow value_source value_src value_verify view3d_add view3d_delete view3d_update
-view_filter_add view_filter_delete view_filter_edit view_gfx_set view_hand view_option
+view_filter_add view_filter_delete view_filter_edit view_gfx_set view_hand view_hidden view_option
 view_template_add view_template_apply view_template_delete view_template_edit view_template_link
 wall_add wall_add_many wall_attach wall_attach_level wall_attach_slab wall_axis wall_bulge
 wall_bulk_edit wall_delete wall_delete_element wall_delete_many wall_detach wall_detach_slab

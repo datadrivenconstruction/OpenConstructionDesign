@@ -191,5 +191,7 @@
  "view_props.template_tip": "แม่แบบควบคุมบางคุณสมบัติ: แสดงเป็น “(แม่แบบ)” และเปลี่ยนในแม่แบบ",
  "view_props.by_template": "{value} (แม่แบบ)",
  "view_props.refused": "ไม่ได้เปลี่ยนคุณสมบัติมุมมอง: {why}",
- "view_gfx.cat.group": "กลุ่ม"
+ "view_gfx.cat.group": "กลุ่ม",
+ "view_gfx.tpl.save_first": "บันทึกเทมเพลตก่อน: มีการเปลี่ยนแปลงที่ยังไม่บันทึก",
+ "view_gfx.tpl.applied_locked": "นำไปใช้แล้ว มุมมองที่ยังคงค่าที่ถูกล็อกโดยเทมเพลตที่เชื่อมโยง: {n}"
 }

@@ -7,5 +7,15 @@
  "sheets.dup.none": "Nyisson meg egy lapot a duplikáláshoz",
  "sheets.dup.copy": "másolat",
  "cmd.view.sheet_duplicate.short": "Duplikálás nézetekkel",
- "cmd.view.sheet_duplicate_title.short": "Címtábla duplikálása"
+ "cmd.view.sheet_duplicate_title.short": "Címtábla duplikálása",
+ "sheets.move.to": "Áthelyezés lapra",
+ "sheets.move.done": "Áthelyezve a(z) {number} lapra",
+ "sheets.overlap": "{number}. tervlap: nincs szabad hely, átfedi a meglévőket",
+ "sheets.split.sheets": "Új tervlapokra",
+ "sheets.rev.also": "További lapok ezzel a revízióval, amelyek szintén átneveződnek: {n}",
+ "sheets.rev.renamed": "A revízió {n} lapon átnevezve. Vonja vissza, ha már kiküldte.",
+ "sheets.rev.left": "Változatlan, ott későbbi revízió következik: {sheets}.",
+ "sheets.rev.shared": "A(z) {sheets} lappal közös nézeten lévő felhő megtartja a jelét: azon a lapon saját módosítás tartozik hozzá.",
+ "sheets.print.markups": "Nyitott megjegyzések",
+ "sheets.print.levels_missing": "Egyik tervlapon sincs alaprajz: {levels}"
 }

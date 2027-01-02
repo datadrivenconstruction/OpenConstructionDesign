@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "КС аталышы",
  "data_export.info.crs_vertical": "Тик датум",
  "data_export.web.saved": "Жүктөлдү: {file}",
- "data_export.web.desktop": "Браузерде азырынча жеткиликсиз: иштеп турган программаны колдонуңуз"
+ "data_export.web.desktop": "Браузерде азырынча жеткиликсиз: иштеп турган программаны колдонуңуз",
+ "data_export.links_left": "Байланышкан моделдер файлда жок: {names}",
+ "data_export.left.items": "Жазылган жок: {what}",
+ "data_export.left.rebar": "Жазылбаган арматура топтомдору: {n}",
+ "data_export.left.cut": "Оюк жазылган жок: {what}",
+ "data_export.left.open": "Дене туюк эмес: {what}"
 }

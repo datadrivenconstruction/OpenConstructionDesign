@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "不是有效数字。请输入类似 0.5 的值。",
  "ai.settings.num_comma": "请使用小数点作为小数分隔符，如 0.5。",
- "ai.settings.num_negative": "数值不能为负数。",
+ "ai.settings.num_negative": "数值不能为负数。请输入零或更大的值。",
  "ai.settings.unit_money": "货币",
  "ai.settings.unit_tokens": "token",
  "ai.settings.unit_secs": "秒",

@@ -7,7 +7,7 @@
  "browser.place": "Place on sheet",
  "sheets.tab": "Sheet · {number} {name}",
  "sheets.err.no_number": "Sheet number is empty",
- "sheets.err.not_created": "sheet was not created",
+ "sheets.err.not_created": "sheet was not created. Try again; if it repeats, report it from Help.",
  "sheets.default_set": "Issue",
  "sheets.default_name": "Sheet",
  "sheets.print.none": "no sheets to print",

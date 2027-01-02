@@ -272,12 +272,13 @@ pub(super) fn all(
                 .and_then(|t| x.levels.get(&t))
                 .cloned()
                 .unwrap_or_default();
+            let storey = super::stairs::storey_guid(c, sp.top_level);
             (
                 "col",
                 "IFCCOLUMN",
                 ".COLUMN.",
                 sp.member_type,
-                vec![("Spec", ftext(&spec)), ("TopLevel", ftext(&top))],
+                vec![("Spec", ftext(&spec)), ("TopLevel", ftext(&top)), ("TopStorey", ftext(&storey))],
                 sp.structural,
             )
         } else {
@@ -351,18 +352,23 @@ pub(super) fn all(
                 ("LoadBearing", flag(bearing)),
             ],
         );
-        let (area, vol) = (mesh.area(), mesh.volume().abs());
+        // the outline has no root fillets, the steel does
+        let fillets = ddc_geom::steel::rolled::fillet_factor(shape);
+        let (area, vol) = (mesh.area(), mesh.volume().abs() * fillets);
         if area.is_finite() && vol.is_finite() {
             let (lo, hi) = ddc_geom::gsolid::bbox(mesh);
             let (dx, dy, dz) = (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
-            let len = if *kind == "column" { dz } else { dx.max(dy).max(dz) };
+            let boxed = if *kind == "column" { dz } else { dx.max(dy).max(dz) };
+            // length along the axis and net volume are those of the model: the box of a sloped or
+            // turned member is shorter, and what a slab or a joint takes is counted once
+            let (len, net) = sql
+                .query_row(&format!("SELECT length, volume FROM member_qty WHERE kind='{kind}' AND ref={id}"), [], |r| {
+                    Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?))
+                })
+                .unwrap_or((f64::NAN, f64::NAN));
+            let len = if len.is_finite() && len > 0.0 { len } else { boxed };
             let len = if len.is_finite() { len } else { 0.0 };
-            // the net volume of the model: what a slab or a joint takes from a member is counted once
-            let net = sql
-                .query_row(&format!("SELECT volume FROM member_qty WHERE kind='{kind}' AND ref={id}"), [], |r| r.get::<_, f64>(0))
-                .ok()
-                .filter(|v| v.is_finite() && *v >= 0.0)
-                .unwrap_or(vol);
+            let net = if net.is_finite() && net >= 0.0 { net } else { vol };
             let q = [
                 ("Length", 0, len),
                 ("CrossSectionArea", 1, if len > 0.0 { vol / len } else { 0.0 }),
@@ -397,7 +403,12 @@ pub(super) fn all(
     for id in ids("SELECT id FROM roof WHERE level=?1 ORDER BY id")? {
         let sp = model.roof(id).map_err(e)?;
         let mesh = match model.roof_mesh(id) {
-            Ok(m) if !m.triangles.is_empty() => Some(m),
+            Ok(m) if !m.triangles.is_empty() => {
+                if let Some(gap) = ddc_model::OpenRoof::of(&m) {
+                    c.g.warnings.push(format!("roof {id}: {gap}"));
+                }
+                Some(m)
+            }
             Ok(_) => {
                 c.g.warnings
                     .push(format!("roof {id}: no geometry exported (empty mesh)"));
@@ -575,7 +586,11 @@ pub(super) fn all(
         layer_usage(c, "ceiling-mat", id, ent, set);
         let gross = super::ring_area(&rings[0]).abs();
         let holes: f64 = rings.iter().skip(1).map(|h| super::ring_area(h).abs()).sum();
-        let q = [("GrossArea", 1, gross), ("NetArea", 1, (gross - holes).max(0.0))];
+        // shafts and openings take from the net area too, as in the schedule
+        let cut: Option<f64> = sql
+            .query_row("SELECT MAX(area) FROM ceiling_qty WHERE ceiling=?1", [id], |r| r.get(0))
+            .or_else(db)?;
+        let q = [("GrossArea", 1, gross), ("NetArea", 1, cut.unwrap_or_else(|| (gross - holes).max(0.0)))];
         super::qto(c, g, "ceiling-qto", id, "Qto_CoveringBaseQuantities", ent, &q);
         out.push(ent);
     }
@@ -697,6 +712,307 @@ mod tests {
         // the element is kept, without a body
         assert_eq!(t.matches("=IFCROOF(").count(), 1);
         assert!(!t.contains("IFCPRODUCTDEFINITIONSHAPE"));
+    }
+
+    /// A beam of 4 m in plan that rises by 3 m is 5 m long, one turned 4 by 3 m in plan as well.
+    #[test]
+    fn a_sloped_or_turned_beam_has_its_length_along_the_axis() {
+        use ddc_model::{BeamJoin, BeamSpec, Just, MemberShape};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let member_type = m.add_member_type("R", &MemberShape::Rect { b: 0.2, h: 0.4 }, "Concrete").unwrap();
+        let mut s = BeamSpec {
+            top_level: None,
+            level,
+            member_type,
+            a: (0.0, 0.0, 3.0),
+            b: (4.0, 0.0, 6.0),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Pos,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::Auto,
+            join_end: BeamJoin::Auto,
+        };
+        let id = m.add_beam(&s).unwrap();
+        for (b, want) in [((4.0, 0.0, 6.0), 5.0), ((12.0, 0.0, 8.0), 13.0), ((4.0, 3.0, 3.0), 5.0)] {
+            s.b = b;
+            m.update_beam(id, &s).unwrap();
+            let t = crate::ifc::export::export_ifc(&m).unwrap();
+            let said = |name: &str| -> f64 {
+                let l = t.lines().find(|l| l.contains(&format!("('{name}'"))).expect("the quantity");
+                l.split(',').nth(3).and_then(|v| v.parse().ok()).expect("a number")
+            };
+            assert!((said("Length") - want).abs() < 1e-6, "{b:?}: {}", said("Length"));
+            assert!((said("CrossSectionArea") - 0.08).abs() < 1e-6, "{b:?}: {}", said("CrossSectionArea"));
+        }
+    }
+
+    /// `Length` and `CrossSectionArea` of every member in the file, in its order.
+    fn said(t: &str, name: &str) -> Vec<f64> {
+        let of = |l: &str| l.split(',').nth(3).and_then(|v| v.parse().ok()).expect("a number");
+        t.lines().filter(|l| l.contains(&format!("('{name}'"))).map(of).collect()
+    }
+
+    fn near(got: &[f64], want: &[f64], what: &str) {
+        let same = got.len() == want.len() && got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6);
+        assert!(same, "{what}: {got:?} against {want:?}");
+    }
+
+    fn timber(m: &mut Model) -> (i64, i64) {
+        let level = m.add_level("L0", 0.0).unwrap();
+        let shape = ddc_model::MemberShape::Rect { b: 0.2, h: 0.4 };
+        (level, m.add_member_type("R", &shape, "Timber").unwrap())
+    }
+
+    /// 4 m up and 3 m aside: the box is 4 m high, the axis 5 m long.
+    #[test]
+    fn a_leaning_column_has_its_length_along_the_axis() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (level, member_type) = timber(&mut m);
+        m.add_column(&ddc_model::ColumnSpec {
+            level,
+            top_level: None,
+            member_type,
+            structural: true,
+            at: (0.0, 0.0),
+            base_offset: 0.0,
+            top_offset: 4.0,
+            rotation: 0.0,
+            top_at: Some((3.0, 0.0)),
+        })
+        .unwrap();
+        near(&said(&crate::ifc::export::export_ifc(&m).unwrap(), "Length"), &[5.0], "leaning column");
+    }
+
+    /// A half circle over a chord of 4 m is 2 pi long.
+    #[test]
+    fn a_curved_beam_has_its_length_along_the_arc() {
+        use ddc_model::{BeamSpec, Just};
+        let mut m = Model::open(":memory:").unwrap();
+        let (level, member_type) = timber(&mut m);
+        let s = BeamSpec { level, member_type, a: (0.0, 0.0, 3.0), b: (4.0, 0.0, 3.0), bulge: 1.0, yjust: Just::Center, ..Default::default() };
+        m.add_beam(&s).unwrap();
+        near(&said(&crate::ifc::export::export_ifc(&m).unwrap(), "Length"), &[std::f64::consts::TAU], "half circle");
+    }
+
+    /// Two beams mitred at a corner: the outer edge runs past the corner, the axis ends in it.
+    #[test]
+    fn a_mitred_beam_ends_at_the_corner_of_the_axes() {
+        use ddc_model::{BeamJoin, BeamSpec, Just};
+        let mut m = Model::open(":memory:").unwrap();
+        let (level, member_type) = timber(&mut m);
+        let corner = (4.0, 0.0, 3.0);
+        for (a, b) in [((0.0, 0.0, 3.0), corner), (corner, (4.0, 3.0, 3.0))] {
+            let s = BeamSpec { level, member_type, a, b, yjust: Just::Center, join_start: BeamJoin::Miter, join_end: BeamJoin::Miter, ..Default::default() };
+            m.add_beam(&s).unwrap();
+        }
+        let t = crate::ifc::export::export_ifc(&m).unwrap();
+        near(&said(&t, "Length"), &[4.0, 3.0], "mitred");
+        near(&said(&t, "CrossSectionArea"), &[0.08, 0.08], "mitred");
+    }
+
+    /// A file of an earlier version states another Length: read again after a new export, the
+    /// beam is no conflict and keeps its shape.
+    #[test]
+    fn a_length_of_an_earlier_file_is_no_conflict() {
+        use crate::ifc::import::import_ifc;
+        use ddc_model::{BeamSpec, Just};
+        let mut m = Model::open(":memory:").unwrap();
+        let (level, member_type) = timber(&mut m);
+        let s = BeamSpec { level, member_type, a: (0.0, 0.0, 3.0), b: (4.0, 0.0, 6.0), yjust: Just::Center, ..Default::default() };
+        m.add_beam(&s).unwrap();
+        let now = crate::ifc::export::export_ifc(&m).unwrap();
+        let line = now.lines().find(|l| l.contains("('Length'")).expect("the quantity");
+        let mut args: Vec<&str> = line.split(',').collect();
+        args[3] = "4.5";
+        let before = now.replace(line, &args.join(","));
+        assert_ne!(before, now);
+        let mut d = Model::open(":memory:").unwrap();
+        for t in [&before, &now, &before] {
+            let r = import_ifc(&mut d, t.as_bytes()).unwrap();
+            assert_eq!(r.conflicts, 0, "{r:?}");
+            let id: i64 = d.sql().query_row("SELECT id FROM beam", [], |r| r.get(0)).unwrap();
+            near(&[d.beam_quantities(id).unwrap().length], &[5.0], "after the import");
+            // the whole export: it makes the sets of one name one, `export_ifc` leaves both
+            let again = crate::ifc::export::export_ifc_with(&d, &Default::default()).unwrap().0;
+            near(&said(&again, "Length"), &[5.0], "written again");
+        }
+    }
+
+    fn slab_of(ring: &[(f64, f64)], degrees: f64) -> (Model, i64) {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let slab_type = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let (s, c) = degrees.to_radians().sin_cos();
+        let outer = ring.iter().map(|&(x, y)| (x * c - y * s, x * s + y * c)).collect();
+        let id = m.add_slab(&ddc_model::SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+        (m, id)
+    }
+
+    const PLATE: [(f64, f64); 4] = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    const ANGLE: [(f64, f64); 6] = [(0.0, 0.0), (6.0, 0.0), (6.0, 2.0), (2.0, 2.0), (2.0, 4.0), (0.0, 4.0)];
+
+    /// Turning the building in plan changes no quantity of a slab; only a rectangle has a Length.
+    #[test]
+    fn a_slab_has_the_same_quantities_however_it_is_turned() {
+        // a point in the middle of a side is no corner
+        let halved = [PLATE[0], (3.0, 0.0), PLATE[1], PLATE[2], PLATE[3]];
+        for degrees in [0.0, 30.0, 90.0] {
+            for (ring, length, around, area) in [
+                (&PLATE[..], vec![6.0], 20.0, 24.0),
+                (&halved[..], vec![6.0], 20.0, 24.0),
+                (&ANGLE[..], vec![], 20.0, 16.0),
+            ] {
+                let t = crate::ifc::export::export_ifc(&slab_of(ring, degrees).0).unwrap();
+                let what = format!("{} points at {degrees}", ring.len());
+                near(&said(&t, "Length"), &length, &what);
+                near(&said(&t, "Depth"), if length.is_empty() { &[] } else { &[4.0] }, &what);
+                near(&said(&t, "Width"), &[0.2], &what);
+                near(&said(&t, "Perimeter"), &[around], &what);
+                near(&said(&t, "GrossArea"), &[area], &what);
+                near(&said(&t, "GrossVolume"), &[area * 0.2], &what);
+            }
+        }
+    }
+
+    /// Four equal sides askew, and a side bowed by short flat steps, are no rectangles.
+    #[test]
+    fn a_slab_that_is_almost_a_rectangle_has_no_length() {
+        let mut bowed = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0)];
+        bowed.extend((1..600).map(|i| {
+            let t = f64::from(i) / 600.0;
+            (6.0 - 6.0 * t, 4.0 + 0.5 * (std::f64::consts::PI * t).sin())
+        }));
+        bowed.push((0.0, 4.0));
+        for ring in [vec![(0.0, 0.0), (5.0, 0.0), (8.0, 4.0), (3.0, 4.0)], bowed] {
+            let t = crate::ifc::export::export_ifc(&slab_of(&ring, 0.0).0).unwrap();
+            near(&said(&t, "Length"), &[], "no rectangle");
+        }
+    }
+
+    /// What another program calls `Depth` of a slab stays while it is the slab's thickness, on a
+    /// roof slab square to its face; once the thickness is another one the sides are written.
+    #[test]
+    fn a_thickness_stated_as_depth_is_not_replaced_by_a_side() {
+        use crate::ifc::import::import_ifc;
+        let now = crate::ifc::export::export_ifc(&slab_of(&PLATE, 30.0).0).unwrap();
+        let line = now.lines().find(|l| l.contains("('Depth'")).expect("the quantity");
+        let mut args: Vec<&str> = line.split(',').collect();
+        args[3] = "0.2";
+        let mut d = Model::open(":memory:").unwrap();
+        import_ifc(&mut d, now.replace(line, &args.join(",")).as_bytes()).unwrap();
+        let t = crate::ifc::export::export_ifc(&d).unwrap();
+        near(&said(&t, "Depth"), &[0.2], "as stated");
+        near(&said(&t, "Length"), &[6.0], "the side stays");
+        let thicker = d.add_slab_type("T", &[LayerSpec { material: "Concrete".into(), thickness: 0.3 }]).unwrap();
+        d.sql().execute("UPDATE slab SET stype=?1", [thicker]).unwrap();
+        near(&said(&crate::ifc::export::export_ifc(&d).unwrap(), "Depth"), &[4.0], "another thickness");
+
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/ifc_samples/building-architecture.ifc");
+        let mut d = Model::open(":memory:").unwrap();
+        import_ifc(&mut d, &std::fs::read(file).unwrap()).unwrap();
+        let mut all = said(&crate::ifc::export::export_ifc(&d).unwrap(), "Depth");
+        all.sort_by(f64::total_cmp);
+        // written in the millimetres of the project
+        if all[0] > 1.0 {
+            all.iter_mut().for_each(|v| *v /= 1000.0);
+        }
+        near(&all, &[0.25, 0.3, 0.3], "a floor and two roof slabs");
+    }
+
+    /// Other programs round corners to the millimetre: 5 x 3 m at 25 degrees is still a rectangle.
+    /// On a slab of a few centimetres a millimetre is no rounding.
+    #[test]
+    fn a_rectangle_with_rounded_corners_has_its_length() {
+        let (s, c) = 25f64.to_radians().sin_cos();
+        let mm = |v: f64| (v * 1000.0).round() / 1000.0;
+        let ring = [(0.0, 0.0), (5.0, 0.0), (5.0, 3.0), (0.0, 3.0)].map(|(x, y): (f64, f64)| (mm(x * c - y * s), mm(x * s + y * c)));
+        let l = said(&crate::ifc::export::export_ifc(&slab_of(&ring, 0.0).0).unwrap(), "Length");
+        assert!(l.len() == 1 && (l[0] - 5.0).abs() < 2e-3, "{l:?}");
+        let small = [(0.0, 0.0), (0.1, 0.0), (0.101, 0.08), (0.001, 0.08)];
+        near(&said(&crate::ifc::export::export_ifc(&slab_of(&small, 0.0).0).unwrap(), "Length"), &[], "askew by 1 mm in 80");
+    }
+
+    /// Points within the sides, rounded to the millimetre, leave a turned slab its Length; one that
+    /// stands 5 mm off its side does not.
+    #[test]
+    fn a_rounded_point_within_a_side_is_no_corner() {
+        let mm = |v: f64| (v * 1000.0).round() / 1000.0;
+        let one = vec![(0.0, 0.0), (2.317, 0.0), (5.0, 0.0), (5.0, 3.0), (0.0, 3.0)];
+        let many = vec![(0.0, 0.0), (1.113, 0.0), (3.7, 0.0), (5.0, 0.0), (5.0, 1.291), (5.0, 3.0), (2.459, 3.0), (0.0, 3.0), (0.0, 0.777)];
+        let off = vec![(0.0, 0.0), (2.317, -0.005), (5.0, 0.0), (5.0, 3.0), (0.0, 3.0)];
+        for degrees in [0.0, 7.0, 13.0, 25.0, 38.0, 45.0, 61.0, 118.0] {
+            let (s, c) = f64::to_radians(degrees).sin_cos();
+            for (ring, is_one) in [(&one, true), (&many, true), (&off, false)] {
+                let ring: Vec<_> = ring.iter().map(|&(x, y)| (mm(x * c - y * s), mm(x * s + y * c))).collect();
+                let l = said(&crate::ifc::export::export_ifc(&slab_of(&ring, 0.0).0).unwrap(), "Length");
+                let right = if is_one { l.len() == 1 && (l[0] - 5.0).abs() < 2e-3 } else { l.is_empty() };
+                assert!(right, "{} points at {degrees}: {l:?}", ring.len());
+            }
+        }
+    }
+
+    /// `now` with a slab Length no export here wrote.
+    fn with_length(now: &str, length: &str) -> String {
+        let line = |has: &str| now.lines().find(|l| l.contains(has)).expect("the line").to_string();
+        let (set, width) = (line("'Qto_SlabBaseQuantities'"), line("('Width'"));
+        let mut args: Vec<&str> = width.split(',').collect();
+        args[3] = length;
+        let said = args.join(",").replace("'Width'", "'Length'");
+        let (_, said) = said.split_once('=').expect("an instance");
+        now.replace(&set, &format!("#9999999={said}\n{}", set.replacen("(#", "(#9999999,#", 1)))
+    }
+
+    /// A rectangle with a cut corner gets no Length here; the one its file states stays as long
+    /// as it is the side of the slab.
+    #[test]
+    fn a_length_of_the_source_stays_on_a_slab_close_to_a_rectangle() {
+        let cut = [(0.0, 0.0), (6.0, 0.0), (6.0, 3.9), (5.9, 4.0), (0.0, 4.0)];
+        for (ring, stated, want) in [(&cut[..], "6.0", vec![6.0]), (&cut[..], "7.2", vec![]), (&ANGLE[..], "6.0", vec![])] {
+            let now = crate::ifc::export::export_ifc(&slab_of(ring, 30.0).0).unwrap();
+            near(&said(&now, "Length"), &[], "not written here");
+            let mut d = Model::open(":memory:").unwrap();
+            let r = crate::ifc::import::import_ifc(&mut d, with_length(&now, stated).as_bytes()).unwrap();
+            assert_eq!(r.conflicts, 0, "{r:?}");
+            near(&said(&crate::ifc::export::export_ifc(&d).unwrap(), "Length"), &want, &format!("{} points, {stated}", ring.len()));
+        }
+    }
+
+    /// 6 m in plan rising 4.5 m: the side of the slab itself is 7.5 m long.
+    #[test]
+    fn a_sloped_slab_has_its_length_along_the_slope() {
+        let (mut m, id) = slab_of(&PLATE, 0.0);
+        m.set_slab_slope(id, Some(ddc_model::SlabSlope { p0: ddc_geom::v2(0.0, 0.0), gx: 0.75, gy: 0.0 })).unwrap();
+        near(&said(&crate::ifc::export::export_ifc(&m).unwrap(), "Length"), &[7.5], "sloped");
+    }
+
+    /// Files of an earlier version state the side of the box, for an L shape too: read before and
+    /// after a new export they are no conflict.
+    #[test]
+    fn a_slab_length_of_an_earlier_file_is_no_conflict() {
+        use crate::ifc::import::import_ifc;
+        for (ring, want) in [(&PLATE[..], vec![6.0]), (&ANGLE[..], vec![])] {
+            let now = crate::ifc::export::export_ifc(&slab_of(ring, 30.0).0).unwrap();
+            let line = |has: &str| now.lines().find(|l| l.contains(has)).expect("the line").to_string();
+            let before = if want.is_empty() {
+                with_length(&now, "7.2")
+            } else {
+                let length = line("('Length'");
+                let mut args: Vec<&str> = length.split(',').collect();
+                args[3] = "7.2";
+                now.replace(&length, &args.join(","))
+            };
+            near(&said(&before, "Length"), &[7.2], "the earlier file");
+            let mut d = Model::open(":memory:").unwrap();
+            for t in [&before, &now, &before] {
+                let r = import_ifc(&mut d, t.as_bytes()).unwrap();
+                assert_eq!(r.conflicts, 0, "{r:?}");
+                near(&said(&crate::ifc::export::export_ifc(&d).unwrap(), "Length"), &want, "written again");
+            }
+        }
     }
 
     /// A steel beam and a concrete column carry NetWeight and GrossWeight (volume times density)

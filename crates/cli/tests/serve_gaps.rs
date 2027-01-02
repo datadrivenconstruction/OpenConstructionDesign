@@ -102,6 +102,11 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
         let content = r["content"].as_array().unwrap();
         assert!(content.iter().any(|c| c["type"] == "image" && c["data"].as_str().is_some_and(|d| d.len() > 1000)), "{name}: {r}");
     }
+    let r = s.call("render_3d", json!({"picture": "640x300 transparent"}));
+    let said = |w: &str| r["content"].as_array().unwrap().iter().any(|c| c["text"].as_str().is_some_and(|t| t.contains(w)));
+    assert!(said("\"width\":640") && said("\"height\":300"), "{r}");
+    let (err, text) = s.text("render_3d", json!({"picture": "blue"}));
+    assert!(err && text.contains("WIDTHxHEIGHT"), "{text}");
     // saved while serving; the input is not touched
     let (err, text) = s.text("save_project", json!({}));
     assert!(!err && out.is_file(), "{text}");
@@ -116,10 +121,26 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     let pdf = std::fs::read(d.join("exports").join("house.pdf")).unwrap();
     let pages = pdf.windows(12).filter(|w| w.starts_with(b"/Type /Page") && w[11] != b's').count();
     assert_eq!(pages, 2);
+    let (err, text) = s.text("export_dwg", json!({"path": "house.dwg"}));
+    assert!(!err, "{text}");
+    assert!(std::fs::read(d.join("exports").join("house.dwg")).unwrap().starts_with(b"AC1015"));
+    let (err, text) = s.text("export_dwg", json!({"sheets": ["Z-9"], "path": "none.dwg"}));
+    assert!(err && text.contains("no sheet has the number Z-9") && !d.join("exports").join("none.dwg").exists(), "{text}");
+    let (err, text) = s.text("export_pdf", json!({"sheets": ["Z-9"], "file": "none.pdf"}));
+    assert!(err && !text.contains("editor window") && !d.join("exports").join("none.pdf").exists(), "{text}");
+    // the kinds as the tool text names them
+    for kind in ["workbook", "estimate"] {
+        let (err, text) = s.text("export_xlsx", json!({"file": format!("{kind}.xlsx"), "kind": kind}));
+        assert!(!err && d.join("exports").join(format!("{kind}.xlsx")).is_file(), "{kind}: {text}");
+    }
+    for (kind, next) in [("schedule:wall", "workbook"), ("nonsense", "use workbook or estimate")] {
+        let (err, text) = s.text("export_xlsx", json!({"file": "x.xlsx", "kind": kind}));
+        assert!(err && text.contains(next), "{kind}: {text}");
+    }
     let (err, text) = s.text("export_ifc", json!({"file": "../out.ifc"}));
     assert!(err && text.contains("plain file name") && !d.join("out.ifc").exists(), "{text}");
     // nothing sends a client to a command line
-    for (name, args) in [("create_elements", json!({"nonsense": 1})), ("render_sheet", json!({})), ("export_dwg", json!({})), ("export_schedule", json!({})), ("family_export", json!({}))] {
+    for (name, args) in [("create_elements", json!({"nonsense": 1})), ("render_sheet", json!({})), ("export_schedule", json!({})), ("family_export", json!({}))] {
         let (err, text) = s.text(name, args);
         assert!(err && !text.contains("ddc "), "{name}: {text}");
     }
@@ -128,6 +149,43 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     let (code, last) = s.stop();
     assert_eq!(code, 0, "the file this run saved is written again at the end: {last}");
     assert_eq!(std::fs::read(&base).unwrap(), before);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A change made in the editor: the elements in the file are a person's from here on.
+fn by_hand(p: &std::path::Path) {
+    let mut m = ddc_model::Model::open(p.to_str().unwrap()).unwrap();
+    let n = m.level_list().unwrap().len();
+    m.add_level(&format!("By hand {n}"), 40.0 + n as f64).unwrap();
+}
+
+#[test]
+fn a_mass_deletion_waits_for_a_person() {
+    let d = tmp("mass");
+    let ddc = |args: &[&std::ffi::OsStr]| {
+        let r = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).output().unwrap();
+        assert!(r.status.success(), "{r:?}");
+    };
+    let (base, full, out) = (d.join("base.ddc"), d.join("full.ddc"), d.join("emptied.ddc"));
+    ddc(&["new".as_ref(), base.as_ref()]);
+    // more walls than any mass-deletion floor
+    let items: Vec<Value> = (0..60).map(|i| json!({"a": [0, i], "b": [4, i]})).collect();
+    let walls = json!({"title": "Walls", "cat": "wall", "items": items}).to_string();
+    ddc(&["tool".as_ref(), "create_elements".as_ref(), walls.as_ref(), "--project".as_ref(), base.as_ref(), "--out".as_ref(), full.as_ref()]);
+    by_hand(&full);
+    let s = Server::start(&["--project", &full.to_string_lossy(), "--out", &out.to_string_lossy()]);
+    let (err, text) = s.text("delete_elements", json!({"title": "Delete walls", "target": {"filter": "category=wall"}}));
+    assert!(!err, "{text}");
+    for name in ["request_apply", "save_project"] {
+        let (err, text) = s.text(name, json!({}));
+        assert!(err && text.contains("confirm") && !out.exists(), "{name}: {text}");
+    }
+    // the end of the run asks the same question, and the work is kept
+    let (code, last) = s.stop();
+    let done: Value = serde_json::from_str(last.trim().lines().last().unwrap()).unwrap();
+    assert!(code != 0 && !out.exists() && done["saved"] == false, "{last}");
+    let kept = PathBuf::from(done["recovery"].as_str().expect("the work is kept"));
+    assert!(kept.is_file() && done["error"].as_str().unwrap().contains("confirm"), "{last}");
     let _ = std::fs::remove_dir_all(&d);
 }
 

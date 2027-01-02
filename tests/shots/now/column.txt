@@ -1,0 +1,7 @@
+size 1400x1200
+sample-demo house
+panel-demo fill
+panel-demo select column
+quiet
+frames 8
+shot column.png

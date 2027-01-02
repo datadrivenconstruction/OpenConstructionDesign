@@ -14,7 +14,7 @@ const EVERY: [&str; 5] = ["level", "wall_type", "slab_type", "member_type", "com
 pub(super) fn create_keys(cat: &str) -> Option<&'static [&'static str]> {
     Some(match cat {
         "wall" => &["a", "b", "type", "height", "base_offset", "bulge"],
-        "door" | "window" => &["wall", "along", "centre", "center", "type", "width", "height", "sill"],
+        "door" | "window" => &["wall", "along", "centre", "center", "type", "width", "height", "sill", "hinge", "opens_into"],
         "floor" => &["type", "offset", "outer", "holes"],
         "room" => &["name", "number", "point", "height", "kind"],
         "column" => &["top_level", "type", "at", "base_offset", "top_offset", "rotation", "structural", "top_at"],
@@ -26,7 +26,7 @@ pub(super) fn create_keys(cat: &str) -> Option<&'static [&'static str]> {
             "top_level", "origin", "angle", "shape", "left", "first", "gap", "radius", "core", "turn", "top_offset", "width",
             "max_riser", "landing",
         ],
-        "mep" => &["points", "domain", "diameter", "width", "height", "system", "material", "dn"],
+        "mep" => &["points", "domain", "diameter", "width", "height", "system", "material", "dn", "insulation", "slope"],
         "curtain" => &["name", "a", "b", "base_offset", "height", "spacing", "mullion", "spandrel", "bulge"],
         _ => return None,
     })
@@ -79,6 +79,17 @@ mod tests {
                     continue;
                 }
                 assert!(keys.contains(&word), "{cat}: describe_category names {word}, the check would drop it");
+            }
+        }
+    }
+
+    /// A field the create tool reads is never answered as ignored.
+    #[test]
+    fn every_field_an_item_is_read_by_is_let_through() {
+        for cat in ["wall", "door", "window", "floor", "room", "column", "beam", "comp", "ceiling", "roof", "stair", "mep", "curtain"] {
+            let keys = create_keys(cat).unwrap();
+            for f in crate::ai::tools_write::item_fields(cat).unwrap() {
+                assert!(keys.contains(f) || EVERY.contains(f), "{cat}: {f} is read and reported as ignored");
             }
         }
     }

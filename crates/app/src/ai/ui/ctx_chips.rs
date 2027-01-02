@@ -144,7 +144,14 @@ pub fn hide(v: &mut ViewCtx, off: Off) {
 }
 
 pub(super) fn cat_name(cat: &Catalog, table: &str) -> String {
-    let key = format!("ai.ctx.cat.{table}");
+    let key = match table {
+        "shaft" | "grid" | "ref_plane" | "ramp" | "room_sep" | "zone" | "anno" => format!("selcat.{table}"),
+        "solid" | "toposolid" => format!("geom_props.kind.{table}"),
+        "truss" | "beam_system" => "selcat.structure".to_string(),
+        "brace" => "clash.cat.brace".to_string(),
+        "iso_footing" | "strip_footing" | "raft" => "clash.cat.footing".to_string(),
+        _ => format!("ai.ctx.cat.{table}"),
+    };
     let t = cat.t(&key);
     if t == key {
         cat.t("ai.ctx.cat.other")
@@ -492,6 +499,9 @@ mod tests {
             for t in ["wall", "opening", "curtain_wall", "slab", "room", "mep_run", "comp", "col", "beam", "ceiling", "mesh", "railing", "roof", "stair"] {
                 let key = format!("ai.ctx.cat.{t}");
                 assert_ne!(cat.t(&key), key, "{key} in {lang:?}");
+            }
+            for t in ["shaft", "grid", "ref_plane", "ramp", "room_sep", "zone", "anno", "solid", "toposolid", "truss", "beam_system", "brace", "iso_footing", "strip_footing", "raft"] {
+                assert_ne!(cat_name(&cat, t), cat.t("ai.ctx.cat.other"), "{t} in {lang:?}");
             }
         }
     }

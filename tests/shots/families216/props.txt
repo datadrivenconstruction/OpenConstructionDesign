@@ -1,0 +1,18 @@
+# The properties: wide and at the least width, the search, all with a wall selected.
+size 1366x900
+sample-demo house
+panel-demo select-wall
+panel-demo width props 420
+frames 8
+shot wide.png
+panel-demo pins
+shot pins.png
+panel-demo pins none
+panel-demo find-prop
+type a
+key enter
+shot find.png
+panel-demo width props min
+shot narrow.png
+panel-demo pins
+shot narrow_pins.png

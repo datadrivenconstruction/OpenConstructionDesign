@@ -102,6 +102,91 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("boundary_link", "wall", "wall"),
 ];
 
+/// References only a merge (or a comparison with another file) follows: a file read alone keeps
+/// the order and the text hash of older releases.
+const MERGE_REFS: &[(&str, &str, &str)] = &[
+    ("opening", "etype", "elem_type"),
+    ("stair", "etype", "elem_type"),
+    ("railing", "etype", "elem_type"),
+    ("curtain_wall", "etype", "elem_type"),
+    ("ramp", "etype", "elem_type"),
+    ("iso_footing", "etype", "elem_type"),
+    ("strip_footing", "etype", "elem_type"),
+    ("raft", "etype", "elem_type"),
+    ("iso_footing", "col", "col"),
+    ("strip_footing", "wall", "wall"),
+    ("group_inst", "grp", "el_group"),
+    ("group_inst", "level", "level"),
+    ("mep_port", "comp", "comp"),
+    ("mep_port", "system", "mep_system"),
+    ("mep_port", "stub", "mep_run"),
+    ("asm_joint", "a", "comp"),
+    ("asm_joint", "b", "comp"),
+    ("freeform", "level", "level"),
+    ("shell_elem", "level", "level"),
+    ("shell_elem", "host", "freeform"),
+    ("panel_system", "host", "freeform"),
+    ("gridshell", "level", "level"),
+    ("gridshell", "mtype", "member_type"),
+    ("gridshell", "edge_type", "member_type"),
+    ("mesh", "level", "level"),
+    ("steel_conn", "level", "level"),
+    ("wall_spline", "level", "level"),
+    ("wall_spline", "wtype", "wall_type"),
+    ("viewport", "view3d", "view_def"),
+    ("mass_host", "level", "level"),
+    ("opening_comp", "comp", "comp"),
+    ("solid_comp", "comp", "comp"),
+    ("wall_spline_piece", "spline", "wall_spline"),
+    ("steel_conn_part", "solid", "solid"),
+];
+
+/// "Kind + id" references only a merge follows; the kind is a table or one of [`KIND_ALIASES`].
+const MERGE_POLY: &[(&str, &str, &str)] = &[
+    ("analytical_adj", "kind", "ref"),
+    ("rebar_cover", "host_kind", "host"),
+    ("rebar_set", "host_kind", "host"),
+    ("brace", "host_a", "ref_a"),
+    ("brace", "host_b", "ref_b"),
+    ("recipe_part", "tbl", "el"),
+];
+
+/// Parts without `id` only a merge carries with their element.
+static MERGE_CHILDREN: &[Child] = &[
+    col("opening_comp", "opening", "opening"),
+    col("solid_comp", "solid", "solid"),
+    col("wall_spline_piece", "wall", "wall"),
+    col("gridshell_node", "shell", "gridshell"),
+    col("gridshell_bar", "shell", "gridshell"),
+    col("steel_conn_part", "conn", "steel_conn"),
+    col("recipe_part", "recipe", "recipe"),
+    poly("boundary_link_auto", "host_kind", "host", None),
+];
+
+/// Kind words that are not the name of the element's table.
+pub(crate) const KIND_ALIASES: &[(&str, &str)] = &[
+    ("column", "col"),
+    ("footing", "iso_footing"),
+    ("pile", "iso_footing"),
+    ("view3d", "view_def"),
+    ("room_height", "room"),
+    ("well_stair", "stair"),
+    ("well_ramp", "ramp"),
+    ("stair_well", "shaft"),
+    ("roof_ext", "roof"),
+];
+
+/// The table of a kind word.
+pub(crate) fn alias_table(kind: &str) -> &str {
+    KIND_ALIASES.iter().find(|a| a.0 == kind).map_or(kind, |a| a.1)
+}
+
+/// SQL: the table of the kind word `expr`.
+pub(crate) fn kind_table(expr: &str) -> String {
+    let whens: String = KIND_ALIASES.iter().map(|(k, t)| format!(" WHEN '{k}' THEN '{t}'")).collect();
+    format!("(CASE {expr}{whens} ELSE {expr} END)")
+}
+
 /// References of annotations and circuits. They do not move a table in the order of a file read alone: the
 /// text hash of older releases walks the tables in that order.
 const NOTE_REFS: &[(&str, &str, &str)] = &[
@@ -141,6 +226,19 @@ pub(crate) const LOOKS: &[(&str, &str)] = &[
     ("anno", "text_style"),
     ("anno", "line_style"),
     ("tag_type", "text_style"),
+    ("opening", "etype"),
+    ("stair", "etype"),
+    ("railing", "etype"),
+    ("curtain_wall", "etype"),
+    ("ramp", "etype"),
+    ("iso_footing", "etype"),
+    ("strip_footing", "etype"),
+    ("raft", "etype"),
+    ("iso_footing", "col"),
+    ("strip_footing", "wall"),
+    ("mep_port", "system"),
+    ("mep_port", "stub"),
+    ("mesh", "level"),
 ];
 
 /// "Kind + id" references in main tables and parts (kind is a table name).
@@ -256,7 +354,31 @@ impl ChildTable {
     pub fn kind_filter(&self, alias: &str, parent: &str) -> String {
         match self.spec.owner {
             Owner::Col(..) => String::new(),
-            Owner::Poly(k, _) => format!(" AND {alias}.{}='{parent}'", q(k)),
+            Owner::Poly(k, _) => format!(" AND {}='{parent}'", kind_table(&format!("{alias}.{}", q(k)))),
+        }
+    }
+
+    /// [`canon`] for a column of a part: a `prop` key may name an element too.
+    pub fn canon(&self, alias: &str, col: &str) -> String {
+        let value = canon(&self.refs, alias, col);
+        if self.spec.table != "prop" || col != "key" {
+            return value;
+        }
+        let slab = mapped(&format!("CAST(substr({value},6) AS INTEGER)"), "slab");
+        format!(
+            "(CASE WHEN {alias}.kind IN ('well_stair','well_ramp') AND substr({value},1,5)='slab:' \
+             THEN 'slab:'||{slab} ELSE {value} END)"
+        )
+    }
+
+    /// SQL: the key a row is merged by; a row of an alias kind carries the kind, so it does not
+    /// meet the element's own row of the same key.
+    pub fn key_sql(&self, parent: &str, kind: &str, key: &str) -> String {
+        match self.spec.owner {
+            Owner::Col(..) => format!("CAST({key} AS TEXT)"),
+            Owner::Poly(..) => format!(
+                "(CASE WHEN {kind}='{parent}' THEN CAST({key} AS TEXT) ELSE {kind}||'/'||CAST({key} AS TEXT) END)"
+            ),
         }
     }
 }
@@ -306,8 +428,8 @@ pub(crate) fn canon(refs: &[RefCol], alias: &str, col: &str) -> String {
             RefCol::To { col: c, parent } if c == col => return mapped(&raw, parent),
             RefCol::Poly { kind, col: c } if c == col => {
                 return format!(
-                    "COALESCE((SELECT x.mine FROM temp.mg_map x WHERE x.tbl={alias}.{} AND x.their={raw}),{raw})",
-                    q(kind)
+                    "COALESCE((SELECT x.mine FROM temp.mg_map x WHERE x.tbl={} AND x.their={raw}),{raw})",
+                    kind_table(&format!("{alias}.{}", q(kind)))
                 );
             }
             RefCol::View { kind: None, col: c, parents } if *c == col => return mapped(&raw, parents[0].1),
@@ -400,6 +522,13 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
     let mut declared = crate::integrity::all_refs();
     declared.extend_from_slice(EXTRA_REFS);
     declared.extend_from_slice(NOTE_REFS);
+    let merging = !also.is_empty();
+    let (mut poly_refs, mut parts) = (POLY_REFS.to_vec(), CHILDREN.iter().collect::<Vec<_>>());
+    if merging {
+        declared.extend_from_slice(MERGE_REFS);
+        poly_refs.extend_from_slice(MERGE_POLY);
+        parts.extend(MERGE_CHILDREN);
+    }
     let present: HashSet<&str> = names.iter().map(String::as_str).collect();
     let mut tables = vec![];
     let mut children = vec![];
@@ -430,7 +559,7 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
             })
             .collect();
         refs.extend(
-            POLY_REFS
+            poly_refs
                 .iter()
                 .filter(|(child, k, c)| *child == n.as_str() && has(k) && has(c))
                 .map(|(_, k, c)| RefCol::Poly {
@@ -444,7 +573,7 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
                 .filter(|(child, k, c, _)| *child == n.as_str() && has(c) && k.is_none_or(&has))
                 .map(|(_, kind, col, parents)| RefCol::View { kind: *kind, col: *col, parents: *parents }),
         );
-        if let Some(spec) = CHILDREN.iter().find(|c| c.table == n.as_str()) {
+        if let Some(spec) = parts.iter().copied().find(|c| c.table == n.as_str()) {
             let known = |c: &str| {
                 refs.iter().any(|r| match r {
                     RefCol::To { col, .. } | RefCol::Poly { col, .. } => col == c,

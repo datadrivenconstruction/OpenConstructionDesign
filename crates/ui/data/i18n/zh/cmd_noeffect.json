@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}：该类别在视图中已隐藏，新图元不会显示。请在视图的可见性设置中打开。",
  "cmd_noeffect.isolated": "{name}：视图只显示隔离的图元，新图元不会显示。请先取消临时隐藏。",
  "cmd_noeffect.filtered": "未选中：选择过滤器跳过此类别。请在状态栏中更改过滤器。",
- "cmd_noeffect.skip_pinned": "未选中：图元已锁定。请在状态栏中允许选择锁定项。"
+ "cmd_noeffect.skip_pinned": "未选中：图元已锁定。请在状态栏中允许选择锁定项。",
+ "cmd_noeffect.wall_of_level": "此墙属于标高 {level}：再次单击它可打开该标高"
 }

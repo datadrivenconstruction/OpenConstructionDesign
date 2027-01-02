@@ -1,0 +1,9 @@
+# one family in the project: the parameter window opens on it
+look-demo Table
+fit
+run mgr.params
+frames 6
+shot params.png
+run view.3d
+frames 8
+shot params-3d.png

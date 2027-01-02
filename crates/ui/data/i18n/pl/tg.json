@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numeracja",
  "hint.distribute.pick": "Rozmieść: wskaż drzwi lub okno · Esc — wyjdź",
  "hint.distribute.set": "Rozmieść: wpisz liczbę, Enter — zastosuj · Spacja — równo/krok · Esc — inny otwór",
- "hint.tag.first": "Etykieta: kliknij drzwi, okno, ścianę lub pomieszczenie · przeciągnij etykietę · Delete – usuń · Esc – wyjdź",
+ "hint.tag.first": "Etykieta: kliknij drzwi, okno, ścianę, mebel lub pomieszczenie · przeciągnij etykietę · Delete – usuń · Esc – wyjdź",
  "hint.number.first": "Numeracja: klikaj elementy po kolei, numer rośnie · Esc — wyjdź",
  "dt.equal": "Równo",
  "dt.step": "Krok",

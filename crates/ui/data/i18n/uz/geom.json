@@ -50,6 +50,7 @@
  "geom.top_reset": "Balandlik o'rnatildi: qiya yuqori qism tekis bo'ldi · Ctrl+Z qaytaradi",
  "geom.mesh_not_prism": "Balandlik tahrirlanmaydi: bu shaklni cho'zish uni buzadi. Uni tahrirlanadigan qiling yoki mesh vositalaridan foydalaning.",
  "geom.make_editable": "Tahrirlanadigan qilish",
+ "geom.from_shape": "Bu element tur va qatlam o‘lchamlari yo‘q tayyor shakl. O‘lchamlarini o‘zgartirish uchun “{cmd}” ni tanlang.",
  "geom.make_editable_tip": "Mesh ishonchli aniqlanganda tabiiy element qo'shadi; mesh konvertatsiya oynasida Meshlarni almashtirish tanlanmasa, saqlanadi. Ctrl+Z bekor qiladi.",
  "geom.converted": "Tahrirlanadigan elementga aylantirildi · Ctrl+Z bekor qiladi",
  "geom.no_fit": "Tabiiy element bilan ishonchli moslik yo'q: hech narsa o'zgarmadi. Uni konvertatsiya oynasida ko'rib chiqing.",

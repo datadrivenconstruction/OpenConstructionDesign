@@ -7,7 +7,7 @@
  "merge.working": "Lettura di {file} e ricerca della base comune…",
  "merge.no_base": "Questi file non hanno una base comune, quindi non possono essere uniti. Entrambi devono provenire da copie dello stesso progetto create con questa versione o una successiva.",
  "merge.newer": "Questo file è stato salvato da una versione più recente. Aggiorna l'applicazione per unirlo.",
- "merge.damaged": "Questo file è danneggiato e non può essere letto.",
+ "merge.damaged": "Questo file è danneggiato e non può essere letto. Aprire una copia salvata precedente.",
  "merge.failed": "Unione non riuscita: {e}",
  "merge.nothing": "Niente da unire: tutto il contenuto di questo file è già nel tuo modello.",
  "merge.total": "Totale",

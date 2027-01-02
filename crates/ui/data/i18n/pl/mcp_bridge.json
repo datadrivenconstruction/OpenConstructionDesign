@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Dostęp agentów AI",
+ "cmd.ai.mcp_settings": "Połącz agenta AI",
  "mcp.bar.agent": "Agent AI {name} · partii: {n}",
  "mcp.bar.auto": "Stosuj w szkicach bez pytania",
  "mcp.bar.confirm": "Pytaj także w szkicach",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Wyłączony",
  "mcp.set.state_on": "Nasłuchuje na {addr}",
  "mcp.set.state_starting": "Uruchamianie",
- "mcp.set.title": "Dostęp agentów AI",
+ "mcp.set.title": "Połącz agenta AI",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Włącz, aby uzyskać token",
  "mcp.set.status": "Status",
  "mcp.set.access": "Dostęp",
  "mcp.set.config": "Konfiguracja",
- "mcp.set.policy": "Stosowanie"
+ "mcp.set.policy": "Stosowanie",
+ "start.connect_sub": "Pozwól klientowi AI tworzyć wersje robocze w tym modelu"
 }

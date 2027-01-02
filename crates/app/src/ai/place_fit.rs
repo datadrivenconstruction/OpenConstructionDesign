@@ -246,8 +246,10 @@ fn grid_crossings(m: &Model) -> Vec<P> {
 
 fn centroid(ring: &[P]) -> P {
     let (mut a, mut cx, mut cy) = (0.0, 0.0, 0.0);
+    let o = ring.first().copied().unwrap_or((0.0, 0.0));
+    let at = |i: usize| (ring[i % ring.len()].0 - o.0, ring[i % ring.len()].1 - o.1);
     for i in 0..ring.len() {
-        let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
+        let (p, q) = (at(i), at(i + 1));
         let c = p.0 * q.1 - q.0 * p.1;
         a += c;
         cx += (p.0 + q.0) * c;
@@ -257,7 +259,7 @@ fn centroid(ring: &[P]) -> P {
         let n = ring.len().max(1) as f64;
         return (ring.iter().map(|p| p.0).sum::<f64>() / n, ring.iter().map(|p| p.1).sum::<f64>() / n);
     }
-    (cx / (3.0 * a), cy / (3.0 * a))
+    (o.0 + cx / (3.0 * a), o.1 + cy / (3.0 * a))
 }
 
 /// The centre of the room (or wall-closed area) of `level` that holds `at`.

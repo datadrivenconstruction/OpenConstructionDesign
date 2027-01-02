@@ -1,0 +1,9 @@
+size 1600x1000
+scene judge_round
+mode select
+view 6.4,0,90
+frames 3
+at 6.4,0
+quiet
+frames 8
+shot mesh.png

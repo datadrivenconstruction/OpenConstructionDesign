@@ -474,3 +474,194 @@ fn a_section_moved_by_hand_keeps_its_line() {
     let off = plan_drawing_set(&m, &opt, &ctx()).unwrap().plan;
     assert_eq!(off.views.iter().find(|v| v.name == "1-1"), Some(&made));
 }
+
+#[test]
+fn a_copied_sheet_leaves_the_match_references_on_its_source() {
+    let (mut m, _, ids) = set();
+    let on = first_plan(&m, &ids);
+    let (sheet, viewport, _) = on[0];
+    let copy = m.duplicate_sheet(sheet, true, "copy").unwrap();
+    let number = m.sheet(copy).unwrap().number;
+    let (view, crop) = (on[0].2.view, on[0].2.crop);
+    let copied = m.viewports(copy).unwrap().into_iter().find(|(_, d)| d.view == view && d.crop == crop).unwrap().0;
+    let parts = placed(&m).unwrap();
+    assert!(parts.iter().all(|p| p.refs.iter().all(|r| !r.ends_with(&number))), "a reference names the copy");
+    let part = |v: i64| parts.iter().find(|p| p.viewport == v).map(|p| p.part().clone());
+    assert!(part(viewport).is_some());
+    assert_eq!(part(copied), part(viewport), "the copy draws another part than its source");
+}
+
+#[test]
+fn a_copied_detail_sheet_frames_its_part_once() {
+    let (mut m, _, _) = set();
+    let level = m.add_level("T", 30.0).unwrap();
+    let mut s = ddc_model::SheetDef::new("Z-1", "Details");
+    s.fields.insert(ddc_model::DSET_FIELD.into(), "details:t".into());
+    let sheet = m.add_sheet(&s).unwrap();
+    let view = ViewRef::Plan { level, cut: 1.2 };
+    let v = ViewportDef { sheet, view, scale: 20.0, center: (100.0, 100.0), crop: Some([0.0, 0.0, 2.0, 2.0]), title: "T".into() };
+    m.add_viewport(&v).unwrap();
+    m.duplicate_sheet(sheet, true, "copy").unwrap();
+    let all = crate::sheets::dset_callout::callouts(&m).unwrap();
+    let here: Vec<_> = all.iter().filter(|c| c.view == view).collect();
+    assert_eq!(here.len(), 1, "the copy adds a second frame");
+    assert_eq!(here[0].sheet_number, "Z-1");
+}
+
+/// An elevation moved by hand stays where it was put when the set is made again.
+#[test]
+fn an_elevation_moved_by_hand_keeps_its_line() {
+    let (mut m, _) = building(2).unwrap();
+    let opt = DsetOptions { standard: "iso".into(), schedules: false, sections: false, ..Default::default() };
+    let first = plan_drawing_set(&m, &opt, &ctx()).unwrap().plan;
+    m.apply_drawing_set(&first).unwrap();
+    let (id, made) = m.view_defs().unwrap().into_iter().find(|v| v.1.kind == ViewKind::Elevation).unwrap();
+    // shortened to a part of the front: the record says it is not the set's own line
+    let (dx, dy) = (made.b.0 - made.a.0, made.b.1 - made.a.1);
+    let moved = SectionSpec { b: (made.a.0 + dx / 2.0, made.a.1 + dy / 2.0), ..made.clone() };
+    m.update_view_def(id, &moved).unwrap();
+    let again = plan_drawing_set(&m, &opt, &ctx()).unwrap().plan;
+    assert_eq!(again.views.iter().find(|v| v.name == made.name), Some(&moved));
+    assert!(m.apply_drawing_set(&again).unwrap().kept > 0);
+    assert_eq!(m.view_def(id).unwrap(), moved);
+}
+
+/// A sheet with the plan of one straight wall 10 m long at 1:`scale` on A3.
+fn ten_metres(scale: f64) -> crate::sheets::SheetDrawing {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+    let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+    let wall = ddc_model::WallSpec { a: (0.0, 0.0), b: (10.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: Some(0.0) };
+    m.add_walls(&[wall]).unwrap();
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-1", "Plan")).unwrap();
+    let view = ViewRef::Plan { level, cut: 1.2 };
+    m.add_viewport(&ViewportDef { sheet, view, scale, center: (200.0, 160.0), crop: None, title: "Plan".into() }).unwrap();
+    compose_sheet(&m, sheet, &ctx()).unwrap().drawing
+}
+
+/// Whether some straight piece of the lines `runs` is `mm` long.
+fn has_piece(runs: &[Vec<[f64; 2]>], mm: f64) -> bool {
+    runs.iter().any(|r| r.windows(2).any(|w| ((w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]) - mm).abs() < 0.05))
+}
+
+#[test]
+fn a_wall_of_ten_metres_measures_true_in_pdf_and_dwg() {
+    use crate::dxf::Entity;
+    for (scale, mm) in [(50.0, 200.0), (100.0, 100.0)] {
+        let d = ten_metres(scale);
+        let page: Vec<Vec<[f64; 2]>> = d
+            .to_pdf_sheet()
+            .items
+            .into_iter()
+            .flat_map(|i| match i {
+                crate::pdf::Item::Polyline { mut pts, closed, .. } => {
+                    if closed {
+                        pts.extend(pts.first().copied());
+                    }
+                    vec![pts]
+                }
+                crate::pdf::Item::Fill { rings, .. } => rings,
+                _ => vec![],
+            })
+            .collect();
+        assert!(has_piece(&page, mm), "PDF 1:{scale}: nothing is {mm} mm long");
+        let pdf = d.to_pdf().unwrap();
+        let text = String::from_utf8_lossy(&pdf);
+        let boxed = text.split("/MediaBox [0 0 ").nth(1).unwrap().split(']').next().unwrap();
+        let size: Vec<f64> = boxed.split_whitespace().map(|v| v.parse::<f64>().unwrap() * 25.4 / 72.0).collect();
+        assert!((size[0] - 420.0).abs() < 0.1 && (size[1] - 297.0).abs() < 0.1, "PDF page {size:?} mm");
+
+        let (bytes, ..) = crate::sheets::to_dwg(&[("A-1", "Plan", &d)]).unwrap();
+        let (dwg, _) = crate::dwg::read_bytes_report(&bytes).unwrap();
+        let paper: Vec<Vec<[f64; 2]>> = dwg
+            .blocks
+            .iter()
+            .filter(|b| b.name.eq_ignore_ascii_case("*Paper_Space"))
+            .flat_map(|b| &b.entities)
+            .filter_map(|e| match e {
+                Entity::Line(l) => Some(vec![[l.start[0], l.start[1]], [l.end[0], l.end[1]]]),
+                Entity::LwPolyline(p) => {
+                    let mut pts: Vec<[f64; 2]> = p.vertices.iter().map(|v| [v.x, v.y]).collect();
+                    if p.flags & 1 != 0 {
+                        pts.extend(pts.first().copied());
+                    }
+                    Some(pts)
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(has_piece(&paper, mm), "DWG 1:{scale}: nothing is {mm} mm long");
+    }
+}
+
+#[test]
+fn a_dwg_text_in_another_script_takes_a_font_that_has_it() {
+    let plain = ten_metres(100.0);
+    let mut arabic = plain.clone();
+    let s = "\u{63A}\u{631}\u{641}\u{629}".to_string();
+    arabic.marks.push((None, Mark::Text { pos: [50.0, 50.0], h: 2.5, rot: 0.0, s: s.clone(), rgb: None, layer: TAGS }));
+    let dxf = arabic.to_dxf();
+    let style = dxf.styles.iter().find(|x| x.name == "Arabic").expect("no style for the script");
+    assert_eq!(style.font, "NotoSansArabic.ttf");
+    assert!(plain.to_dxf().styles.iter().all(|x| x.name != "Arabic"));
+    // a later sheet brings its style along
+    let (_, _, log) = crate::sheets::to_dwg(&[("A-1", "Plan", &plain), ("A-2", "Plan", &arabic)]).unwrap();
+    assert!(!log.iter().any(|l| l.contains("text style")), "{log:?}");
+}
+
+#[test]
+fn a_later_sheet_of_a_dwg_keeps_its_dashed_lines() {
+    let plain = ten_metres(100.0);
+    let mut dashed = plain.clone();
+    for k in 0..4 {
+        let x = 20.0 + 6.0 * f64::from(k);
+        let pts = vec![[x, 30.0], [x + 4.0, 30.0]];
+        dashed.marks.push((None, Mark::Line { pts, closed: false, weight: 0.25, rgb: None, layer: TAGS }));
+    }
+    assert!(!dashed.to_dxf().ltypes.is_empty());
+    let (_, _, log) = crate::sheets::to_dwg(&[("A-1", "Plan", &plain), ("A-2", "Plan", &dashed)]).unwrap();
+    assert!(!log.iter().any(|l| l.contains("linetype")), "{log:?}");
+}
+
+#[test]
+fn sheets_of_two_sizes_keep_their_own_page_in_one_pdf() {
+    let a3 = ten_metres(100.0);
+    let mut a1 = a3.clone();
+    (a1.width, a1.height) = (841.0, 594.0);
+    let pdf = crate::sheets::set::to_pdf(&[a3.to_pdf_sheet(), a1.to_pdf_sheet()]).unwrap();
+    let pages: Vec<Vec<f64>> = String::from_utf8_lossy(&pdf)
+        .split("/MediaBox [0 0 ")
+        .skip(1)
+        .map(|t| t.split(']').next().unwrap().split_whitespace().map(|v| (v.parse::<f64>().unwrap() * 25.4 / 72.0).round()).collect())
+        .collect();
+    assert_eq!(pages, [vec![420.0, 297.0], vec![841.0, 594.0]]);
+}
+
+#[test]
+fn a_dwg_line_loses_no_character_to_a_script_font() {
+    let styled: [(&str, &[u8]); 5] = [
+        ("\u{63A}\u{631}\u{641}\u{629}", include_bytes!("../../assets/fonts/shaping/NotoSansArabic.ttf")),
+        ("\u{5D7}\u{5D3}\u{5E8}", include_bytes!("../../assets/fonts/shaping/NotoSansHebrew.ttf")),
+        ("\u{E2B}\u{E49}\u{E2D}\u{E07}", include_bytes!("../../assets/fonts/shaping/NotoSansThai.ttf")),
+        ("\u{915}\u{92E}\u{930}\u{93E}", include_bytes!("../../assets/fonts/shaping/NotoSansDevanagari.ttf")),
+        ("\u{995}\u{995}\u{9CD}\u{9B7}", include_bytes!("../../assets/fonts/shaping/NotoSansBengali.ttf")),
+    ];
+    let style_of = |s: &str| {
+        let mut d = ten_metres(100.0);
+        d.marks = vec![(None, Mark::Text { pos: [50.0, 50.0], h: 2.5, rot: 0.0, s: s.into(), rgb: None, layer: TAGS })];
+        let dxf = d.to_dxf();
+        dxf.blocks[0].entities.iter().find_map(|e| match e {
+            crate::dxf::Entity::Text(t) => Some(t.style.clone()),
+            _ => None,
+        })
+    };
+    for (word, font) in styled {
+        assert!(style_of(word).unwrap().is_some(), "{word}: no style for the script");
+        let face = ttf_parser::Face::parse(font, 0).unwrap();
+        assert!(word.chars().all(|c| face.glyph_index(c).is_some()), "{word}");
+        assert!(style_of(&format!("{word} {word}, {word}")).unwrap().is_some(), "{word}: a line of words");
+        // the same word with a room number: the script font would drop the digits
+        assert_eq!(style_of(&format!("{word} 12 A1")), Some(None), "{word}");
+    }
+}

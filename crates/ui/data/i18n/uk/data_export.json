@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Назва СК",
  "data_export.info.crs_vertical": "Вертикальний датум",
  "data_export.web.saved": "Завантажено: {file}",
- "data_export.web.desktop": "Поки що недоступно в браузері: скористайтеся настільною програмою"
+ "data_export.web.desktop": "Поки що недоступно в браузері: скористайтеся настільною програмою",
+ "data_export.links_left": "Пов’язаних моделей у файлі немає: {names}",
+ "data_export.left.items": "Не записано: {what}",
+ "data_export.left.rebar": "Не записано арматурних наборів: {n}",
+ "data_export.left.cut": "Виріз не записано: {what}",
+ "data_export.left.open": "Тіло не замкнене: {what}"
 }

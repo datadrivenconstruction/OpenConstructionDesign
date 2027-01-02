@@ -25,6 +25,22 @@ pub(crate) mod tables;
 #[cfg(test)]
 mod tests;
 
+/// A stop asked for ends the merge here; its transaction takes back what was written.
+fn stop() -> Result<(), Error> {
+    if ddc_geom::cancel::requested() {
+        return Err(Error::Cancelled);
+    }
+    Ok(())
+}
+
+/// [`stop`], and one of the five passes over the tables moved on.
+fn step(pass: usize, table: usize, tables: usize) -> Result<(), Error> {
+    if let Some(t) = crate::tick::current() {
+        t("merge", (pass * tables + table) as u64, (5 * tables) as u64);
+    }
+    stop()
+}
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -228,6 +244,14 @@ impl Model {
     /// Path of the model file; None for an in-memory model.
     pub fn db_path(&self) -> Option<String> {
         self.db.path().filter(|p| !p.is_empty()).map(str::to_string)
+    }
+
+    /// The name of a row of `table` for a person; None without such a table, row or name.
+    pub fn row_name(&self, table: &str, id: i64) -> Option<String> {
+        if !table.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
+            return None;
+        }
+        self.db.query_row(&format!("SELECT name FROM {table} WHERE id=?1"), [id], |r| r.get(0)).ok()
     }
 
     /// Merge preview (writes nothing).

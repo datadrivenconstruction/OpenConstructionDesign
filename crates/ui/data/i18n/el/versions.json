@@ -13,7 +13,7 @@
  "versions.list_failed": "Δεν ήταν δυνατή η ανάγνωση των εκδόσεων: {e}",
  "versions.newest": "{time} (τελευταία)",
  "versions.no_elements": "χωρίς στοιχεία",
- "versions.not_found": "Αυτή η έκδοση δεν διατηρείται πλέον",
+ "versions.not_found": "Αυτή η έκδοση δεν διατηρείται πλέον. Επιλέξτε άλλη έκδοση.",
  "versions.pair": "Η {newer} συγκρίνεται με την {older}",
  "versions.reading": "Γίνεται ανάγνωση των αποθηκευμένων εκδόσεων…",
  "versions.restore": "Επαναφορά",

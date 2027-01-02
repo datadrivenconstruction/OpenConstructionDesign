@@ -290,6 +290,15 @@ impl Panes {
         self.on && self.shown().iter().any(|&i| matches!(self.panes[i].src, Src::D3(_)))
     }
 
+    /// The section views of the panes, by slot.
+    pub(crate) fn sviews(&self) -> &[SectionView; 4] {
+        &self.sviews
+    }
+
+    pub(crate) fn sviews_mut(&mut self) -> &mut [SectionView; 4] {
+        &mut self.sviews
+    }
+
     pub fn active_src(&self) -> Src {
         self.panes[self.active].src
     }
@@ -650,8 +659,9 @@ pub fn show(ui: &mut egui::Ui, area: Rect, cx: &mut Cx<'_>) -> Out {
             .then(|| i.pointer.interact_pos())
             .flatten()
     });
+    let landed = crate::shell::pane_focus::take_landed(ui.ctx());
     for (i, r) in &lay {
-        if pressed.is_some_and(|p| r.contains(p)) {
+        if pressed.or(landed).is_some_and(|p| r.contains(p)) {
             cx.panes.active = *i;
         }
     }
@@ -716,7 +726,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
             let w = (inner.width() - glyphs).clamp(th.d().control, 240.0);
             let refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
             let mut sel = srcs.iter().position(|s| *s == cur).unwrap_or(srcs.len());
-            let r = widgets::field::dropdown_shown(
+            let r = ddc_ui::widgets::field::in_row_named(&crate::tr("orient_cube.src.pick", &[]), || widgets::field::dropdown_shown(
                 ui,
                 th,
                 ("orient_cube.src", i),
@@ -726,7 +736,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
                 None,
                 None,
                 Some(closed.as_str()),
-            );
+            ));
             if r.changed() {
                 chosen = srcs.get(sel).copied();
             }
@@ -755,7 +765,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
         Some(Pick::Detail(d)) => cx.panes.panes[i].detail = d,
         Some(Pick::ViewDetail(v, d)) => {
             if let Err(e) = cx.ed.run_op(crate::view_gfx_ui::detail_op(v, d)) {
-                cx.ed.status = Some(e.to_string());
+                cx.ed.status = Some(crate::said(&e));
             }
         }
         Some(Pick::Layout(l)) => {
@@ -862,7 +872,9 @@ fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &m
             let vp = &*cx.view;
             let project = |a: [f64; 3]| vp.screen_of(ddc_render::glam::Vec3::new(a[0] as f32, a[1] as f32, a[2] as f32));
             crate::mode_shapes::overlay3d(cx.ed, ui, body, &project);
-            crate::ai::ui::point_marks::overlay(ui, true, level, body, &project);
+            // marks are anchored at model heights, the scene's zero is at this level
+            let floor = cx.ed.elevation;
+            crate::ai::ui::point_marks::overlay(ui, true, level, body, &|a| project([a[0], a[1], a[2] - floor]));
         }
         Src::D3(k) => {
             // a view that is not the main one: its own camera, style, section box and frame,

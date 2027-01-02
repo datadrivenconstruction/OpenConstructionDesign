@@ -226,9 +226,22 @@ pub(crate) fn extra(ctx: &egui::Context) -> u16 {
     ctx.data(|d| d.get_temp(extra_id())).unwrap_or(0)
 }
 
+fn replaced_id() -> egui::Id {
+    egui::Id::new("ddc.fonts.replaced")
+}
+
+/// A new set was given to egui: this pass still draws with the one before.
+pub(crate) fn replaced(ctx: &egui::Context) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(replaced_id(), pass));
+}
+
 /// Takes the letters drawn in a pass; those no loaded face has add their face, which
 /// `theme::install_fonts_for` installs at the next pass.
 pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>) {
+    if ctx.data(|d| d.get_temp::<u64>(replaced_id())) == Some(ctx.cumulative_pass_nr()) {
+        return;
+    }
     if drawn.is_empty() {
         note(ctx, Faces::Ready);
         return;
@@ -564,6 +577,34 @@ mod tests {
         let settled = extra(&ctx);
         (0..3).for_each(|_| pass(&texts));
         assert_eq!(extra(&ctx), settled, "the set comes to rest");
+    }
+
+    /// A menu with a name in another script stays open while the face of that script comes in.
+    #[test]
+    fn a_menu_stays_open_when_a_text_in_it_brings_a_face() {
+        let ctx = egui::Context::default();
+        crate::rtl_pass::install(&ctx);
+        let mut menu = None;
+        for frame in 0..10 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                if !crate::theme::install_fonts(ctx) {
+                    return;
+                }
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let r = ui.button("Menu");
+                    let id = egui::Popup::default_response_id(&r);
+                    if frame == 3 {
+                        egui::Popup::open_id(ctx, id);
+                    }
+                    egui::Popup::menu(&r).show(|ui| ui.label("宽"));
+                    menu = Some(id);
+                });
+            });
+        }
+        assert!(egui::Popup::is_id_open(&ctx, menu.unwrap()), "the menu closed");
+        let id = crate::typo::font(crate::typo::Role::Body);
+        assert!(ctx.fonts(|f| f.has_glyph(&id, '宽')), "its letter has no face");
+        assert_eq!(extra(&ctx) & !bit(Script::ChineseSc), 0, "one letter brings one face");
     }
 
     /// The browser build fetches a face when asked: one ideograph must not bring three CJK files.

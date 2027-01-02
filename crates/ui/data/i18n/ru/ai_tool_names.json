@@ -81,6 +81,8 @@
  "ai.tool.set_georef": "Задаю геопривязку",
  "ai.tool.set_project_units": "Задаю единицы проекта",
  "ai.tool.set_display_units": "Задаю единицы отображения",
+ "ai.tool.list_hidden": "Проверяю, что скрывает вид",
+ "ai.tool.set_view_hidden": "Скрываю элементы на виде",
  "ai.tool.set_view_visibility": "Настраиваю видимость вида",
  "ai.tool.list_groups": "Смотрю группы",
  "ai.tool.list_boundary_links": "Смотрю связи границ",

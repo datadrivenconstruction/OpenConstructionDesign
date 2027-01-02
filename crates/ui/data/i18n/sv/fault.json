@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Ändringen gjordes inte. Kontrollera värdena och markeringen och försök igen.",
+ "fault.shape": "Ändringen gjordes inte: formen skulle bli ogiltig (längd noll eller korsande linjer). Flytta punkterna och försök igen.",
+ "fault.unsupported": "Det här elementet kan inte ändras så. Markera ett annat element eller använd ett annat verktyg.",
+ "fault.modify": "Markeringen kunde inte ändras. Kontrollera vad som är markerat och försök igen.",
+ "fault.used": "Inte borttaget: andra element använder det fortfarande. Ta bort eller ändra dem först.",
+ "fault.opening": "Ändringen gjordes inte: en dörr eller ett fönster skulle inte längre få plats i sin värd. Flytta eller ändra öppningen först.",
+ "fault.newer": "Filen sparades med en nyare version av programmet. Uppdatera programmet för att öppna den.",
+ "fault.db": "Projektfilen kunde inte läsas eller skrivas. Kontrollera ledigt diskutrymme och att inget annat program använder filen och försök igen.",
+ "fault.damaged": "Data är skadade och kunde inte läsas. Öppna en tidigare kopia av filen.",
+ "fault.io": "Filen kunde inte läsas eller skrivas. Kontrollera att den finns, inte är öppen i ett annat program och att mappen tillåter skrivning.",
+ "fault.undo": "Det finns inget att ångra.",
+ "fault.cancelled": "Stoppat. Ingenting ändrades.",
+ "fault.shared": "Andra element delar den här typen. Ändra själva typen eller skapa en ny typ för elementet.",
+ "fault.formula": "Måttet kommer från en formel. Ändra parametern som formeln använder.",
+ "fault.family": "Familjen ändrades inte. Rätta formeln eller måttet som anges här.",
+ "fault.table": "Tabellen importerades inte. Rätta raden som anges här och importera igen.",
+ "fault.other": "Åtgärden kunde inte slutföras. Spara ditt arbete och försök igen."
+}

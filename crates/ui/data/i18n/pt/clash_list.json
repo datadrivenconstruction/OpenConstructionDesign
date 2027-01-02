@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Corrigidos {fixed} de {found} atravessamentos num só passo",
  "clash_list.fix_all_hint": "A correção escolhida para cada atravessamento do mesmo sistema através do mesmo tipo de elemento; vê primeiro a contagem e um só anular reverte tudo",
  "clash_list.fix_all_none": "Nada para corrigir neste grupo",
- "clash_list.fix_all_preview": "É possível corrigir {fixable} de {found} atravessamentos; {skipped} ficam"
+ "clash_list.fix_all_preview": "É possível corrigir {fixable} de {found} atravessamentos; {skipped} ficam",
+  "clash_list.show_way": "Mostrar o desvio",
+  "clash_list.way_shown": "O desvio está desenhado; ainda nada foi alterado."
 }

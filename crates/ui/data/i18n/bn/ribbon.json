@@ -6,5 +6,7 @@
  "ribbon.types.none": "এই প্রকল্পে এখনো কোনো ধরন নেই",
  "ribbon.types.wall": "দেয়ালের ধরন",
  "ribbon.types.window": "জানালার ধরন",
- "ribbon.unpin": "দ্রুত অ্যাক্সেস টুলবার থেকে সরান"
+ "ribbon.unpin": "দ্রুত অ্যাক্সেস টুলবার থেকে সরান",
+ "ribbon.types.no_size": "{name} টাইপের এখনও কোনো মাপ নেই: নতুন উপাদান {size} নেবে",
+ "ribbon.types.gone": "{name} টাইপটি আর প্রকল্পে নেই: টুলটি এখন {other} ব্যবহার করছে"
 }

@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Контури показують нові шари. Стики, приміщення та обсяги оновляться після підтвердження зміни.",
+ "type_layers.draft_limit": "Попередній перегляд: {n} з {of} елементів",
  "type_layers.layer.insert": "Вставити шар нижче",
  "type_layers.layer.delete": "Видалити шар",
  "type_layers.layer.delete_last": "Тип потребує щонайменше одного шару",

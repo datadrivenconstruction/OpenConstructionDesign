@@ -667,6 +667,28 @@ fn a_new_cut_height_waits_for_the_cut_in_flight() {
 }
 
 #[test]
+fn a_link_is_cut_at_the_height_of_the_plan() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/x.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    // a high window band: from 2 m to 3 m, over the usual cut
+    let z = a.ed.elevation;
+    st.loaded.insert(id, Loaded::new(load::finish(vec![cube([0.0, 0.0, z + 2.0])], vec![], 1)));
+    sync(&mut st, &mut a, &ctx);
+    assert!(st.loaded[&id].key.is_some() && st.loaded[&id].plan.is_empty(), "nothing at 1.2 m");
+    let v = ddc_model::ViewKey::Plan(a.ed.level);
+    a.ed.model.set_view_range(v, ddc_model::ViewRange { cut: 2.6, ..Default::default() }).unwrap();
+    sync(&mut st, &mut a, &ctx);
+    assert!(!st.loaded[&id].plan.is_empty(), "the plan is cut at 2.6 m, its link is not");
+    a.links = st;
+}
+
+#[test]
 fn a_dropped_link_read_is_cancelled() {
     let job = load::LoadJob::start("missing/x.ifc".into(), "ifc".into(), None, None);
     let cancel = job.cancel.clone();

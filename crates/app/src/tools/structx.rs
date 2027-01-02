@@ -4,8 +4,11 @@
 //! wall or two points), slab (outline), brace (two points; ends attach to columns and
 //! beams), truss (bottom chord by two points), beam system (outline). Writing is one undo step.
 
+use crate::fault::Said as _;
 use super::opt_field::{self, FULL_TURN};
-use super::{arm, ccw, column, commit, tup, Active, Kind, Opts, Rec};
+use super::project_types::Size;
+use super::{ccw, column, commit, tup, Active, Kind, Opts, Rec};
+use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::struct_props::{layout_of, LAYOUT_KEYS};
@@ -18,6 +21,10 @@ use ddc_model::{
     TrussWeb,
 };
 use egui::{self, Color32, Pos2, Stroke};
+
+#[path = "structx/frame.rs"]
+pub mod frame;
+pub use frame::brace;
 
 /// Footing material (model material name; density is derived from it).
 pub const CONCRETE: &str = "Concrete";
@@ -198,13 +205,31 @@ pub fn gridshell(a: &Active, s: V2, e: V2) -> Result<Rec, String> {
 }
 
 fn steps(a: &Active) -> (bool, Vec<FootingStep>) {
-    let f = FOOTINGS.get(a.opts.ty).unwrap_or(&FOOTINGS[0]);
-    let s = f.2.iter().map(|s| FootingStep {
+    let (round, all) = match a.held_size() {
+        Size::Steps(round, s) if !s.is_empty() => (round, s),
+        _ => (FOOTINGS[0].1, FOOTINGS[0].2.to_vec()),
+    };
+    let s = all.iter().map(|s| FootingStep {
         w: s.0,
         l: s.1,
         h: s.2,
     });
-    (f.1, s.collect())
+    (round, s.collect())
+}
+
+/// Round or not and the steps (w, l, h) of the tool's own footing size `name`.
+pub fn own_steps(kind: Kind, name: &str) -> Option<(bool, Vec<(f64, f64, f64)>)> {
+    match kind {
+        Kind::Footing => FOOTINGS.iter().find(|f| f.0 == name).map(|f| (f.1, f.2.to_vec())),
+        Kind::StripFooting => STRIPS.iter().find(|f| f.0 == name).map(|f| (false, vec![(f.1, f.1, f.2)])),
+        _ => None,
+    }
+}
+
+/// Thickness, m, of the tool's own slab footing `name`.
+pub fn own_raft(name: &str) -> Option<f64> {
+    // num-lint: millimetres in a name of the built-in list
+    RAFTS.iter().find(|r| **r == name).and_then(|r| r.parse::<f64>().ok()).map(|mm| mm / 1000.0)
 }
 
 fn footing_spec(level: i64, a: Option<&Active>) -> FootingSpec {
@@ -231,7 +256,7 @@ fn footing_spec(level: i64, a: Option<&Active>) -> FootingSpec {
     }
 }
 
-fn ids(ed: &Editor, sql: &str, p: i64) -> Vec<(i64, f64, f64)> {
+pub(super) fn ids(ed: &Editor, sql: &str, p: i64) -> Vec<(i64, f64, f64)> {
     let Ok(mut st) = ed.model.sql().prepare(sql) else {
         return vec![];
     };
@@ -250,13 +275,21 @@ fn has(ed: &Editor, table: &str, col: &str, id: i64) -> bool {
 
 /// Level column whose axis is within the snap radius (at least 0.3 m).
 fn column_at(ed: &Editor, q: V2) -> Option<i64> {
+    near_column(ed, q).map(|c| c.0)
+}
+
+/// The axis of the column a footing placed at `q` goes under.
+pub(super) fn column_under(ed: &Editor, q: V2) -> Option<V2> {
+    near_column(ed, q).map(|c| c.1)
+}
+
+pub(super) fn near_column(ed: &Editor, q: V2) -> Option<(i64, V2)> {
     let rad = ed.tool.radius.max(0.3);
     ids(ed, "SELECT id, x, y FROM col WHERE level=?1", ed.level)
         .into_iter()
-        .map(|(id, x, y)| (id, (v2(x, y) - q).len()))
-        .filter(|c| c.1 <= rad)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|c| c.0)
+        .map(|(id, x, y)| (id, v2(x, y)))
+        .filter(|c| (c.1 - q).len() <= rad)
+        .min_by(|a, b| (a.1 - q).len().total_cmp(&(b.1 - q).len()))
 }
 
 fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
@@ -316,9 +349,86 @@ pub fn footing(ed: &Editor, a: &Active, q: V2) -> Result<Rec, String> {
     }
 }
 
+/// Footings of the tool's type under those of `cols` that have none (one write).
+fn footings_under(ed: &Editor, a: &Active, cols: &[i64]) -> Result<Rec, String> {
+    let cols: Vec<i64> = cols.iter().copied().filter(|c| !has(ed, "iso_footing", "col", *c)).collect();
+    if cols.is_empty() {
+        return Err(a.t("tool.err.has_footing"));
+    }
+    let s = footing_spec(a.level, Some(a));
+    Ok(Rec::new("footing", move |m| Ok(done_ops(&m.footings_under_columns(&cols, &s)?))))
+}
+
+/// Level of the columns `cols` and their places along the row they stand in, each once; `err` names
+/// columns that are in no row.
+fn row(ed: &Editor, a: &Active, cols: &[i64], err: &str) -> Result<(i64, Vec<V2>), String> {
+    let cols: Vec<_> = cols.iter().filter_map(|c| ed.model.column(*c).ok()).collect();
+    // columns picked in 3D may stand on another level than the one shown
+    let level = cols.first().map_or(a.level, |c| c.level);
+    if cols.iter().any(|c| c.level != level) {
+        return Err(a.t(err));
+    }
+    let mut at: Vec<V2> = cols.iter().map(|c| v2(c.at.0, c.at.1)).collect();
+    let far = |p: V2| at.iter().copied().max_by(|a, b| (*a - p).len().total_cmp(&(*b - p).len()));
+    let (Some(s), Some(&first)) = (at.first().and_then(|p| far(*p)), at.first()) else {
+        return Err(a.t("tool.err.pick"));
+    };
+    let e = far(s).unwrap_or(first);
+    let len = (e - s).len();
+    if len < crate::wall_tool::MIN_LEN {
+        return Err(a.t("tool.err.short"));
+    }
+    if at.iter().any(|p| seg_dist(*p, s, e) > ROW_TOL) {
+        return Err(a.t(err));
+    }
+    at.sort_by(|p, q| (*p - s).len().total_cmp(&(*q - s).len()));
+    at.dedup_by(|p, q| (*p - *q).len() < crate::wall_tool::MIN_LEN);
+    Ok((level, at))
+}
+
+/// Beams from column to column along the row the columns `cols` stand in, but where one already
+/// runs (one write).
+fn beams_over(ed: &Editor, a: &Active, cols: &[i64]) -> Result<Rec, String> {
+    let (level, at) = row(ed, a, cols, "tool.err.not_in_row")?;
+    let have = beams_of(ed, level);
+    let runs = |p: V2, q: V2| have.iter().any(|b| seg_dist(p, b.0, b.1) < ROW_TOL && seg_dist(q, b.0, b.1) < ROW_TOL);
+    let specs: Vec<_> = at.windows(2).filter(|w| !runs(w[0], w[1])).map(|w| ddc_model::BeamSpec { level, ..super::beam::spec(a, w[0], w[1]) }).collect();
+    if specs.is_empty() {
+        return Err(a.t("tool.err.all_there"));
+    }
+    let ty = a.pick();
+    Ok(Rec::new("beam", move |m| {
+        let (t, n) = ty.member(m)?;
+        let specs: Vec<_> = specs.iter().cloned().map(|s| ddc_model::BeamSpec { member_type: t, ..s }).collect();
+        if let Err(e) = m.add_beams(&specs) {
+            // a type made for these beams goes too: no op is left without its undo step
+            for _ in 0..n {
+                m.undo()?;
+            }
+            return Err(e);
+        }
+        Ok(n + 1)
+    }))
+}
+
+/// How far from the line of its row a column may stand, m.
+const ROW_TOL: f64 = 0.05;
+
+/// Axes of the straight beams of `level` in plan.
+fn beams_of(ed: &Editor, level: i64) -> Vec<(V2, V2)> {
+    let Ok(mut st) = ed.model.sql().prepare("SELECT ax, ay, bx, by FROM beam WHERE level=?1 AND abs(bulge)<1e-9") else {
+        return vec![];
+    };
+    st.query_map([level], |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?))))
+        .map(|it| it.flatten().collect())
+        .unwrap_or_default()
+}
+
 fn strip_dims(a: &Active) -> (f64, f64) {
-    let s = STRIPS.get(a.opts.ty).unwrap_or(&STRIPS[0]);
-    (s.1, s.2)
+    match a.held_size() {
+        Size::Steps(_, s) if !s.is_empty() => (s[0].0, s[0].2),
+        _ => default_strip(),
+    }
 }
 
 /// The walls of `walls` that have no strip footing yet.
@@ -390,12 +500,26 @@ pub fn raft_spec(level: i64, pts: &[V2], thickness: f64, edge: (f64, f64), top_o
 }
 
 pub fn raft(a: &Active, pts: &[V2]) -> Result<Rec, String> {
-    let mm: f64 = a.type_name().parse().unwrap_or(300.0);
-    let sp = raft_spec(a.level, pts, mm / 1000.0, (a.opts.width, a.opts.height), a.opts.base_off);
+    let thick = match a.held_size() {
+        Size::Raft { thick, .. } => thick,
+        _ => own_raft(RAFTS[0]).unwrap_or(0.25),
+    };
+    let sp = raft_spec(a.level, pts, thick, (a.opts.width, a.opts.height), a.opts.base_off);
     Ok(Rec::new("raft", move |m| {
         m.add_raft(&sp)?;
         Ok(1)
     }))
+}
+
+/// Heights above the level of the first and the last drawn point of a member tool.
+pub(crate) fn heights(a: &Active) -> Option<(f64, f64)> {
+    match a.kind {
+        Kind::Beam => Some((a.from_z.unwrap_or(a.opts.z), a.opts.z)),
+        Kind::Truss | Kind::BeamSystem => Some((a.opts.z, a.opts.z)),
+        // a first point given in a section has its own height
+        Kind::Brace => Some((a.from_z.filter(|_| !a.pts.is_empty()).unwrap_or(a.opts.z), a.opts.height)),
+        _ => None,
+    }
 }
 
 type P3 = (f64, f64, f64);
@@ -418,24 +542,12 @@ pub fn brace_spec(m: &Model, level: i64, a: P3, b: P3, radius: f64) -> BraceSpec
     }
 }
 
-/// Brace: bottom at `opts.z`, top at `opts.height` from the level; ends at columns/beams are anchors.
-pub fn brace(ed: &Editor, a: &Active, s: V2, e: V2) -> Result<Rec, String> {
-    let rad = ed.tool.radius.max(BRACE_SNAP);
-    let (za, zb) = (a.opts.z, a.opts.height);
-    let sp = brace_spec(&ed.model, a.level, (s.x, s.y, za), (e.x, e.y, zb), rad);
-    let name = a.type_name().to_string();
-    Ok(Rec::new("brace", move |m| {
-        let (t, n) = column::ensure_member(m, &name)?;
-        m.add_brace(&BraceSpec {
-            member_type: t,
-            ..sp.clone()
-        })?;
-        Ok(n + 1)
-    }))
-}
-
 /// Truss: bottom chord s→e at `opts.z`, height `opts.height`, panels, web pattern, chord.
 pub fn truss(a: &Active, s: V2, e: V2) -> Result<Rec, String> {
+    Ok(truss_rec(a, vec![truss_spec(a, s, e)]))
+}
+
+fn truss_spec(a: &Active, s: V2, e: V2) -> TrussSpec {
     let o = &a.opts;
     let chord = if o.pitched {
         TrussChord::Pitched
@@ -443,7 +555,7 @@ pub fn truss(a: &Active, s: V2, e: V2) -> Result<Rec, String> {
         TrussChord::Flat
     };
     let panels = crate::struct_props::truss_panels(o.panels, chord);
-    let sp = TrussSpec {
+    TrussSpec {
         level: a.level,
         web: WEBS[o.web as usize % 3],
         chord,
@@ -454,22 +566,32 @@ pub fn truss(a: &Active, s: V2, e: V2) -> Result<Rec, String> {
         panels,
         chord_type: 0,
         web_type: 0,
-    };
+    }
+}
+
+/// Trusses of the tool's chord and web types from `specs`, one undo step.
+fn truss_rec(a: &Active, specs: Vec<TrussSpec>) -> Rec {
     let name = a.type_name().to_string();
     let (cn, wn) = match name.split_once(" / ") {
         Some((c, w)) => (c.to_string(), w.to_string()),
         None => (name.clone(), name.clone()),
     };
-    Ok(Rec::new("truss", move |m| {
+    Rec::new("truss", move |m| {
         let (ct, n1) = column::ensure_member(m, &cn)?;
         let (wt, n2) = column::ensure_member(m, &wn)?;
-        m.add_truss(&TrussSpec {
-            chord_type: ct,
-            web_type: wt,
-            ..sp.clone()
-        })?;
-        Ok(n1 + n2 + 1)
-    }))
+        let mut done = n1 + n2;
+        for sp in &specs {
+            if let Err(e) = m.add_truss(&TrussSpec { chord_type: ct, web_type: wt, ..sp.clone() }) {
+                // no op is left without its undo step
+                for _ in 0..done {
+                    m.undo()?;
+                }
+                return Err(e);
+            }
+            done += 1;
+        }
+        Ok(done)
+    })
 }
 
 /// Layout rule from the options.
@@ -504,9 +626,9 @@ pub fn system(a: &Active, pts: &[V2]) -> Result<Rec, String> {
         zjust: Just::Pos,
         start_edge: a.opts.first_edge.then_some(first),
     };
-    let name = a.type_name().to_string();
+    let ty = a.pick();
     Ok(Rec::new("beam_system", move |m| {
-        let (t, n) = column::ensure_member(m, &name)?;
+        let (t, n) = ty.member(m)?;
         m.add_beam_system(&BeamSystemSpec {
             member_type: t,
             ..sp.clone()
@@ -519,7 +641,7 @@ fn done(app: &mut EditorApp, r: Result<Rec, String>, what: &str) {
     let cat = &app.sh.cat;
     let msg = match r.map(|r| app.ed.apply_ext(r)) {
         Ok(Ok(())) => cat.tf("tool.done", &[("what", &cat.t(what))]),
-        Ok(Err(e)) => format!("{}: {e}", cat.t("tool.err.model")),
+        Ok(Err(e)) => format!("{}: {e}", cat.t("tool.err.model"), e = e.in_words()),
         Err(m) => m,
     };
     app.ed.status = Some(msg);
@@ -536,9 +658,17 @@ pub fn footings_plan(ed: &Editor, level: i64) -> (Vec<i64>, FootingSpec) {
     (cols, footing_spec(level, None))
 }
 
-/// "Footings under all level columns": first type, one write.
+/// "Footings under all level columns", one write: the type and options of the footing tool when it
+/// runs, else its first type.
 fn h_footing_all(app: &mut EditorApp) {
     let (cols, s) = footings_plan(&app.ed, app.ed.level);
+    if !cols.is_empty() && app.ed.model_tool().is_some_and(|a| a.kind == Kind::Footing) {
+        crate::interact::sessions::model_tool::with(&mut app.ed, |ed, a| {
+            let r = footings_under(ed, a, &cols);
+            commit(ed, a, r);
+        });
+        return;
+    }
     let r = if cols.is_empty() {
         Err(app.sh.cat.t("tool.err.no_columns"))
     } else {
@@ -549,30 +679,66 @@ fn h_footing_all(app: &mut EditorApp) {
     done(app, r, "tool.footing");
 }
 
-/// Strip footing: selected walls — directly under them; the tool stays active (click a wall / two points).
-fn h_strip(app: &mut EditorApp) {
-    let walls: Vec<i64> = app
-        .ed
-        .selection
-        .iter()
-        .filter_map(|s| match s {
-            Sel::Wall(w) => Some(*w),
-            _ => None,
-        })
-        .collect();
-    let lang = app.sh.cat.lang;
-    arm(&mut app.ed, Kind::StripFooting, lang);
-    if walls.is_empty() {
-        return;
-    }
+/// Starts the tool `kind` and places it on what is selected; it stays on for more by clicks.
+fn on_selected(app: &mut EditorApp, kind: Kind) {
+    let hosts = app.ed.selection.clone();
+    super::arm_kept(app, kind);
+    place_on(app, &hosts);
+}
+
+/// The running tool places its elements on `hosts`: strip footings under walls, footings under
+/// columns, beams and trusses over a row of columns, braces between two columns. Nothing where they
+/// have none for it.
+pub(crate) fn place_on(app: &mut EditorApp, hosts: &[Sel]) {
+    let walls: Vec<i64> = hosts.iter().filter_map(|s| if let Sel::Wall(w) = s { Some(*w) } else { None }).collect();
+    let of = |k: BodyKind| -> Vec<i64> {
+        hosts.iter().filter_map(|s| if let Sel::Body(b, c) = s { (*b == k).then_some(*c) } else { None }).collect()
+    };
+    let (cols, beams) = (of(BodyKind::Column), of(BodyKind::Beam));
     crate::interact::sessions::model_tool::with(&mut app.ed, |ed, a| {
-        let r = strip_walls(ed, a, &walls);
+        let r = match a.kind {
+            Kind::StripFooting if !walls.is_empty() => strip_walls(ed, a, &walls),
+            Kind::Footing if !cols.is_empty() => footings_under(ed, a, &cols),
+            Kind::Beam if cols.len() > 1 => beams_over(ed, a, &cols),
+            Kind::Brace if cols.len() > 1 => frame::field(ed, a, &cols, &beams),
+            Kind::Truss if cols.len() > 1 => frame::trusses_over(ed, a, &cols),
+            _ => return,
+        };
         commit(ed, a, r);
     });
 }
 
+fn h_strip(app: &mut EditorApp) {
+    on_selected(app, Kind::StripFooting);
+}
+
+fn h_footing(app: &mut EditorApp) {
+    on_selected(app, Kind::Footing);
+}
+
+fn h_beam(app: &mut EditorApp) {
+    on_selected(app, Kind::Beam);
+}
+
+fn h_brace(app: &mut EditorApp) {
+    on_selected(app, Kind::Brace);
+}
+
+fn h_truss(app: &mut EditorApp) {
+    on_selected(app, Kind::Truss);
+}
+
+/// Commands that place their elements on what is selected.
+pub(crate) fn on_hosts(cmd: &str) -> bool {
+    matches!(cmd, "str.footing" | "str.strip_footing" | "str.beam" | "str.brace" | "str.truss")
+}
+
 pub fn register(app: &mut EditorApp) {
+    app.register_command("str.brace", h_brace);
+    app.register_command("str.truss", h_truss);
     app.register_command("str.strip_footing", h_strip);
+    app.register_command("str.footing", h_footing);
+    app.register_command("str.beam", h_beam);
     app.register_command("str.footing_all", h_footing_all);
 }
 
@@ -589,7 +755,10 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
             opt_field::angle(ui, &a.t("opt.rotation"), &mut o.rot_deg, turn);
         }
         Kind::StripFooting => {
-            len(ui, "opt.top_off", &mut o.base_off, (-10.0, 10.0));
+            // under a wall the top is the bottom of that wall
+            if !o.pick {
+                len(ui, "opt.top_off", &mut o.base_off, (-10.0, 10.0));
+            }
             opt_field::toggle(ui, &a.t("opt.pick_host"), &mut o.pick);
         }
         Kind::Raft => {
@@ -600,18 +769,19 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
         Kind::Brace => {
             len(ui, "opt.z_start", &mut o.z, (-10.0, 50.0));
             len(ui, "opt.z_end", &mut o.height, (-10.0, 50.0));
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_pattern"), || opt_field::pick_u8(ui, "tool_brace", &mut o.web, &names(&frame::PATTERN_KEYS), true));
         }
         Kind::Truss => {
             len(ui, "opt.z", &mut o.z, (-10.0, 50.0));
             len(ui, "opt.height", &mut o.height, (0.2, 10.0));
             opt_field::count(ui, &a.t("opt.panels"), &mut o.panels, (2, 200));
-            opt_field::pick_u8(ui, "tool_web", &mut o.web, &names(&WEB_KEYS), true);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_pattern"), || opt_field::pick_u8(ui, "tool_web", &mut o.web, &names(&WEB_KEYS), true));
             opt_field::toggle(ui, &a.t("opt.pitched"), &mut o.pitched);
         }
         Kind::BeamSystem => {
             len(ui, "opt.z", &mut o.z, (-10.0, 50.0));
             ui.label(a.t("opt.layout"));
-            opt_field::pick_u8(ui, "tool_layout", &mut o.layout, &names(&LAYOUT_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.layout"), || opt_field::pick_u8(ui, "tool_layout", &mut o.layout, &names(&LAYOUT_KEYS), false));
             if matches!(layout(o), BeamLayout::FixedCount(_)) {
                 opt_field::count(ui, &a.t("opt.count"), &mut o.count, (1, 1000));
             } else {
@@ -623,11 +793,11 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
         }
         Kind::Gridshell => {
             ui.label(a.t("opt.grid_form"));
-            opt_field::pick_u8(ui, "tool_grid_form", &mut o.layout, &names(&GRID_FORM_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_form"), || opt_field::pick_u8(ui, "tool_grid_form", &mut o.layout, &names(&GRID_FORM_KEYS), false));
             ui.label(a.t("opt.grid_kind"));
-            opt_field::pick_u8(ui, "tool_grid_kind", &mut o.just, &names(&GRID_KIND_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_kind"), || opt_field::pick_u8(ui, "tool_grid_kind", &mut o.just, &names(&GRID_KIND_KEYS), false));
             ui.label(a.t("opt.grid_pattern"));
-            opt_field::pick_u8(ui, "tool_grid_pattern", &mut o.web, &names(&GRID_PATTERN_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_pattern"), || opt_field::pick_u8(ui, "tool_grid_pattern", &mut o.web, &names(&GRID_PATTERN_KEYS), false));
             len(ui, "opt.z", &mut o.z, (-10.0, 200.0));
             len(ui, "opt.rise", &mut o.height, (0.0, 100.0));
             opt_field::count(ui, &a.t("opt.divisions_u"), &mut o.panels, (2, 400));
@@ -638,7 +808,28 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
     }
 }
 
-fn quad(p: V2, d: V2, w: f64, l: f64) -> Vec<V2> {
+/// The steps of the footing at the cursor: plan ring, bottom and top above the level.
+pub(super) fn blocks(a: &Active) -> Vec<(Vec<V2>, f64, f64)> {
+    let (round, steps) = steps(a);
+    let (sn, co) = a.rotation().sin_cos();
+    let mut z = a.opts.base_off - steps.iter().map(|f| f.h).sum::<f64>();
+    let ring = |f: &FootingStep| match round {
+        true => (0..24).map(|k| {
+            let t = std::f64::consts::TAU * k as f64 / 24.0;
+            a.cur + v2(t.cos(), t.sin()) * (f.w / 2.0)
+        }).collect(),
+        false => quad(a.cur, v2(co, sn), f.l, f.w),
+    };
+    steps
+        .iter()
+        .map(|f| {
+            z += f.h;
+            (ring(f), z - f.h, z)
+        })
+        .collect()
+}
+
+pub(super) fn quad(p: V2, d: V2, w: f64, l: f64) -> Vec<V2> {
     let n = v2(-d.y, d.x);
     let (hw, hl) = (w / 2.0, l / 2.0);
     vec![
@@ -757,6 +948,201 @@ mod tests {
         e.model.sql().query_row(&q, [], |r| r.get(0)).unwrap()
     }
 
+    /// Six columns: a row of four at y = 0, 6 m apart, and two away from it.
+    fn app_with_columns() -> (crate::shell::EditorApp, Vec<i64>) {
+        let mut a = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        crate::tools::arm(&mut a.ed, Kind::StructColumn, Lang::En);
+        for (x, y) in [(12.0, 0.0), (0.0, 0.0), (18.0, 0.0), (6.0, 0.0), (0.0, 7.0), (6.0, 9.0)] {
+            click(&mut a.ed, x, y);
+        }
+        a.ed.set_mode(Mode::Select);
+        let cols = super::ids(&a.ed, "SELECT id, x, y FROM col WHERE level=?1 ORDER BY id", a.ed.level);
+        assert_eq!(cols.len(), 6);
+        (a, cols.into_iter().map(|c| c.0).collect())
+    }
+
+    fn select(a: &mut crate::shell::EditorApp, cols: &[i64]) {
+        a.ed.set_mode(Mode::Select);
+        a.ed.selection = cols.iter().map(|c| super::Sel::Body(super::BodyKind::Column, *c)).collect();
+    }
+
+    #[test]
+    fn footings_go_under_the_selected_columns_in_one_step() {
+        let (mut a, cols) = app_with_columns();
+        select(&mut a, &cols[..3]);
+        let n = a.ed.undo_len();
+        assert!(a.run("str.footing"));
+        assert_eq!((count(&a.ed, "iso_footing"), a.ed.undo_len()), (3, n + 1), "{:?}", a.ed.status);
+        assert!(a.ed.model_tool().is_some_and(|t| t.kind == Kind::Footing), "the tool stays on");
+        select(&mut a, &cols[..3]);
+        assert!(a.run("str.footing"));
+        assert_eq!(count(&a.ed, "iso_footing"), 3);
+        assert_eq!(a.ed.status, Some(a.sh.cat.t("tool.err.has_footing")));
+        assert!(a.run("str.footing_all"));
+        assert_eq!((count(&a.ed, "iso_footing"), a.ed.undo_len()), (6, n + 2));
+        a.ed.undo();
+        a.ed.undo();
+        assert_eq!(count(&a.ed, "iso_footing"), 0);
+    }
+
+    /// The draft stands where the click will put the footing: under the column beside the cursor.
+    #[test]
+    fn the_draft_of_a_footing_goes_to_the_column() {
+        let (mut a, _) = app_with_columns();
+        assert!(a.run("str.footing"));
+        a.ed.handle(Event::Move(v2(6.2, 0.1)));
+        assert_eq!(a.ed.model_tool().unwrap().cur, v2(6.0, 0.0));
+        a.ed.handle(Event::Move(v2(9.0, 3.0)));
+        assert!((a.ed.model_tool().unwrap().cur - v2(9.0, 3.0)).len() < 0.5);
+    }
+
+    #[test]
+    fn beams_run_over_a_selected_row_of_columns_in_one_step() {
+        let (mut a, cols) = app_with_columns();
+        select(&mut a, &cols[..4]);
+        let n = a.ed.undo_len();
+        assert!(a.run("str.beam"));
+        assert_eq!((count(&a.ed, "beam"), a.ed.undo_len()), (3, n + 1), "{:?}", a.ed.status);
+        let mut st = a.ed.model.sql().prepare("SELECT abs(bx-ax) FROM beam").unwrap();
+        let spans: Vec<f64> = st.query_map([], |r| r.get(0)).unwrap().flatten().collect();
+        assert!(spans.iter().all(|l| (l - 6.0).abs() < 1e-9), "{spans:?}");
+        drop(st);
+        select(&mut a, &cols[..4]);
+        assert!(a.run("str.beam"));
+        assert_eq!(count(&a.ed, "beam"), 3, "not a second time");
+        select(&mut a, &cols);
+        assert!(a.run("str.beam"));
+        assert_eq!(count(&a.ed, "beam"), 3);
+        assert_eq!(a.ed.status, Some(a.sh.cat.t("tool.err.not_in_row")));
+        a.ed.undo();
+        assert_eq!(count(&a.ed, "beam"), 0);
+    }
+
+    fn status(a: &crate::shell::EditorApp, key: &str) -> bool {
+        a.ed.status == Some(a.sh.cat.t(key))
+    }
+
+    /// Between two columns: one diagonal, then the other of the cross, then two to the middle of the
+    /// beam; each in one undo step, every end held.
+    #[test]
+    fn braces_fill_the_field_between_two_selected_columns() {
+        use ddc_model::MemberHost::{Beam, Column};
+        let (mut a, cols) = app_with_columns();
+        let pair = [cols[1], cols[3]];
+        select(&mut a, &pair);
+        let n = a.ed.undo_len();
+        assert!(a.run("str.brace"));
+        assert_eq!((count(&a.ed, "brace"), a.ed.undo_len()), (1, n + 1), "{:?}", a.ed.status);
+        let s = a.ed.model.brace(1).unwrap();
+        assert_eq!([s.start, s.end].map(|h| h.map(|h| (h.host, h.id))), [Some((Column, pair[0])), Some((Column, pair[1]))]);
+        assert!(s.a.0.abs() < 1e-9 && (s.b.0 - 6.0).abs() < 1e-9 && s.b.2 - s.a.2 > 2.0, "{s:?}");
+        let again = |a: &mut crate::shell::EditorApp, web: u8, hosts: &[i64]| {
+            a.ed.model_tool_mut().unwrap().opts.web = web;
+            let hosts: Vec<_> = hosts.iter().map(|c| super::Sel::Body(super::BodyKind::Column, *c)).collect();
+            super::place_on(a, &hosts);
+        };
+        again(&mut a, 0, &pair);
+        assert!(count(&a.ed, "brace") == 1 && status(&a, "tool.err.all_there"), "{:?}", a.ed.status);
+        again(&mut a, 1, &pair);
+        assert_eq!((count(&a.ed, "brace"), a.ed.undo_len()), (2, n + 2), "the other diagonal: {:?}", a.ed.status);
+        again(&mut a, 1, &cols[..3]);
+        assert!(count(&a.ed, "brace") == 2 && status(&a, "tool.err.no_frame"), "{:?}", a.ed.status);
+        a.ed.undo();
+        a.ed.undo();
+        assert_eq!(count(&a.ed, "brace"), 0);
+        select(&mut a, &pair);
+        assert!(a.run("str.beam"));
+        assert_eq!(count(&a.ed, "beam"), 1, "{:?}", a.ed.status);
+        let beam: i64 = a.ed.model.sql().query_row("SELECT id FROM beam", [], |r| r.get(0)).unwrap();
+        select(&mut a, &pair);
+        a.ed.selection.push(super::Sel::Body(super::BodyKind::Beam, beam));
+        let hosts = a.ed.selection.clone();
+        crate::tools::arm(&mut a.ed, Kind::Brace, Lang::En);
+        a.ed.model_tool_mut().unwrap().opts.web = 2;
+        super::place_on(&mut a, &hosts);
+        assert_eq!(count(&a.ed, "brace"), 2, "{:?}", a.ed.status);
+        let mut st = a.ed.model.sql().prepare("SELECT id FROM brace").unwrap();
+        let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().flatten().collect();
+        for id in ids {
+            let s = a.ed.model.brace(id).unwrap();
+            assert_eq!(s.end.map(|h| (h.host, h.id)), Some((Beam, beam)));
+            assert!((s.b.0 - 3.0).abs() < 1e-6, "the middle: {s:?}");
+        }
+    }
+
+    #[test]
+    fn a_cross_by_two_clicks_is_one_step() {
+        let mut e = Editor::new_in_memory().unwrap();
+        arm(&mut e, Kind::Brace, Lang::En);
+        e.model_tool_mut().unwrap().opts.web = 1;
+        let n = e.undo_len();
+        click(&mut e, 0.0, 0.0);
+        click(&mut e, 5.0, 0.0);
+        assert_eq!((count(&e, "brace"), e.undo_len()), (2, n + 1), "{:?}", e.status);
+        e.undo();
+        assert_eq!((count(&e, "brace"), count(&e, "member_type")), (0, 0));
+    }
+
+    #[test]
+    fn trusses_run_over_a_selected_row_of_columns_in_one_step() {
+        let (mut a, cols) = app_with_columns();
+        select(&mut a, &cols[..4]);
+        let n = a.ed.undo_len();
+        assert!(a.run("str.truss"));
+        assert_eq!((count(&a.ed, "truss"), a.ed.undo_len()), (3, n + 1), "{:?}", a.ed.status);
+        for (hosts, why) in [(&cols[..4], "tool.err.all_there"), (&cols[..], "tool.err.no_row")] {
+            select(&mut a, hosts);
+            assert!(a.run("str.truss"));
+            assert!(count(&a.ed, "truss") == 3 && status(&a, why), "{:?}", a.ed.status);
+        }
+        a.ed.undo();
+        assert_eq!(count(&a.ed, "truss"), 0);
+    }
+
+    /// The draft names what its ends will hold on to, before the first click as well, in every view.
+    #[test]
+    fn the_draft_of_a_brace_names_what_its_ends_hold_on_to() {
+        let (mut a, cols) = app_with_columns();
+        a.ed.selection.clear();
+        assert!(a.run("str.brace"));
+        let held = |a: &crate::shell::EditorApp| -> Vec<i64> {
+            let t = a.ed.model_tool().unwrap();
+            let d = super::frame::draft(&a.ed, t, t.cur);
+            let names = a.ed.preview_prims().0.iter().filter(|p| matches!(p, crate::interact::Prim::Label { key: "tool.column", .. })).count();
+            assert_eq!(names, d.holds.len());
+            d.holds.iter().map(|h| h.id).collect()
+        };
+        a.ed.handle(Event::Move(v2(3.0, 3.0)));
+        assert!(held(&a).is_empty());
+        a.ed.handle(Event::Move(v2(0.0, 0.0)));
+        assert_eq!(held(&a), [cols[1]]);
+        a.ed.handle(Event::Click(v2(0.0, 0.0)));
+        a.ed.handle(Event::Move(v2(6.1, 0.0)));
+        assert_eq!(held(&a), [cols[1], cols[3]]);
+        a.ed.handle(Event::Click(v2(6.1, 0.0)));
+        let s = a.ed.model.brace(1).unwrap();
+        assert_eq!([s.start, s.end].map(|h| h.map(|h| h.id)), [Some(cols[1]), Some(cols[3])]);
+    }
+
+    #[test]
+    fn columns_at_the_grids_leave_out_the_taken_crossings_and_keep_the_type() {
+        let mut a = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        for (n, p, q) in [("1", (0.0, -1.0), (0.0, 5.0)), ("2", (4.0, -1.0), (4.0, 5.0)), ("A", (-1.0, 0.0), (5.0, 0.0))] {
+            a.ed.model.add_grid(&ddc_model::GridSpec::line(n, p, q)).unwrap();
+        }
+        a.ed.reload().unwrap();
+        assert!(a.run("str.column"));
+        let ty = a.ed.model_tool().unwrap().types[1].clone();
+        a.ed.model_tool_mut().unwrap().take_type(&ty, None);
+        click(&mut a.ed, 4.0, 0.0);
+        assert!(a.run("str.at_grids"));
+        assert_eq!(count(&a.ed, "col"), 2, "{:?}", a.ed.status);
+        assert_eq!(a.ed.model_tool().unwrap().type_name(), ty);
+        assert!(a.run("str.at_grids"));
+        assert_eq!(count(&a.ed, "col"), 2);
+        assert_eq!(a.ed.status, Some(a.sh.cat.t("tool.err.all_there")));
+    }
+
     #[test]
     fn footing_click_and_one_undo() {
         let mut e = Editor::new_in_memory().unwrap();
@@ -767,6 +1153,32 @@ mod tests {
         assert!((q.volume - 1.2 * 1.2 * 0.5).abs() < 1e-9);
         e.undo();
         assert_eq!(count(&e, "iso_footing"), 0);
+    }
+
+    /// The top of a strip under a wall is the bottom of that wall: the field is there only for a
+    /// strip drawn by two points.
+    #[test]
+    fn the_top_offset_of_a_strip_is_offered_only_where_it_counts() {
+        fn walk(s: &egui::Shape, what: &str) -> bool {
+            match s {
+                egui::Shape::Text(t) => t.galley.text().contains(what),
+                egui::Shape::Vec(v) => v.iter().any(|s| walk(s, what)),
+                _ => false,
+            }
+        }
+        let e = Editor::new_in_memory().unwrap();
+        let cat = ddc_ui::i18n::Catalog::new(Lang::En);
+        for pick in [true, false] {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut o = super::super::Active::new(Kind::StripFooting, &e, Lang::En).opts;
+            o.pick = pick;
+            let out = ctx.run(egui::RawInput::default(), |c| {
+                egui::CentralPanel::default().show(c, |ui| super::options(ui, Kind::StripFooting, &cat, &mut o, e.tool.units));
+            });
+            let shown = out.shapes.iter().any(|s| walk(&s.shape, &cat.t("opt.top_off")));
+            assert_eq!(shown, !pick);
+        }
     }
 
     #[test]

@@ -39,6 +39,15 @@ pub fn set_ortho(v: &mut crate::viewport::Viewport, scene: &Scene, on: bool) {
     v.set_parallel(scene, on);
 }
 
+/// The view turns by itself, or no more. It turns in perspective and nobody walks then.
+pub fn switch_auto_orbit(v: &mut crate::viewport::Viewport, scene: &Scene) {
+    v.nav.auto_orbit = !v.nav.auto_orbit;
+    if v.nav.auto_orbit {
+        v.nav.walk = None;
+        set_ortho(v, scene, false);
+    }
+}
+
 /// Projection toggle, saved-views dropdown and graphics toggle, in bar order.
 pub fn bar_items(ortho: bool, vg_open: bool) -> [BarItem; 3] {
     [
@@ -221,6 +230,7 @@ pub fn show(
         let (num, unit_key) = walk_text(speed, v.nav.units, ru);
         let text = format!("{} · {}", v.nav.t(key), v.nav.t("v3d.walk.speed"));
         let unit = v.nav.t(unit_key).to_owned();
+        let stand = (!w.fly).then(|| v.nav.t("v3d.walk.stand").to_owned());
         let at = rect.center_bottom() + egui::vec2(0.0, -space::MD);
         ddc_ui::z::on_view(&ctx, id.with("v3d_walk"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
             frame(v.dark).show(ui, |ui| {
@@ -229,7 +239,10 @@ pub fn show(
                     ui.label(text);
                     ui.strong(num);
                     ui.weak(unit);
-                })
+                });
+                if let Some(t) = stand {
+                    ui.weak(t);
+                }
             });
         });
         // crosshair
@@ -263,7 +276,7 @@ pub fn show(
         };
         let names: Vec<String> = set
             .iter()
-            .map(|c| v.nav.t(&format!("v3d.cat.{c}")).to_owned())
+            .map(|c| v.nav.t(&super::cat_key(c)).to_owned())
             .collect();
         let text = format!("{}: {}", v.nav.t(key), names.join(", "));
         let show_all = v.nav.t("v3d.temp.show_all").to_owned();
@@ -282,6 +295,8 @@ pub fn show(
                 })
             });
         rects.push(r.response.rect);
+    } else if v.nav.temp.is_none() && !v.nav.vg_open {
+        rects.extend(kept_mark(v, &ctx, id.with("v3d_kept"), rect));
     }
 
     if v.nav.vg_open {
@@ -357,6 +372,8 @@ pub fn show(
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
                 v.nav.hint_waits = true;
+                // the status line says it meanwhile: that is time on screen too
+                hint_drawn(&ctx, seen);
                 let why = format!("view {rect:?} size {size:?} bottom {base} panel {box_rect:?} bar {bar_rect:?} sel {sel:?} cards {cards:?}");
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint_why"), why));
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
@@ -407,15 +424,15 @@ fn hint_key() -> egui::Id {
     egui::Id::new("ddc.v3d.hint.shown")
 }
 
-/// Seconds the hint has been on screen. Time in which it was suppressed or had no room does not
-/// count.
+/// Seconds the hint has been on screen, over the view or in the status line. Time in which it was
+/// suppressed does not count.
 fn hint_seen(ctx: &egui::Context) -> f64 {
     let (now, pass) = (ctx.input(|i| i.time), ctx.cumulative_pass_nr());
     ctx.data(|d| d.get_temp::<(f64, f64, u64)>(hint_key()))
         .map_or(0.0, |(shown, at, last)| if last + 1 == pass { shown + now - at } else { shown })
 }
 
-/// Call in each pass that draws the hint, with what [`hint_seen`] said in it.
+/// Call in each pass that shows the hint, with what [`hint_seen`] said in it.
 fn hint_drawn(ctx: &egui::Context, seen: f64) {
     let at = (seen, ctx.input(|i| i.time), ctx.cumulative_pass_nr());
     ctx.data_mut(|d| d.insert_temp(hint_key(), at));
@@ -636,21 +653,22 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     {
         ui.spacing_mut().item_spacing.y = space::XXS;
         ui.horizontal(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut v.nav.save_name)
-                    .hint_text(hint)
-                    .desired_width(th.d().control * 6.0),
-            );
-            let ok = !v.nav.save_name.trim().is_empty();
-            let b = crate::off_why::gate(ui, ok, "name", |ui| {
-                    ddc_ui::widgets::Button::secondary(&save)
-                        .small()
-                        .show(ui, th)
-                })
-                .inner;
-            if b.clicked() {
+            // an empty field shows the name the view gets then
+            let auto = super::next_view_name(&v.nav.saved, v.nav.t("v3d.view_name"));
+            let r = ui
+                .add(
+                    egui::TextEdit::singleline(&mut v.nav.save_name)
+                        .id(egui::Id::new(SAVE_NAME))
+                        .hint_text(auto.as_str())
+                        .desired_width(th.d().control * 6.0),
+                )
+                .on_hover_text(hint);
+            let enter = crate::ui_kit::enter_left(ui, &r);
+            let b = ddc_ui::widgets::Button::secondary(&save).small().show(ui, th);
+            if b.clicked() || enter {
                 let n = std::mem::take(&mut v.nav.save_name);
-                v.nav.pending.push(Action::Save(n.trim().to_string()));
+                let n = Some(n.trim()).filter(|n| !n.is_empty()).unwrap_or(&auto).to_string();
+                v.nav.pending.push(Action::Save(n));
                 ui.close();
             }
         });
@@ -693,6 +711,9 @@ fn views_body(v: &mut Viewport, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
         }
     }
 }
+
+/// The field for the name of a new view.
+const SAVE_NAME: &str = "v3d_save_name";
 
 /// The name of a saved view as a field: Enter or a click elsewhere keeps the new name, Esc the old one.
 fn rename_row(v: &mut Viewport, ui: &mut egui::Ui, vid: i64, old: &str) {
@@ -752,6 +773,13 @@ fn view_row(
     }
 }
 
+/// A coordinate of the cut as its field shows it: what a pull or a float leaves behind the
+/// millimetre is no value anybody set.
+fn in_field(x: f64, u: crate::units::Units) -> f64 {
+    let per_m = if u == crate::units::Units::Metric { 1e3 } else { 1e4 };
+    (x * per_m).round() / per_m
+}
+
 /// Section-box bounds as numbers (z are absolute elevations), fill, fit to selection, turn off.
 fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64) {
     let Some(mut b) = v.section_box else {
@@ -772,7 +800,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     if let Some(face) = plane {
         // a plane has one number: where it stands on its axis
         let off = if face.axis == 2 { elevation } else { 0.0 };
-        let mut x = face.value(&b) as f64 + off;
+        let mut x = in_field(face.value(&b) as f64 + off, u);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = space::SM;
             ui.label(v.nav.t("v3d.cut.offset").to_owned());
@@ -804,8 +832,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
                 for k in 0..3 {
                     let p = if hi { &mut b.max } else { &mut b.min };
                     let off = if k == 2 { elevation } else { 0.0 };
-                    // the float's noise is not a value: a tenth of a millimetre at most
-                    let mut x = ((p[k] as f64 + off) * 1e4).round() / 1e4;
+                    let mut x = in_field(p[k] as f64 + off, u);
                     let drag = length_drag(&mut x, u, -lim, lim);
                     let r = ui.add_sized([ctl * 3.0, ctl], drag);
                     typing |= r.has_focus() || r.dragged();
@@ -851,10 +878,13 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             false,
             &sel_tip,
         );
+        #[cfg(test)]
+        ui.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_fit"), pick.rect));
         if pick.clicked() {
             let sel = super::boxdrag::selected_bounds(v, scene);
             if let Some(s) = sel.or(scene.bounds) {
-                let pad = ddc_render::glam::Vec3::splat(0.3);
+                let pad = ddc_render::glam::Vec3::splat(super::boxdrag::PAD);
+                v.turn = 0.0;
                 v.section_box = Some(Aabb {
                     min: s.min - pad,
                     max: s.max + pad,
@@ -868,11 +898,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut c, u, 0.05, 100.0));
             typing |= r.has_focus() || r.dragged();
             if r.changed() {
-                c = c.max(0.05);
-                if let Some(bx) = &mut v.section_box {
-                    bx.max.z = c as f32;
-                }
-                v.nav.level_view = v.nav.level_view.map(|(l, _)| (l, c));
+                raise_cut(v, c);
             }
         }
         let off_tip = v.nav.t("v3d.box.off").to_owned();
@@ -883,13 +909,60 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             "delete",
             &off_tip,
         );
+        #[cfg(test)]
+        ui.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_box_off"), off.rect));
         if off.clicked() {
-            v.section_box = None;
-            v.nav.level_view = None;
+            v.switch_box(None, scene.focus.or(scene.bounds));
         }
     });
     v.boxed.hold |= typing;
     v.boxed.record(before, super::boxdrag::CutState::of(v));
+}
+
+/// Cut height of the storey's 3D view. The box moves by the difference: another storey than the
+/// one the view was made for may be the current one, and scene z is measured from that.
+fn raise_cut(v: &mut Viewport, to: f64) {
+    let Some((level, was)) = v.nav.level_view else { return };
+    let to = to.max(0.05);
+    if let Some(bx) = &mut v.section_box {
+        bx.max.z += (to - was) as f32;
+    }
+    v.nav.level_view = Some((level, to));
+}
+
+/// What this view keeps hidden, by the graphics window or a saved view, with the way back.
+fn kept_mark(v: &mut Viewport, ctx: &egui::Context, id: egui::Id, rect: egui::Rect) -> Option<egui::Rect> {
+    let (cats, n) = (v.nav.rule_hidden(), v.nav.view_hidden.len());
+    if cats.is_empty() && n == 0 {
+        return None;
+    }
+    let mut what: Vec<String> = cats.iter().take(3).map(|c| v.nav.t(&super::cat_key(c)).to_owned()).collect();
+    if cats.len() > 3 {
+        what.push("\u{2026}".into());
+    }
+    if n > 0 {
+        what.push(n.to_string());
+    }
+    let text = crate::tr("iso.hidden_count", &[("n", &what.join(", "))]);
+    let r = egui::Area::new(id)
+        .order(ddc_ui::z::Z::Canvas.order())
+        .pivot(egui::Align2::CENTER_TOP)
+        .fixed_pos(rect.center_top() + egui::vec2(0.0, space::SM))
+        .show(ctx, |ui| {
+            frame(v.dark).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(text);
+                    let all = ddc_ui::widgets::close_button(ui, &crate::tr("iso.show_all", &[]));
+                    #[cfg(test)]
+                    ui.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_kept"), all.rect));
+                    if all.clicked() {
+                        v.nav.show_rule_cats();
+                        v.nav.set_view_hidden(Default::default());
+                    }
+                })
+            });
+        });
+    Some(r.response.rect)
 }
 
 /// The free section plane as numbers: offset, angle about the vertical, flip and remove.
@@ -1078,7 +1151,7 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
     let widest = CATS
         .iter()
         .map(|c| {
-            let name = v.nav.t(&format!("v3d.cat.{c}")).to_owned();
+            let name = v.nav.t(&super::cat_key(c)).to_owned();
             ui.painter().layout_no_wrap(name, font.clone(), egui::Color32::PLACEHOLDER).size().x
         })
         .fold(0.0f32, f32::max);
@@ -1092,12 +1165,26 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
             ddc_ui::widgets::shell_kit::section_title(ui, &th, &tr);
             ui.end_row();
             for c in CATS {
-                let name = v.nav.t(&format!("v3d.cat.{c}")).to_owned();
+                let name = v.nav.t(&super::cat_key(c)).to_owned();
                 let mut r = v.nav.rules.get(c).copied().unwrap_or_default();
                 // the category name is the checkbox label, so it carries an accessible name
-                ddc_ui::widgets::checkbox(ui, &th, &mut r.visible, &name);
+                let shown = ddc_ui::widgets::checkbox(ui, &th, &mut r.visible, &name);
                 let mut t = r.transparency as u32;
-                ui.add_enabled(r.visible, egui::Slider::new(&mut t, 0..=90).suffix(" %")).why_off("option");
+                ui.horizontal(|ui| {
+                    // the slider and its number are two controls: each is read with its category
+                    let slider = egui::Slider::new(&mut t, 0..=90).show_value(false);
+                    let s = ui.add_enabled(r.visible, slider).labelled_by(shown.id);
+                    s.widget_info(|| egui::WidgetInfo::slider(r.visible, f64::from(t), &name));
+                    let number = egui::DragValue::new(&mut t).range(0..=90).suffix(" %").update_while_editing(false); // design-lint: widget
+                    let n = ui.add_enabled(r.visible, number).labelled_by(shown.id);
+                    n.widget_info(|| {
+                        let mut info = egui::WidgetInfo::drag_value(r.visible, f64::from(t));
+                        info.label = Some(name.clone());
+                        info
+                    });
+                    n.why_off("option");
+                    s.why_off("option");
+                });
                 r.transparency = t as u8;
                 if r == CatRule::default() {
                     v.nav.rules.remove(c);
@@ -1123,6 +1210,133 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
 
 #[cfg(test)]
 mod tests {
+    /// A turned box put round the selection by the panel button holds all of it.
+    #[test]
+    fn the_fit_button_of_the_box_panel_takes_the_turn_back() {
+        use ddc_render::{glam::Vec3, Aabb, Scene, SceneMesh};
+        let ends = [Vec3::ZERO, Vec3::new(10.0, 0.2, 3.0)];
+        let scene = Scene::new(vec![SceneMesh {
+            element: 0,
+            tag: 0,
+            positions: vec![[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.2, 3.0]],
+            triangles: vec![[0, 1, 2]],
+        }]);
+        let mut v = crate::viewport::Viewport::new();
+        v.nav.labels = crate::view3d::Labels::load(&ddc_ui::Catalog::new(ddc_ui::Lang::En));
+        v.section_box = Some(Aabb { min: Vec3::splat(-1.0), max: Vec3::splat(2.0) });
+        v.turn = 0.7;
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let id = egui::Id::new("fit.probe");
+        let mut pass = |v: &mut crate::viewport::Viewport, events: Vec<egui::Event>| {
+            crate::layout_contract::pass(&ctx, &mut th, id, events, &mut |ctx| {
+                egui::Area::new(id).fixed_pos(egui::pos2(40.0, 60.0)).show(ctx, |ui| super::box_panel(v, ui, &scene, 0.0));
+            });
+        };
+        for _ in 0..3 {
+            pass(&mut v, vec![]);
+        }
+        let pos = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("layout.v3d_fit"))).expect("the button is drawn").center();
+        let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        pass(&mut v, vec![egui::Event::PointerMoved(pos)]);
+        pass(&mut v, vec![button(true)]);
+        pass(&mut v, vec![button(false)]);
+        let b = v.section_box.unwrap();
+        assert!((b.min.x + 0.3).abs() < 1e-4 && (b.max.x - 10.3).abs() < 1e-4, "{b:?}");
+        assert_eq!(v.turn, 0.0);
+        assert!(ends.iter().all(|p| v.clip().keeps(*p)), "the ends of the selection are cut");
+    }
+
+    /// Box and plane fields show whole millimetres, whatever a pull has left.
+    #[test]
+    fn the_cut_fields_show_no_fractions_of_a_millimetre() {
+        use ddc_render::{glam::Vec3, Aabb, Scene};
+        fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_owned()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        for plane in [false, true] {
+            let mut v = crate::viewport::Viewport::new();
+            v.nav.units = crate::units::Units::Metric;
+            let frame = Aabb { min: Vec3::ZERO, max: Vec3::new(18.299_999, 9.100_83, 3.0) };
+            v.section_box = Some(frame);
+            v.section_plane = plane.then_some(crate::view3d::section_plane::Cut {
+                face: crate::view3d::boxdrag::Face { axis: 1, hi: true },
+                frame,
+                saved: None,
+                saved_turn: 0.0,
+            });
+            assert_eq!(crate::view3d::section_plane::active(&v).is_some(), plane);
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut texts = vec![];
+            for _ in 0..3 {
+                texts.clear();
+                let out = ctx.run(Default::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| super::box_panel(&mut v, ui, &Scene::default(), 0.0));
+                });
+                out.shapes.iter().for_each(|s| walk(&s.shape, &mut texts));
+            }
+            let u = v.nav.units;
+            let want: &[f64] = if plane { &[9.101] } else { &[18.3, 9.101, 3.0] };
+            for x in want {
+                let text = crate::units::edit_length(*x, u);
+                assert!(texts.iter().any(|t| t.contains(&text)), "{plane}: {text} in {texts:?}");
+            }
+            let now = v.section_box.unwrap();
+            assert_eq!(now, frame, "looking at the numbers moves nothing");
+        }
+    }
+
+    /// The off button of the panel keeps a pulled box and lets one round everything go.
+    #[test]
+    fn the_off_button_of_the_panel_remembers_only_a_box_that_cuts() {
+        use ddc_render::{glam::Vec3, Aabb, Scene};
+        let model = |x: f32| Some(Aabb { min: Vec3::ZERO, max: Vec3::new(x, 6.0, 3.0) });
+        for (top, again) in [(3.3, 20.3), (1.2, 10.3)] {
+            let mut scene = Scene::new(vec![]);
+            scene.bounds = model(10.0);
+            let mut v = crate::viewport::Viewport::new();
+            v.section_box = Some(Aabb { min: Vec3::splat(-0.3), max: Vec3::new(10.3, 6.3, top) });
+            let (ctx, mut th) = crate::layout_contract::driven_ctx();
+            let id = egui::Id::new("off.probe");
+            let mut pass = |v: &mut crate::viewport::Viewport, events: Vec<egui::Event>| {
+                crate::layout_contract::pass(&ctx, &mut th, id, events, &mut |ctx| {
+                    egui::Area::new(id).fixed_pos(egui::pos2(40.0, 60.0)).show(ctx, |ui| super::box_panel(v, ui, &scene, 0.0));
+                });
+            };
+            for _ in 0..3 {
+                pass(&mut v, vec![]);
+            }
+            let pos = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("layout.v3d_box_off"))).expect("the button is drawn").center();
+            let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+            pass(&mut v, vec![egui::Event::PointerMoved(pos)]);
+            pass(&mut v, vec![button(true)]);
+            pass(&mut v, vec![button(false)]);
+            assert_eq!(v.section_box, None, "off");
+            v.switch_box(None, model(20.0));
+            let b = v.section_box.expect("on again");
+            assert!((b.max.x - again).abs() < 1e-4, "{top}: {b:?}");
+        }
+    }
+
+    #[test]
+    fn a_storey_cut_is_raised_from_another_storey_by_the_difference_only() {
+        use ddc_render::glam::Vec3;
+        let mut v = super::Viewport::new();
+        v.rebase(0.0);
+        v.section_box = Some(super::Aabb { min: Vec3::new(0.0, 0.0, -0.3), max: Vec3::new(9.0, 6.0, 1.2) });
+        v.nav.level_view = Some((1, 1.2));
+        // a storey 6 m higher becomes the current one
+        v.rebase(6.0);
+        super::raise_cut(&mut v, 1.5);
+        let top = v.section_box.unwrap().max.z;
+        assert!((top + 4.5).abs() < 1e-4, "1.5 m above the view's own storey, not above the current one: {top}");
+        assert_eq!(v.nav.level_view, Some((1, 1.5)));
+    }
+
     #[test]
     fn the_hint_gives_way_to_the_selection_card() {
         use egui::{pos2, vec2, Rect};
@@ -1305,6 +1519,34 @@ mod tests {
         for k in ["v3d.walk.unit.m", "v3d.walk.unit.ft"] {
             assert_ne!(en.get(k), ru.get(k), "{k}");
         }
+    }
+
+    /// Enter in the name field saves the view, without a name under the next free number.
+    #[test]
+    fn enter_saves_a_view_with_or_without_a_name() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut v = Viewport::new();
+        v.nav.labels = Labels::load(&ddc_ui::Catalog::new(ddc_ui::Lang::En));
+        // of three views the first is deleted: "3D view 3" is still there
+        v.nav.saved = vec![(2, "3D view 2".into()), (3, "3D view 3".into())];
+        let mut save = |typed: &str| {
+            let key = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let text = (!typed.is_empty()).then(|| egui::Event::Text(typed.to_owned()));
+            for events in [vec![], text.into_iter().collect(), vec![key]] {
+                let input = egui::RawInput { events, ..Default::default() };
+                let _ = ctx.run(input, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        let th = ddc_ui::theme::of(ui.ctx());
+                        views_body(&mut v, ui, &th);
+                    });
+                });
+                ctx.memory_mut(|m| m.request_focus(egui::Id::new(SAVE_NAME)));
+            }
+            std::mem::take(&mut v.nav.pending)
+        };
+        assert_eq!(save(" Court "), [Action::Save("Court".into())]);
+        assert_eq!(save(""), [Action::Save("3D view 4".into())]);
     }
 
     #[test]

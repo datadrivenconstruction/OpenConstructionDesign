@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Laatta",
  "rebar_hosts.kind.footing": "Perustus",
  "rebar_hosts.kind.raft": "Perustuslaatta",
+ "rebar_hosts.kind.strip_footing": "Nauha-antura",
  "rebar_hosts.n.column": {
   "one": "# pilari",
   "other": "# pilaria"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# perustuslaatta",
   "other": "# perustuslaattaa"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# nauha-antura",
+  "other": "# nauha-anturaa"
  },
  "rebar_hosts.mixed_note": "Pilarit ja palkit saavat teräkset ja jousilenkit; seinät, laatat ja perustukset saavat verkon. Valitse yksi ryhmä lisätäksesi raudoitteen.",
  "rebar_hosts.why.mixed": "Valinta sekoittaa pilareita tai palkkeja seiniin, laattoihin tai perustuksiin. Valitse yksi ryhmä.",

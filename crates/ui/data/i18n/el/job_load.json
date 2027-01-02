@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Ανάλυση αρχείου",
  "job.stage.check": "Έλεγχος έργου",
+ "job.stage.requant": "Επανυπολογισμός ποσοτήτων",
  "job.stage.done": "Έτοιμο",
  "job.kind.wall": "Τοίχοι",
  "job.kind.opening": "Πόρτες και παράθυρα",

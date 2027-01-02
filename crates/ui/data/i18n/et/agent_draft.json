@@ -17,7 +17,7 @@
  "agent_draft.card.apply.desc": "Kirjutab märgitud toimingud mudelisse ühe tagasivõtu sammuna.",
  "agent_draft.card.recheck": "Kontrolli uuesti",
  "agent_draft.card.recheck.desc": "Koostab mustandi uuesti praeguse mudeli vastu.",
- "agent_draft.card.discard": "Loobu",
+ "agent_draft.card.discard": "Hülga",
  "agent_draft.card.discard.desc": "Hülgab kogu mustandi. Mudelit ei muudeta.",
  "agent_draft.applied": "Agendi mustand rakendatud ühe tagasivõtu sammuna",
  "agent_draft.discarded": "Agendi mustand hüljati; mudel on muutumatu",

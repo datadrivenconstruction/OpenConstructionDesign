@@ -113,7 +113,7 @@
  "xlw.offer_export": "Exportálás táblázatba…",
  "settings.spreadsheet": "Táblázat",
  "settings.spreadsheet_open_after": "Munkafüzet megnyitása exportálás után",
- "xlw.scope_not_extended": "Alkalmazva, de az új sorok nem kerültek a kijelölési hatókörbe.",
+ "xlw.scope_not_extended": "Alkalmazva, de az új sorok nem kerültek a kijelölési hatókörbe. Adja hozzá őket a kijelöléshez, és exportáljon újra.",
  "xlw.new_rows_not_in_book": "{n} új sor nem került a munkafüzetbe, exportálja újra.",
  "xl.msg.row_already_created_as_x_export_again": "a sor már létrehozva mint {}, exportálja újra a munkafüzetet",
  "xlw.applied_not_refreshed": "Alkalmazva, de a nézet nem frissült:",

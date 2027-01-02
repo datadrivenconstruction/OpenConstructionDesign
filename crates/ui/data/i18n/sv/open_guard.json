@@ -6,6 +6,6 @@
  "open_guard.locate": "Hitta",
  "open_guard.mem_low": "Lite minne: meshbudgeten halveras och bygget av detaljnivåer pausas",
  "open_guard.mem_low_short": "Lite minne: bygget av detaljnivåer pausas tills minnet frigörs",
- "open_guard.no_window": "Fönstret för det projektet kunde inte hittas",
+ "open_guard.no_window": "Fönstret för det projektet kunde inte hittas. Växla till det från aktivitetsfältet.",
  "open_guard.switch_window": "Växla till det fönstret"
 }

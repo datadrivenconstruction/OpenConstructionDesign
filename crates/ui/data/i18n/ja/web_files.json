@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} はダウンロードフォルダーにあります。このファイルがプロジェクトです。保管してください。",
+ "web_files.saved": "{name} のダウンロードをブラウザに渡しました。このファイルがプロジェクトです。保管してください。",
  "web_files.opened": "開きました: {name}",
  "web_files.read_failed": "{name} を読み込めませんでした: {why}",
  "web_files.too_big": "{name} は {size} MB です。ブラウザーの上限は {max} MB です。デスクトップ版で開いてください。",
@@ -12,5 +12,7 @@
  "web_files.original.new": "プロジェクトから新しい IFC ファイルを書き出します。元のファイルにあってこのプロジェクトにないものは含まれません。",
  "web_files.original.missing": "元のファイル {name} がこのページにありません。選択すると、変更はそのファイルの内容に書き込まれます。",
  "web_files.original.other": "{name} はこのプロジェクトを開いたファイルではないか、その後変更されています。",
- "web_files.original.cannot": "これらの変更は {name} に書き込めません。"
+ "web_files.original.cannot": "これらの変更は {name} に書き込めません。新しいファイルとして保存してください。",
+ "web_files.only_desktop": "デスクトップ版の機能です。クリックしてダウンロードします。",
+ "web_files.only_desktop_ribbon": "デスクトップ版の機能です。"
 }

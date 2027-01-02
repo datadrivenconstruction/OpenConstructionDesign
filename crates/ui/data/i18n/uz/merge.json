@@ -7,7 +7,7 @@
  "merge.working": "{file} o'qilmoqda va umumiy asos qidirilmoqda…",
  "merge.no_base": "Bu fayllarda umumiy asos yo'q, shuning uchun birlashtirib bo'lmaydi. Ikkalasi ham shu versiya yoki undan yangisi bilan yaratilgan bir loyihaning nusxalari bo'lishi kerak.",
  "merge.newer": "Bu fayl yangiroq versiyada saqlangan. Birlashtirish uchun ilovani yangilang.",
- "merge.damaged": "Bu fayl buzilgan va o'qib bo'lmaydi.",
+ "merge.damaged": "Bu fayl buzilgan va o'qib bo'lmaydi. Avvalroq saqlangan nusxani oching.",
  "merge.failed": "Birlashtirish amalga oshmadi: {e}",
  "merge.nothing": "Birlashtirish uchun hech narsa yo'q: bu fayldagi hamma narsa modelingizda bor.",
  "merge.total": "Jami",

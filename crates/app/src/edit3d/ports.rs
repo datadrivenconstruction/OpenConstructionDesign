@@ -154,12 +154,12 @@ fn layer(nav: &Nav, tool: Tool, busy: bool) -> Option<bool> {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn show(painter: &egui::Painter, view: &Viewport, ed: &Editor, cam: &Cam, tool: Tool, bodies: &Bodies, near: Option<Pos2>, busy: bool, ru: bool) {
     let Some(all) = layer(&view.nav, tool, busy) else { return };
-    let clip = super::section_box(view);
+    let clip = view.clip();
     let ports = wanted(ed, all, cam.eye, |p| {
         let q = scene_at(p, ed.scene_origin());
         Target::from_sel(Sel::Comp(p.comp)).is_some_and(|t| bodies.of(t).is_some())
             && cam.to_screen(q).is_some_and(|s| cam.rect.contains(s))
-            && clip.is_none_or(|b| q.cmpge(b.min).all() && q.cmple(b.max).all())
+            && clip.keeps(q)
     });
     let ov = crate::overlay::pal(view.dark);
     let font = egui::FontId::proportional(ddc_ui::theme::type_size::LABEL);
@@ -186,7 +186,7 @@ pub(super) fn show(painter: &egui::Painter, view: &Viewport, ed: &Editor, cam: &
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ddc_render::OrbitCamera;
+    use ddc_render::{Aabb, OrbitCamera};
 
     const UNIT: &str = "family Unit\ncategory equipment\nhost floor\nparam W length type 600mm\ntype \"Std\" W=600mm\nextrude B rect(0, 0, W, 400mm) z(0, 500mm)\nconnector Flow pipe heating at(W, 200mm, 400mm) dir(1, 0, 0) size(50mm)\nconnector Air duct supply_air at(300mm, 200mm, 500mm) dir(0, 0, 1) size(300mm, 200mm)\n";
 
@@ -243,6 +243,35 @@ mod tests {
         }
         let far = drawn(&ed, true, 25.0);
         assert!(far.iter().any(|x| x.chip.is_none()), "no room: the arrow stands without its chip");
+    }
+
+    /// The arrows go with the equipment, whichever cut takes it: box, turned box or a free plane.
+    #[test]
+    fn a_connector_behind_any_cut_is_not_drawn() {
+        let mut ed = placed(1);
+        ed.selection = vec![Sel::Comp(ed.model.component_ports(None).unwrap()[0].comp)];
+        let scene = crate::edit3d::scene3d::compose(&mut ed).0;
+        let bodies = Bodies::update(None, &ed, &scene, &[]);
+        let c = cam(5.0);
+        let lines = |v: &Viewport| {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                let p = ctx.layer_painter(egui::LayerId::background());
+                show(&p, v, &ed, &c, Tool::Select, &bodies, None, false, false);
+            });
+            out.shapes.iter().filter(|s| matches!(s.shape, Shape::LineSegment { .. })).count()
+        };
+        let mut v = Viewport::new();
+        assert_eq!(lines(&v), 2, "both connectors, nothing cut");
+        v.free = crate::view3d::free_plane::FreePlane::new(Vec3::new(-5.0, 0.0, 0.0), Vec3::X);
+        assert_eq!(lines(&v), 0, "all of it is behind the plane");
+        v.free = None;
+        // holds the unit as it stands; turned by 90 degrees about its centre it stands across
+        v.section_box = Some(Aabb { min: Vec3::new(-9.0, -1.0, -1.0), max: Vec3::new(1.0, 1.0, 2.0) });
+        assert_eq!(lines(&v), 2);
+        v.turn = std::f32::consts::FRAC_PI_2;
+        assert_eq!(lines(&v), 0, "outside the turned box");
     }
 
     #[test]

@@ -15,7 +15,7 @@
  "seq.unknown": "{code} no es un código de atajo. Pulse Espacio para buscar en todos los comandos.",
  "seq.unknown_near": "{code} no es un código de atajo. Códigos que empiezan por {first}: {list}. Pulse Espacio para buscar en todos los comandos.",
  "status.keys": "Teclas",
- "empty.sheets.action": "Nuevo plano",
+ "empty.sheets.action": "Nueva hoja",
  "help.ref.title": "Comandos y teclas",
  "help.ref.search": "Buscar un comando o una tecla (WA, Ctrl+Z)",
  "help.ref.empty": "No hay coincidencias. Pruebe con el nombre del comando o con menos letras.",

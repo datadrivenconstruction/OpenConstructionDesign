@@ -20,5 +20,7 @@
  "requant.recalc": "Przelicz ponownie",
  "requant.moved": "Przesunięte elementy: {n}",
  "requant.old.curtain": "Ściany osłonowe pokazują już nowe wartości; „Przelicz ponownie” pokaże, co się zmieniło.",
+ "requant.old.steel": "Elementy stalowe pokazują już masy z tablic kształtowników.",
+ "requant.old.steel_kept": "Masy stali nie zostały przeliczone i nadal pochodzą ze starszej wersji.",
  "requant.totals": "Sumy przed i po"
 }

@@ -18,7 +18,7 @@
  "joint.note.cases": "Zatěžovací stavy bez součinitelů: zatím není kombinace mezního stavu.",
  "joint.note.suspect": "Výpočet rámu je nejistý: zkontrolujte zatížení a podpory.",
  "joint.note.welds": "Svary nejsou kontrolovány.",
- "joint.note.unmet": "Tyto šrouby nebo svary v tomto uspořádání moment nepřenesou.",
+ "joint.note.unmet": "Tyto šrouby nebo svary v tomto uspořádání moment nepřenesou. Změňte šrouby, svary nebo uspořádání.",
  "joint.basis": "Předběžné, není to průkaz návrhu. Pružné rozdělení na šrouby a svar; ohyb desky, páčení a vytržení bloku nejsou kontrolovány. Porovnejte EN 1993-1-8, 3.6.1, 3.12 a 4.5.3.3. Spoj kontroluje kvalifikovaný inženýr.",
  "joint.err.kind": "Tento druh spoje zatím nemá kontrolu únosnosti.",
  "joint.err.no_loads": "Nejsou žádná zatížení: nejprve přidejte zatěžovací stav.",

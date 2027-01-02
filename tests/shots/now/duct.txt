@@ -1,0 +1,6 @@
+size 1600x1000
+click-demo walls
+run mep.duct
+quiet
+frames 8
+shot duct.png

@@ -7,5 +7,15 @@
  "sheets.dup.none": "Хуулахын тулд хуудас нээнэ үү",
  "sheets.dup.copy": "хуулбар",
  "cmd.view.sheet_duplicate.short": "Харагдацтай хуулах",
- "cmd.view.sheet_duplicate_title.short": "Титлийн хэсгийг хуулах"
+ "cmd.view.sheet_duplicate_title.short": "Титлийн хэсгийг хуулах",
+ "sheets.move.to": "Хуудас руу зөөх",
+ "sheets.move.done": "{number} хуудас руу зөөлөө",
+ "sheets.overlap": "{number} хуудас: сул зай алга, байгаа зүйлтэй давхцаж байна",
+ "sheets.split.sheets": "Шинэ хуудаснууд руу",
+ "sheets.rev.also": "Энэ засвартай, нэр нь хамт өөрчлөгдөх бусад хуудас: {n}",
+ "sheets.rev.renamed": "Засварын нэрийг {n} хуудсанд өөрчиллөө. Аль хэдийн илгээсэн бол буцаана уу.",
+ "sheets.rev.left": "Өөрчлөөгүй, тэнд дараагийн засвар бий: {sheets}.",
+ "sheets.rev.shared": "{sheets} хуудастай нийтлэг харагдацын үүл тэмдгээ хадгална: тэр хуудсанд энэ тэмдэгтэй өөрийн засвар бий.",
+ "sheets.print.markups": "Нээлттэй тэмдэглэл",
+ "sheets.print.levels_missing": "Аль ч хуудсанд план нь алга: {levels}"
 }

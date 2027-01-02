@@ -1,3 +1,3 @@
 {
- "far_origin.note": "Modellen har koordinater upp till {km} km från origo. 3D-bilden kan skaka, och fästning och mätning i 3D är inexakta: positioner avrundas där i steg om {mm} mm. glTF-exporten avrundas på samma sätt. Sparade koordinater ändras inte och IFC-exporten skriver dem i sin helhet."
+ "far_origin.note": "Modellen har koordinater upp till {km} km från origo. 3D-bilden kan skaka, och fästning och mätning i 3D är inexakta: positioner avrundas där i steg om {mm} mm. glTF-exporten avrundas på samma sätt. Sparade koordinater ändras inte och IFC-exporten skriver dem i sin helhet. För exakt arbete i 3D, flytta modellen nära noll i källfilen och importera den igen. Ett nytt projekt behåller kartpositionen som en IFC-fil anger med ett namngivet koordinatsystem (IfcMapConversion)."
 }

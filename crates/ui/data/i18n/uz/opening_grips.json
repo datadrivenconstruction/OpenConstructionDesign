@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Aylantirildi: {n}",
  "opening_grips.flip.none": "Aylantirish uchun eshik yoki derazani tanlang",
  "opening_grips.flip.fail": "Aylantirilmadi: {why}",
- "opening_grips.overlap": "Boshqa teshik bilan ustma-ust tushadi"
+ "opening_grips.overlap": "Boshqa teshik bilan ustma-ust tushadi",
+ "opening_grips.space": "Teng oraliqda joylash",
+ "opening_grips.space.no": "Bitta devorning chetki ikkitasi orasiga sig‘adigan uch yoki undan ko‘p eshik yoki derazani tanlang",
+ "opening_grips.flip.hint": "Bo‘sh joy: ochilish tomoni · F: oshiq-moshiq tomoni",
+ "opening_grips.butts": "{wall} devori tirqish o‘rnida shu devorga taqaladi"
 }

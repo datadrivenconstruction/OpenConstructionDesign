@@ -578,6 +578,7 @@ fn braces_and_bars_go_to_the_part_they_are_on() {
     refused(&mut f.m, "rebar", |m| m.split_line("beam", b, (6.0, 0.0)));
     let cut = f.plane((4.0, -1.0), (4.0, 1.0));
     refused(&mut f.m, "brace_out", |m| m.extend_line(at("beam", b, (1.0, 0.0)), cut));
+    refused(&mut f.m, "brace_out", |m| extended(m, at("beam", b, (1.0, 0.0)), cut));
 }
 
 #[test]
@@ -668,6 +669,7 @@ fn curtain_panels_keep_their_place() {
     f.m.set_curtain_panel(c, 3, 0, &door).unwrap();
     refused(&mut f.m, "curtain_panel", |m| m.split_line("curtain_wall", c, (3.5, 0.0)));
     refused(&mut f.m, "curtain_panel", |m| m.extend_line(at("curtain_wall", c, (1.0, 0.0)), cut));
+    refused(&mut f.m, "curtain_panel", |m| extended(m, at("curtain_wall", c, (1.0, 0.0)), cut));
     let new = f.m.split_line("curtain_wall", c, (3.0, 0.0)).unwrap();
     assert_eq!(cells(&f.m, new), [(0, 0), (3, 1)]);
 }
@@ -689,10 +691,12 @@ fn split_run_stays_one_network() {
     // an end that is joined stays, and a branch is not cut off
     let cut = f.plane((7.0, -1.0), (7.0, 1.0));
     refused(&mut f.m, "mep_joined", |m| m.extend_line(at("mep_run", new, (7.5, 0.0)), cut));
+    refused(&mut f.m, "mep_joined", |m| extended(m, at("mep_run", new, (7.5, 0.0)), cut));
     let cut = f.plane((1.0, -1.0), (1.0, 1.0));
     refused(&mut f.m, "mep_joined", |m| m.extend_line(at("mep_run", id, (0.5, 0.0)), cut));
     let cut = f.plane((3.0, -1.0), (3.0, 1.0));
     refused(&mut f.m, "mep_tap", |m| m.extend_line(at("mep_run", id, (4.0, 0.0)), cut));
+    refused(&mut f.m, "mep_tap", |m| extended(m, at("mep_run", id, (4.0, 0.0)), cut));
 }
 
 #[test]
@@ -870,4 +874,146 @@ fn a_refused_cut_has_a_code_and_its_text() {
     let r = Error::Modify(ModifyError::Line("hosted", "wall 3".into())).rejection();
     assert_eq!(r.code, ddc_ops::Code::Unsupported);
     assert!(r.got.unwrap().contains("wall 3"));
+}
+
+/// The picture of Extend and of Trim before the click.
+fn extended(m: &Model, line: LineAt, to: LineAt) -> Result<Vec<(Target, Line)>, Error> {
+    m.kept_lines(&m.extend_plan(line, to)?)
+}
+
+fn trimmed_to(m: &Model, a: LineAt, b: LineAt) -> Result<Vec<(Target, Line)>, Error> {
+    m.kept_lines(&m.trim_plan(a, b)?)
+}
+
+#[track_caller]
+fn same(a: &Line, b: &Line) {
+    assert_eq!(a.pts.len(), b.pts.len(), "{a:?} is not {b:?}");
+    close(a.bulge, b.bulge);
+    for (p, q) in a.pts.iter().zip(&b.pts) {
+        close(p.0, q.0);
+        close(p.1, q.1);
+        close(p.2, q.2);
+    }
+}
+
+/// The picture before the click is the line the click writes, and it is refused where the click is.
+#[test]
+fn the_preview_is_the_line_that_is_written() {
+    for kind in LINE_KINDS {
+        let mut f = fx();
+        let id = f.make(kind);
+        let (near, over) = (f.plane((4.0, -1.0), (4.0, 1.0)), f.plane((9.0, 2.0), (9.0, 3.0)));
+        let before = rows(&f.m);
+        for (x, to) in [(1.0, near), (5.0, near), (1.0, over)] {
+            let line = at(kind, id, (x, 0.0));
+            let seen = extended(&f.m, line, to).unwrap_or_else(|e| panic!("{kind}: {e}"));
+            assert!(rows(&f.m) == before, "{kind}: a preview writes nothing");
+            f.m.extend_line(line, to).unwrap();
+            assert_eq!((seen.len(), seen[0].0), (1, line.of));
+            same(&seen[0].1, &f.m.line_of(kind, id).unwrap());
+            let again = extended(&f.m, line, to).map(|_| ());
+            assert_eq!(again.unwrap_err().to_string(), f.m.extend_line(line, to).unwrap_err().to_string());
+            f.m.undo().unwrap();
+        }
+        if f.m.can_pin(kind) {
+            f.m.pin(&[(kind, id)]).unwrap();
+            let e = extended(&f.m, at(kind, id, (1.0, 0.0)), near).unwrap_err();
+            assert!(e.to_string().contains(crate::groups::PINNED_MSG), "{kind}: {e}");
+            assert!(f.m.extend_line(at(kind, id, (1.0, 0.0)), near).is_err(), "{kind}");
+        }
+    }
+}
+
+#[test]
+fn the_corner_preview_shows_both_lines() {
+    let mut f = fx();
+    let (b, g) = (f.make("beam"), f.make("grid"));
+    let w = f.wall((5.0, -2.0), (5.0, 2.0));
+    let wall = LineAt { of: Target::Wall(w), at: (5.0, 1.0) };
+    for (kind, id) in [("beam", b), ("grid", g)] {
+        let before = rows(&f.m);
+        let seen = trimmed_to(&f.m, at(kind, id, (1.0, 0.0)), wall).unwrap();
+        f.m.trim_line(at(kind, id, (1.0, 0.0)), wall).unwrap();
+        assert_eq!(seen.len(), 2);
+        same(&seen[0].1, &f.m.line_of(kind, id).unwrap());
+        same(&seen[1].1, &f.m.line_axis(Target::Wall(w)).unwrap());
+        assert_eq!((xy(seen[0].1.pts[1]), xy(seen[1].1.pts[0])), ((5.0, 0.0), (5.0, 0.0)), "{kind}");
+        f.m.undo().unwrap();
+        assert!(rows(&f.m) == before, "{kind}: one undo step");
+    }
+    f.m.pin(&[("wall", w)]).unwrap();
+    let e = trimmed_to(&f.m, at("beam", b, (1.0, 0.0)), wall).unwrap_err();
+    assert!(e.to_string().contains("element is pinned: wall"), "{e}");
+}
+
+/// Radius 2.5 about (2, 1.5) from (0, 0) to (4, 0), its middle at (2, -1).
+fn arc_wall(f: &mut Fx) -> (i64, ArcAxis) {
+    let w = f.wall((0.0, 0.0), (4.0, 0.0));
+    f.m.set_wall_bulge(w, 0.5).unwrap();
+    (w, f.m.line_axis(Target::Wall(w)).unwrap().arc().unwrap())
+}
+
+#[test]
+fn a_curved_wall_is_trimmed_and_its_door_stays() {
+    let mut f = fx();
+    let (w, arc) = arc_wall(&mut f);
+    let full = 10.0 * 0.5f64.atan();
+    close(arc.length(), full);
+    let spec = crate::OpeningSpec { along: 3.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let d = f.m.add_opening(w, &spec).unwrap();
+    let cut = f.wall((2.0, -3.0), (2.0, 3.0));
+    let click = |k: f64| {
+        let p = arc.point_at(k * arc.length());
+        Some((p.x, p.y))
+    };
+    let before = rows(&f.m);
+    let to = LineAt { of: Target::Wall(cut), at: (2.0, 2.0) };
+    let seen = extended(&f.m, LineAt { of: Target::Wall(w), at: click(0.9).unwrap() }, to).unwrap();
+    f.m.trim_to_at(w, Reference::Wall(cut), click(0.9)).unwrap();
+    let l = f.m.line_axis(Target::Wall(w)).unwrap();
+    same(&seen[0].1, &l);
+    close(l.plan_len(), full / 2.0);
+    close(l.arc().unwrap().radius, 2.5);
+    assert!(len(sub(xy(l.pts[0]), (2.0, -1.0))) < 1e-9 && xy(l.pts[1]) == (4.0, 0.0), "{l:?}");
+    let along: f64 = f.m.db.query_row("SELECT along FROM opening WHERE id=?1", [d], |r| r.get(0)).unwrap();
+    close(along, 3.0 - full / 2.0);
+    f.m.undo().unwrap();
+    assert!(rows(&f.m) == before, "one undo step");
+    // the other half has the door
+    let e = f.m.trim_to_at(w, Reference::Wall(cut), click(0.1)).unwrap_err();
+    assert!(matches!(e, Error::Modify(ModifyError::OpeningOutside(x)) if x == d), "{e:?}");
+    let seen = extended(&f.m, LineAt { of: Target::Wall(w), at: click(0.1).unwrap() }, to).unwrap_err();
+    assert_eq!(seen.to_string(), e.to_string());
+    assert!(rows(&f.m) == before);
+}
+
+#[test]
+fn a_curved_wall_is_extended_and_meets_a_straight_one() {
+    let mut f = fx();
+    let (w, _) = arc_wall(&mut f);
+    // the line x = 4.3 meets the circle nearest to the end (4, 0)
+    let far = f.wall((4.3, 3.0), (4.3, 5.0));
+    f.m.trim_to_at(w, Reference::Wall(far), Some((2.0, -1.0))).unwrap();
+    let l = f.m.line_axis(Target::Wall(w)).unwrap();
+    assert!(len(sub(xy(l.pts[1]), (4.3, 1.5 - 0.96f64.sqrt()))) < 1e-9 && xy(l.pts[0]) == (0.0, 0.0), "{l:?}");
+    close(l.plan_len(), 2.5 * (std::f64::consts::PI - 0.6f64.asin() - 0.92f64.acos()));
+    close(l.arc().unwrap().radius, 2.5);
+    f.m.undo().unwrap();
+    // a straight wall goes to the curved one, then both to their corner
+    let s = f.wall((2.0, -3.0), (2.0, -2.0));
+    f.m.trim_to_at(s, Reference::Wall(w), Some((2.0, -2.5))).unwrap();
+    let r = wall_row(&f.m.db, s).unwrap();
+    assert!(r.a == (2.0, -3.0) && len(sub(r.b, (2.0, -1.0))) < 1e-9, "{:?}", r.b);
+    f.m.undo().unwrap();
+    let stem = f.wall((4.0, 0.0), (7.0, 0.0));
+    let before = rows(&f.m);
+    crate::take_left_open();
+    f.m.trim_corner_at(w, s, Some((0.0, 0.0)), Some((2.0, -2.5))).unwrap();
+    let (l, r) = (f.m.line_axis(Target::Wall(w)).unwrap(), wall_row(&f.m.db, s).unwrap());
+    close(l.plan_len(), 5.0 * 0.5f64.atan());
+    assert!(len(sub(xy(l.pts[1]), r.b)) < 1e-9 && len(sub(r.b, (2.0, -1.0))) < 1e-9, "{l:?}");
+    // the wall on the part that is gone is named
+    assert_eq!(crate::take_left_open(), vec![(stem, Stayed::Curved)]);
+    f.m.undo().unwrap();
+    assert!(rows(&f.m) == before, "one undo step");
 }

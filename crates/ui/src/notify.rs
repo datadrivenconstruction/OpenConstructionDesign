@@ -41,6 +41,8 @@ pub struct Toast {
     pub step: bool,
     /// A choice row (`push_choice`): the text is a title, a click runs the command and closes.
     pub actions: Vec<ToastAction>,
+    /// Second button beside `action`: its label and command.
+    pub also: Option<(String, String)>,
 }
 
 /// One button of a choice toast; at most one is `primary`.
@@ -223,7 +225,23 @@ impl Toasts {
             entry: None,
             step: false,
             actions,
+            also: None,
         });
+    }
+    /// Adds a button to the message just pushed; an older message loses the same button, since
+    /// the command acts on what was said last.
+    pub fn also(&mut self, label: impl Into<String>, command: impl Into<String>) {
+        let command = command.into();
+        let Some(said) = self.history.last().map(|x| x.1.clone()) else { return };
+        for t in &mut self.live {
+            if t.also.as_ref().is_some_and(|a| a.1 == command) {
+                t.also = None;
+            }
+        }
+        if let Some(t) = self.live.iter_mut().rev().find(|t| t.text == said && t.actions.is_empty()) {
+            t.left = t.left.max(LIFE_ACTION);
+            t.also = Some((label.into(), command));
+        }
     }
     /// Closes every live toast that offers `command` among its choices.
     pub fn dismiss_command(&mut self, command: &str) {
@@ -343,6 +361,7 @@ impl Toasts {
             entry,
             step,
             actions: Vec::new(),
+            also: None,
         });
     }
     /// Age visible toasts by `dt` unless `hovered` (index into visible) is paused.

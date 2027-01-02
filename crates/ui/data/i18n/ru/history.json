@@ -23,7 +23,7 @@
  "history.kind.ceiling": "потолок",
  "history.kind.stair": "лестница",
  "history.kind.railing": "ограждение",
- "history.kind.mep_run": "инженерная трасса",
+ "history.kind.mep_run": "Участок сети",
  "history.kind.comp": "компонент",
  "history.kind.shaft": "шахта",
  "history.kind.ramp": "пандус",

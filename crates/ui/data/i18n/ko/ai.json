@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "오류",
- "ai.check.failed": "검사를 실행할 수 없었습니다",
+ "ai.check.failed": "검사를 실행할 수 없었습니다. 다시 시도하세요. 반복되면 도움말에서 알려 주세요.",
  "ai.check.fix_prompt": "이 발견 사항에 대한 수정안을 제시하세요: {what}. 요소: {els}.",
  "ai.check.hint": "검사를 실행하면 발견 사항이 여기에 표시됩니다.",
  "ai.check.info": "참고",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "답변이 끝날 때까지 기다리거나 중지하세요.",
  "ai.err.needs_confirm": "이 변경에는 확인이 필요합니다",
  "ai.err.needs_confirm.hint": "계획 카드를 열어 직접 적용하세요.",
+ "ai.err.cut": "답변이 중간에 끊겼습니다",
+ "ai.err.cut.hint": "이 답변의 내용은 모델에 적용되지 않았습니다. 이미 끝난 단계는 계획 카드에서 대기 중입니다. 거기에서 확인하거나 다시 질문하세요.",
  "ai.err.context": "요청이 AI 모델에 비해 너무 깁니다",
  "ai.err.context.hint": "선택 항목을 줄이거나 새 대화를 시작하세요.",
  "ai.err.disk": "디스크 공간 부족",
@@ -184,7 +186,7 @@
  "ai.settings.key": "키",
  "ai.settings.key_hint": "키를 붙여넣으면 시스템의 보안 저장소에 저장됩니다",
  "ai.settings.key_remove": "키 제거",
- "ai.settings.key_store_failed": "키를 시스템 보안 저장소에 저장할 수 없습니다",
+ "ai.settings.key_store_failed": "키를 시스템 보안 저장소에 저장할 수 없습니다. 다시 시도하세요. 반복되면 도움말에서 알려 주세요.",
  "ai.settings.key_delete_failed": "키를 시스템 보안 저장소에서 삭제할 수 없어 아직 이 컴퓨터에 남아 있습니다. 연결은 목록에 유지됩니다. 다시 시도하세요",
  "ai.settings.key_held": "이 키는 서비스 주소에 있었고 보안 저장소가 받아 주지 않았습니다. 앱이 닫힐 때까지만 보관되며 디스크의 파일에서는 제거되었습니다: 재시작 후 다시 입력하세요. 저장하면 저장소에 다시 시도합니다",
  "ai.settings.profiles_archived": "저장된 연결 파일을 읽을 수 없었습니다. 키처럼 보이는 텍스트를 가린 채 {path}로 옮겼습니다; 여전히 키가 남아 있을 수 있으니 더 이상 필요하지 않으면 삭제하세요. 연결은 비어 있는 상태로 시작합니다: 다시 추가하세요",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "평면도 배치 중",
  "ai.tool.place_underlay": "평면도 아래 스캔",
  "ai.settings.preset.vendor_sub": "주소가 입력되었습니다. 키를 붙여넣으세요. 모델 목록은 공급자에서 가져옵니다.",
- "ai.tool.underlay_on_sheets": "시트의 언더레이"
+ "ai.tool.underlay_on_sheets": "시트의 언더레이",
+ "ai.tool.list_unused": "사용하지 않는 항목 찾는 중",
+ "ai.tool.purge_unused": "사용하지 않는 항목 삭제 준비 중"
 }

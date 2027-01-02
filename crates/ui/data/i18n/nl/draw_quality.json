@@ -73,7 +73,7 @@
  "draw_quality.cat.ceiling": "Plafonds",
  "draw_quality.cat.stair": "Trappen",
  "draw_quality.cat.railing": "Leuningen",
- "draw_quality.cat.mep_run": "MEP-leidingen",
+ "draw_quality.cat.mep_run": "MEP-trajecten",
  "draw_quality.cat.comp": "Componenten",
  "draw_quality.cat.shaft": "Schachten",
  "draw_quality.unit.m": "m",

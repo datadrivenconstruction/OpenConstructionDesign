@@ -20,6 +20,7 @@
  "project.locked_save.body": "Bukas ang “{name}” sa ibang window ng OpenConstructionDesign, kaya hindi ito masusulatan. Isara ito doon o pumili ng ibang pangalan.",
  "project.newer.title": "File mula sa mas bagong bersyon",
  "project.newer.body": "Na-save ang proyektong ito ng mas bagong bersyon ng OpenConstructionDesign (format {found}, ang bersyong ito ay bumabasa hanggang {supported}). I-update ang programa para mabuksan ito. Hindi binago ang file.",
+ "project.newer.page": "Na-save ang file na ito ng mas bagong bersyon. I-reload ang page para mabuksan ito. Hindi binago ang file.",
  "project.damaged.title": "Sira ang file",
  "project.damaged.body": "Hindi nabasa ang proyekto: {detail}. Hindi binago ang file.",
  "project.damaged.prev": "Naunang kopya: {name}, na-save {date}. Magbubukas ito nang read-only; magtatanong ang Save ng bagong pangalan.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Permanenteng alisin ang mga napiling bersyon? Napili: {n}. Pindutin muli ang button.",
  "project.kept_review.empty": "Walang itinabing bersyon.",
  "project.kept_review.done": "Mga naalis na bersyon: {n}. Naroon pa dahil ginagamit o nabago: {left}.",
- "project.values_withdrawn": "Wala nang kasamang value para sa: {fields}. Pakilagay ang sa iyo sa Mga design value."
+ "project.values_withdrawn": "Wala nang kasamang value para sa: {fields}. Pakilagay ang sa iyo sa Mga design value.",
+ "project.rooms_not_counted": "Hindi binibilang sa lawak dahil sa pangalan: {names}, {area} lahat. Binibilang ang mga ito ng mga bersyon hanggang 2.1.5. Para mabilang ang isa, magdagdag ng salita sa pangalan nito."
 }

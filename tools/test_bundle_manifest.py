@@ -197,6 +197,18 @@ class BundleManifest(unittest.TestCase):
         self.assertRegex(text, r'<Files "manifest\.json">\s*Header set Cache-Control "no-cache"')
         self.assertRegex(text, r'<FilesMatch "\\\.html\$">\s*Header set Cache-Control "no-cache"')
 
+    def test_a_page_without_its_version_fails_the_site_check(self):
+        app = self.dist / "app"
+        self.write()
+        (app / "editor").mkdir(parents=True)
+        (app / "editor" / bm.MANIFEST).write_bytes((self.dist / bm.MANIFEST).read_bytes())
+        page = (WEB / "demo.html").read_text(encoding="utf-8")
+        said = lambda: [p for p in bm.site_problems(app) if p.startswith("index.html")]
+        (app / "index.html").write_text(page, encoding="utf-8")
+        self.assertEqual(len(said()), 1)
+        (app / "index.html").write_text(page.replace("__VERSION__", "2.1.6"), encoding="utf-8")
+        self.assertEqual(said(), [])
+
     def test_other_content_under_a_served_version_is_refused(self):
         import hashlib, subprocess
         app = self.dist / "site"

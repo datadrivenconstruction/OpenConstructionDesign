@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "קירות שהועתקו ללא חיבור לגג, לרצפה או למפלס, הגובה נשמר: {n}",
+ "modify_ops.loose_group": "ההעתק של הקבוצה {name} הוא רכיבים נפרדים ולא קבוצה: חלק ששייך גם לרכיבים שלא הועתקו, כמו פרופיל על קירות אחרים, לא הועתק",
  "modify_ops.op.done": "{op}: בוצע",
+ "modify_ops.loose_copies": "קבוצה {name}: הדלתות והחלונות החדשים הם רכיבים נפרדים. ערכו את הקבוצה כדי להוסיף אותם",
  "modify_ops.op.failed": "הפעולה לא הוחלה: {why}",
  "modify_ops.op.select_first": "בחר אלמנטים קודם",
  "modify_ops.op.nothing_selected": "לא נבחר דבר",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "בחר קיר מסך",
  "modify_ops.con.refused": "העריכה בוטלה: {why}. הסר את הנעילה (לחץ על התג שלה) או שנה את הערך",
  "modify_ops.con.breaks": "העריכה שוברת אילוץ",
+ "modify_ops.con.needs_straight": "„{rule}” דורש קו ישר, אך {line} יהפוך לקשת",
+ "modify_ops.con.would_collapse": "{line} יישאר ללא אורך",
  "modify_ops.con.added": "{title}: נוסף",
  "modify_ops.con.removed": "האילוץ הוסר",
  "modify_ops.con.lock_length": "נעילת אורך",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "החיתוך נמצא בקצה: בחר נקודה על הקו",
  "modify_ops.line.bend": "החיתוך נמצא בכיפוף או בחלק אנכי",
  "modify_ops.line.mep_joined": "הקצה הזה מחובר לקטע {what}: נתק אותו קודם",
- "modify_ops.line.mep_tap": "הקטע {what} מתפצל מהחלק שיוסר"
+ "modify_ops.line.mep_tap": "הקטע {what} מתפצל מהחלק שיוסר",
+ "modify_ops.line.unite_line": "{what}: אינו על קו אחד או מעגל אחד עם הקטע הראשון",
+ "modify_ops.line.unite_overlap": "{what}: חופף לאחרים או עומד ביניהם",
+ "modify_ops.line.unite_circle": "יחד היו הקטעים סוגרים את המעגל",
+ "modify_ops.line.unite_type": "{what}: סוג קיר אחר",
+ "modify_ops.line.unite_height": "{what}: מפלס, בסיס או גובה אחר",
+ "modify_ops.line.unite_side": "{what}: קו מיקום או נטייה אחרים, או שהשכבות הפוכות",
+ "modify_ops.line.unite_top": "{what}: החלק העליון או החזית מעוצבים או מחוברים אחרת",
+ "modify_ops.line.unite_state": "{what}: שייך לשלב, לחלופה או לקבוצה אחרים",
+ "modify_ops.line.unite_carries": "{what}: זיון, עומסים, יסודות או כרכובים אחרים",
+ "modify_ops.level_ended": "הפקודה הסתיימה כי מפלס אחר פעיל עכשיו"
 }

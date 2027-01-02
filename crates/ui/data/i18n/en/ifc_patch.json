@@ -10,6 +10,8 @@
   "ifc_patch.reason.mass": "Weights from this file were read in the wrong unit by an earlier version and are not written: import the file again",
   "ifc_patch.reason.no_export": "This new element has no representation in IFC. Save the project to keep it",
   "ifc_patch.reason.new_kind": "This new element is not written into the source file. Save the project to keep it, or export the project to a new IFC file",
+  "ifc_patch.reason.circuits": "Electrical circuits of this panel were changed or deleted, and the source file still has the old ones. Save the project to keep the change, or export the project to a new IFC file",
+  "ifc_patch.reason.zone": "The zone of this room was changed, and the source file does not have the change. Save the project to keep the change, or export the project to a new IFC file",
   "ifc_patch.reason.openings": "Openings or skylights of this element were changed or deleted, and the source file still has the old ones. Save the project to keep the change, or export the project to a new IFC file",
   "ifc_patch.reason.link": "The element is in the file, but a link to its material or type is not written; it is listed as not written",
   "ifc_patch.drop": "Drop",

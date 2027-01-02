@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "pola „{key}” nie można zmienić w zaznaczonych elementach",
+ "query.err.cannot_change": "pola „{key}” nie można zmienić w zaznaczonych elementach. Wybierz inne pole.",
  "query.err.div0": "dzielenie przez zero",
  "query.err.empty_cond": "pusty warunek",
  "query.err.expect_assign": "oczekiwano „pole=wartość”",
@@ -86,5 +86,6 @@
   "few": "# pomieszczenia",
   "many": "# pomieszczeń",
   "other": "# pomieszczeń"
- }
+ },
+ "query.err.no_material": "Brak materiału „{name}”: zmieniono nazwę lub usunięto."
 }

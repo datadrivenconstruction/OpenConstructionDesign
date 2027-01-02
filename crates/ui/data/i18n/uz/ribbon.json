@@ -6,5 +6,7 @@
  "ribbon.types.none": "Bu loyihada hali turlar yo'q",
  "ribbon.types.wall": "Devor turlari",
  "ribbon.types.window": "Deraza turlari",
- "ribbon.unpin": "Tezkor kirish panelidan olib tashlash"
+ "ribbon.unpin": "Tezkor kirish panelidan olib tashlash",
+ "ribbon.types.no_size": "{name} turining oʻlchami hali yoʻq: yangi elementlar {size} oladi",
+ "ribbon.types.gone": "{name} turi loyihada endi yoʻq: asbob endi {other} dan foydalanadi"
 }

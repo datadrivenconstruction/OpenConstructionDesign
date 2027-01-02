@@ -19,23 +19,6 @@ use std::collections::{BTreeMap, HashSet};
 pub const IDS_CAP: usize = ddc_ai::limits::RECEIPT_IDS.us();
 /// Categories named on the card; the rest fold into "+N more".
 pub const TOP_CATS: usize = 3;
-/// Tables whose rows are elements; types, parameters and settings are not counted.
-const ELEMENT_TABLES: [&str; 14] = [
-    "wall",
-    "opening",
-    "curtain_wall",
-    "slab",
-    "room",
-    "mep_run",
-    "comp",
-    "col",
-    "beam",
-    "ceiling",
-    "mesh",
-    "railing",
-    "roof",
-    "stair",
-];
 
 /// One applied plan.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +67,7 @@ impl Receipt {
         let mut n = 0;
         for e in diff {
             let Some(item) = e.item else { continue };
-            if !checked.contains(&item) || !ELEMENT_TABLES.contains(&e.key.0.as_str()) {
+            if !checked.contains(&item) || !crate::ai::plan::counted(&e.key.0) {
                 continue;
             }
             if !seen.insert(&e.key) {
@@ -286,7 +269,15 @@ pub fn rollback_or_pins(
     let mut taken = 0;
     let depth = app.ed.undo_len();
     let reached = loop {
-        let Some(top) = undo_head(&app.ed) else { break false };
+        let Some(top) = undo_head(&app.ed) else {
+            // a cut of the 3D view on top is no edit: it goes back on the way
+            if app.ed.top_is_cut() && taken < depth {
+                app.ed.undo();
+                taken += 1;
+                continue;
+            }
+            break false;
+        };
         // the journal grows upward: a lower top means the apply is no longer on the stack
         if top.0 < op_seq || taken >= depth {
             break false;
@@ -524,6 +515,31 @@ mod tests {
         let r = Receipt::summarize(5, &d, &[1]).unwrap();
         assert_eq!(r.n, 15);
         assert!(Receipt::summarize(5, &[row("wall_type", 1, RowKind::Created, Some(1))], &[1]).is_none());
+    }
+
+    #[test]
+    fn an_apply_of_ramps_braces_and_solids_leaves_a_receipt() {
+        let d = [
+            row("ramp", 1, RowKind::Created, Some(1)),
+            row("brace", 2, RowKind::Created, Some(1)),
+            row("solid", 3, RowKind::Created, Some(1)),
+            row("wall", 4, RowKind::Changed, Some(1)),
+        ];
+        assert_eq!(Receipt::summarize(5, &d[..1], &[1]).map(|r| r.n), Some(1));
+        let r = Receipt::summarize(5, &d, &[1]).unwrap();
+        assert_eq!((r.n, r.ids.len(), r.cats.len()), (4, 4, 4));
+    }
+
+    #[test]
+    fn a_section_box_set_after_the_apply_does_not_hold_its_way_back() {
+        let mut a = app();
+        let start = a.ed.model.last_op_seq().unwrap();
+        let seq = edit(&mut a, "applied");
+        let mut log = vec![Entry::Applied(receipt_of(&a, seq))];
+        a.ed.push_section_box(Default::default(), Default::default());
+        assert_eq!(rollback(&mut a, &mut log, seq), Some(2));
+        assert_eq!(a.ed.model.last_op_seq().unwrap(), start);
+        assert!(matches!(&log[0], Entry::Applied(r) if r.undone));
     }
 
     #[test]

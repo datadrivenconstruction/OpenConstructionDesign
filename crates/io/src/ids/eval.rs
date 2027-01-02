@@ -3,7 +3,11 @@
 //! Checking facts of elements against the specifications: which elements a specification applies
 //! to, and per element which requirement failed and what was found instead.
 
+use std::sync::{Arc, Mutex};
+
 use ddc_model::{ElKey, Model};
+
+use crate::sheets::{finish, next_frame, pause};
 
 use super::facts::{self, Elem, Fv, Kind};
 use super::{Card, Facet, Ids, Restr, Spec, Val};
@@ -13,13 +17,26 @@ const TOL: f64 = 1e-6;
 /// Values named as found in one reason.
 const FOUND_MAX: usize = 5;
 
-/// Why one requirement failed on one element; `code` is `missing`, `wrong` or `prohibited`.
+/// Why one requirement failed on one element; `code` is `missing`, `on_parts` (a quantity only the
+/// parts of the element have, named in `found`), `unread` (a quantity, and the export of a part
+/// failed: [`Report::unread`]), `wrong` or `prohibited`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reason {
     pub code: &'static str,
     /// The facet in IFC words (`Pset_WallCommon.FireRating = EI30`), never translated.
     pub facet: String,
     pub found: Vec<String>,
+}
+
+impl Reason {
+    /// The code as English words.
+    pub fn word(&self) -> &'static str {
+        match self.code {
+            "on_parts" => "stated only on the parts:",
+            "unread" => "not checked, the export of a part failed:",
+            code => code,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +79,8 @@ pub struct Report {
     pub specs: Vec<SpecResult>,
     /// Elements looked at.
     pub elements: usize,
+    /// Parts of the IFC export that failed, with the reason: their quantities were not checked.
+    pub unread: Vec<String>,
 }
 
 impl Report {
@@ -355,10 +374,31 @@ fn empty_given(f: &Facet, e: &Elem) -> bool {
     }
 }
 
+/// The quantities asked for by `f` that only the parts of `e` have. The set is not compared: that
+/// of the parts is named after their own class.
+fn on_parts(f: &Facet, e: &Elem) -> Vec<String> {
+    match f {
+        Facet::Property { set, name, .. } if set.names_quantities() => {
+            e.on_parts.iter().filter(|p| name.holds_word(&p.1)).map(|p| format!("{}.{}", p.0, p.1)).collect()
+        }
+        _ => vec![],
+    }
+}
+
+/// A quantity the failed export of a part may have kept from `e`.
+fn unread(f: &Facet, e: &Elem) -> bool {
+    e.unread && matches!(f, Facet::Property { set, .. } if set.names_quantities())
+}
+
 fn reason(f: &Facet, card: Card, e: &Elem) -> Option<Reason> {
     let (present, holds, mut found) = f.probe(e);
+    if card == Card::Required && !present {
+        found = on_parts(f, e);
+    }
     found.truncate(FOUND_MAX);
     let code = match card {
+        Card::Required if !present && !found.is_empty() => "on_parts",
+        Card::Required if !present && unread(f, e) => "unread",
         Card::Required if !present => "missing",
         Card::Required if !holds => "wrong",
         Card::Optional if present && !holds => "wrong",
@@ -403,15 +443,180 @@ pub fn check_facts(ids: &Ids, elems: &[Elem]) -> Report {
         title: ids.title.clone(),
         specs: ids.specs.iter().map(|s| one(s, elems)).collect(),
         elements: elems.len(),
+        unread: vec![],
     }
 }
 
-/// The model against the specifications. Reads the model only: keys the export would mint are
-/// minted inside a trial that is rolled back.
-pub fn check(m: &mut Model, ids: &Ids) -> Result<Report, String> {
-    let elems = facts::of_model(m)?;
-    if ddc_geom::cancel::requested() {
-        return Err("cancelled".into());
+/// One state of an open model: what was found in it holds while the model is in this state.
+#[derive(Clone, Debug)]
+pub struct State {
+    /// Number of the last journal entry (0: none); no two models of a process share one.
+    head: u64,
+    mark: ddc_model::ContentMark,
+    settings: Vec<(String, rusqlite::types::Value)>,
+}
+
+impl PartialEq for State {
+    fn eq(&self, o: &State) -> bool {
+        self.settings == o.settings
+            && if self.mark.same_model(&o.mark) { self.mark == o.mark } else { self.head != 0 && self.head == o.head }
     }
-    Ok(check_facts(ids, &elems))
+}
+
+impl State {
+    /// `None`: unknown, to be taken as changed. Writes to the `derived` tables do not count.
+    pub fn of(m: &Model, derived: &[&str]) -> Option<State> {
+        // a write not committed yet moves no mark
+        if !m.sql().is_autocommit() {
+            return None;
+        }
+        let mut settings = m.meta_values().ok()?;
+        settings.retain(|s| s.0 != super::KEY);
+        Some(State { head: m.change_head(), mark: m.content_mark(derived).ok()?, settings })
+    }
+
+    /// The state of a copy that is as its model was at `head`.
+    pub fn at_head(self, head: u64) -> State {
+        State { head, ..self }
+    }
+
+    /// The project settings are the same.
+    pub fn same_settings(&self, o: &State) -> bool {
+        self.settings == o.settings
+    }
+
+    /// Both are of the same open model.
+    pub fn same_model(&self, o: &State) -> bool {
+        self.mark.same_model(&o.mark)
+    }
+}
+
+struct Facts {
+    elems: Vec<Elem>,
+    unread: Vec<String>,
+}
+
+#[derive(Default)]
+struct Last {
+    /// The state, whether the quantities were read, and the elements.
+    facts: Option<(State, bool, Arc<Facts>)>,
+    exports: usize,
+}
+
+/// The elements of the last check, kept for a next one of the same state of the model.
+#[derive(Clone, Default)]
+pub struct Kept(Arc<Mutex<Last>>);
+
+impl Kept {
+    fn last(&self) -> std::sync::MutexGuard<'_, Last> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// How many IFC exports the checks have made.
+    pub fn exports(&self) -> usize {
+        self.last().exports
+    }
+
+    /// Lets the elements go: the project is closed.
+    pub fn clear(&self) {
+        self.last().facts = None;
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.last().facts.is_none()
+    }
+
+    fn get(&self, state: Option<&State>, quantities: bool) -> Option<Arc<Facts>> {
+        let l = self.last();
+        let (at, with, elems) = l.facts.as_ref()?;
+        (Some(at) == state && (*with || !quantities)).then(|| elems.clone())
+    }
+}
+
+/// The parts of a check, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Export,
+    Read,
+    Elements,
+    Specs,
+}
+
+pub(super) fn stop() -> Result<(), String> {
+    match ddc_geom::cancel::requested() {
+        true => Err("cancelled".into()),
+        false => Ok(()),
+    }
+}
+
+/// Lets a frame be drawn that names the step told last; the first may have been drawn already.
+async fn shown() {
+    next_frame().await;
+    next_frame().await;
+}
+
+/// [`check`] in steps, for a thread that has to draw frames in between; the export, its reading
+/// and the collecting of the element rows are one step each.
+/// `state` is what `m` is a copy of, or its own; `tell` hears each step with its count so far and
+/// in all (0: not counted).
+pub async fn check_steps(
+    m: &mut Model,
+    ids: &Ids,
+    kept: &Kept,
+    state: Option<State>,
+    tell: &dyn Fn(Step, usize, usize),
+) -> Result<Report, String> {
+    let quantities = ids.asks_quantities();
+    let facts = match kept.get(state.as_ref(), quantities) {
+        Some(e) => e,
+        None => {
+            let exported = if quantities {
+                tell(Step::Export, 0, 0);
+                shown().await;
+                kept.last().exports += 1;
+                let written = facts::Written::of(m);
+                stop()?;
+                tell(Step::Read, 0, 0);
+                shown().await;
+                Some(written?.read())
+            } else {
+                None
+            };
+            stop()?;
+            tell(Step::Elements, 0, 0);
+            shown().await;
+            let elems = facts::of_model(m, exported.as_ref(), &|i, n| tell(Step::Elements, i, n)).await?;
+            stop()?;
+            let facts = Arc::new(Facts { elems, unread: exported.map(|x| x.lost).unwrap_or_default() });
+            if let Some(s) = state {
+                kept.last().facts = Some((s, quantities, facts.clone()));
+            }
+            facts
+        }
+    };
+    let elems = &facts.elems;
+    let only_2x3 = |s: &Spec| {
+        let mut v = s.ifc_version.split_whitespace().peekable();
+        v.peek().is_some() && v.all(|v| v.eq_ignore_ascii_case("IFC2X3"))
+    };
+    let older = (quantities && ids.specs.iter().any(only_2x3)).then(|| facts::in_ifc2x3(elems));
+    let mut specs = Vec::with_capacity(ids.specs.len());
+    for s in &ids.specs {
+        stop()?;
+        tell(Step::Specs, specs.len(), ids.specs.len());
+        pause().await;
+        specs.push(one(s, older.as_ref().filter(|_| only_2x3(s)).unwrap_or(elems)));
+    }
+    Ok(Report { title: ids.title.clone(), specs, elements: elems.len(), unread: facts.unread.clone() })
+}
+
+/// The model against the specifications. Reads the model only: keys the export would mint are
+/// minted inside a trial that is rolled back. A next check of the same model on this thread uses
+/// the elements again while nothing was changed.
+pub fn check(m: &mut Model, ids: &Ids) -> Result<Report, String> {
+    thread_local! {
+        static KEPT: Kept = Kept::default();
+    }
+    let (kept, state) = (KEPT.with(Kept::clone), State::of(m, &[]));
+    finish(check_steps(m, ids, &kept, state, &|_, _, _| {}))
 }

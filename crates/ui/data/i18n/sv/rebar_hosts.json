@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Platta",
  "rebar_hosts.kind.footing": "Grund",
  "rebar_hosts.kind.raft": "Grundplatta",
+ "rebar_hosts.kind.strip_footing": "Grundsula",
  "rebar_hosts.n.column": {
   "one": "# pelare",
   "other": "# pelare"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# grundplatta",
   "other": "# grundplattor"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# grundsula",
+  "other": "# grundsulor"
  },
  "rebar_hosts.mixed_note": "Pelare och balkar tar stänger och bygel; väggar, plattor och grundplattor tar nät. Markera en grupp för att lägga till armering.",
  "rebar_hosts.why.mixed": "Markeringen blandar pelare eller balkar med väggar, plattor eller grunder. Markera en grupp.",

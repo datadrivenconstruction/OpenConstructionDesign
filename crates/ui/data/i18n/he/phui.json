@@ -5,7 +5,7 @@
  "phui.current": "נוכחי",
  "phui.current_tip": "השלב של אלמנטים חדשים",
  "phui.delete_tip": "מחיקה: האלמנטים עוברים לשלב הסמוך",
- "phui.delete_last": "לא ניתן למחוק את השלב האחרון",
+ "phui.delete_last": "לא ניתן למחוק את השלב האחרון. הוסיפו קודם שלב נוסף.",
  "phui.new_hint": "שלב חדש",
  "phui.name_needed": "הזן שם לשלב",
  "phui.add": "הוסף",

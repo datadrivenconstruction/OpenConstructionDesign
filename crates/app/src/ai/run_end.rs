@@ -272,8 +272,9 @@ pub fn accept(ed: &mut Editor, d: &mut Draft, allow_unasked: bool) -> Result<(),
         return Err(e);
     }
     let text = d.text.clone();
+    let access = super::access::Access::of(&ed.model).map_err(|e| e.to_string())?;
     let op = OpFn(Arc::new(move |m: &mut Model| -> Result<(), ddc_model::Error> {
-        m.load_family_def(&text, true).map(|_| ())
+        access.held(m, |m| m.load_family_def(&text, true).map(|_| ()))
     }));
     if let Err(e) = ed.run_op(op) {
         d.refused = Some(e.to_string());

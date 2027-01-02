@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: esta categoría está oculta en la vista, así que los elementos nuevos no se verán. Actívela en la visibilidad de la vista.",
  "cmd_noeffect.isolated": "{name}: la vista muestra solo elementos aislados, así que los nuevos no se verán. Primero anule la ocultación temporal.",
  "cmd_noeffect.filtered": "No seleccionado: el filtro de selección omite esta categoría. Cambie el filtro en la barra de estado.",
- "cmd_noeffect.skip_pinned": "No seleccionado: el elemento está fijado. Permita seleccionar elementos fijados en la barra de estado."
+ "cmd_noeffect.skip_pinned": "No seleccionado: el elemento está fijado. Permita seleccionar elementos fijados en la barra de estado.",
+ "cmd_noeffect.wall_of_level": "Este muro pertenece al nivel {level}: haga clic en él otra vez para abrir ese nivel"
 }

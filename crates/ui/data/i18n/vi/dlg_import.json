@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Đường dẫn tới tệp",
- "dlg.imp.unsupported": "Không thể nhập tệp .{ext}",
+ "dlg.imp.unsupported": "Không thể nhập tệp .{ext}. Được hỗ trợ: {list}. Hãy lưu tệp ở một trong các định dạng đó.",
  "dlg.imp.module_missing": "Để mở tệp {label}, hãy cài đặt mô-đun của nó",
  "dlg.imp.module_untrusted": "Mô-đun {label} đã được cài, nhưng chữ ký chưa được xác nhận",
  "dlg.imp.ready": "Sẵn sàng",

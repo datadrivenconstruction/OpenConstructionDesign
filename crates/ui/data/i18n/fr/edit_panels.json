@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · couches {a}/{b} traversent{node}",
  "edit_panels.we.node": " · nœud de {n} murs",
  "edit_panels.we.enter_number": "saisissez un nombre",
- "edit_panels.we.layer": "\n{name} {mm} mm · priorité {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · priorité {pr}{core}",
  "edit_panels.we.core": " · âme",
- "edit_panels.we.totals": "Retour aux ouvertures : {wrap}\nSaillies : {add} m³\nRainures par couche : {cut}{layers}",
+ "edit_panels.we.totals": "Retour aux ouvertures : {wrap}\nSaillies : {add}\nRainures par couche : {cut}{layers}",
  "edit_panels.sv.section": "Coupe",
  "edit_panels.sv.elevation": "Élévation",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "indiquez d'abord le point de départ",
  "edit_panels.dim.min_refs": "indiquez au moins deux références",
  "edit_panels.dim.no_wall": "cet axe ne croise aucun mur droit, et la cote en a besoin pour s'y accrocher",
+ "edit_panels.dim.angle_lines": "un angle demande deux murs droits non parallèles",
  "edit_panels.dim.fail": "cote non créée : {e}",
  "edit_panels.sec.added_grips": "« {name} » ajoutée : faites glisser la flèche pour tourner le côté et le bord en pointillés pour régler la profondeur"
 }

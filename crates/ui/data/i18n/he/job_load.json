@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "מפרש את הקובץ",
  "job.stage.check": "בודק את הפרויקט",
+ "job.stage.requant": "מחשב כמויות מחדש",
  "job.stage.done": "הושלם",
  "job.kind.wall": "קירות",
  "job.kind.opening": "דלתות וחלונות",

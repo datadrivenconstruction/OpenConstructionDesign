@@ -106,6 +106,17 @@ impl Model {
         view: AnnoView,
         items: &[AnnoBatchItem],
     ) -> Result<Vec<i64>, Error> {
+        self.add_annos_dressed(view, items, None)
+    }
+
+    /// [`Model::add_annos_batch`] where chain `i` takes the dimension style `dims[i]` (`None`: as the
+    /// drawing standard says); a style that is gone gives way to the one chosen last.
+    pub fn add_annos_dressed(
+        &mut self,
+        view: AnnoView,
+        items: &[AnnoBatchItem],
+        dims: Option<&[Option<i64>]>,
+    ) -> Result<Vec<i64>, Error> {
         if items.is_empty() {
             return Err(Error::Invalid("nothing to add".into()));
         }
@@ -124,8 +135,14 @@ impl Model {
                 let mut texts = text_styles_in(db)?;
                 let mut lines = line_styles_in(db)?;
                 let dim_style = dim_style_now(db)?;
+                let known: Vec<i64> = super::dim_style::styles_in(db)?.into_iter().map(|s| s.id).collect();
                 let mut out = Vec::with_capacity(items.len());
-                for it in items {
+                for (i, it) in items.iter().enumerate() {
+                    let worn = match dims.and_then(|d| d.get(i)) {
+                        Some(None) => None,
+                        Some(Some(id)) if known.contains(id) => Some(*id),
+                        _ => dim_style,
+                    };
                     let ts = match &it.text {
                         Some(s) => Some(text_id(db, &mut texts, s)?),
                         None => None,
@@ -144,7 +161,7 @@ impl Model {
                             ts,
                             ls,
                             it.shape.to_json().to_string(),
-                            dim_style.filter(|_| matches!(it.shape, AnnoShape::Dims { .. }))
+                            worn.filter(|_| matches!(it.shape, AnnoShape::Dims { .. }))
                         ],
                     )?;
                     out.push(db.last_insert_rowid());

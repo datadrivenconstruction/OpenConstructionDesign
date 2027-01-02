@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "천장",
  "sch.cat.stairs": "계단",
  "sch.cat.railings": "난간",
- "sch.cat.mep_runs": "MEP 배관/덕트",
+ "sch.cat.mep_runs": "MEP 배관 경로",
  "sch.cat.components": "구성요소",
  "sch.cat.rebar": "철근",
  "sch.cat.ramps": "경사로",
@@ -185,5 +185,7 @@
  "sch.group_fold": "그룹 접기",
  "sch.group_unfold": "그룹 펼치기",
  "sch.partial_tip": "부분 합계: {m}개 행 중 {n}개에만 값이 있습니다. 값 없음: {rows}",
- "sch.partial_total": "{total}({m} 중 {n})"
+ "sch.partial_total": "{total}({m} 중 {n})",
+ "sch.f.empty_zero": "0으로 계산함, 값 없음: {cols}",
+ "sch.f.empty_note": "빈 값을 0으로 계산한 셀: {n}"
 }

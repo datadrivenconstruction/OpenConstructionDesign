@@ -22,7 +22,7 @@
  "drafting_view.deleted": "“{name}” çizim görünümü silindi",
  "drafting_view.err": "Çizim görünümü: {e}",
  "drafting_view.name_taken": "“{name}” adlı bir çizim görünümü zaten var",
- "drafting_view.name_empty": "Ad boş olamaz",
+ "drafting_view.name_empty": "Ad boş olamaz. Bir ad yazın.",
  "drafting_view.stale": "Tamamlandı, ama görünüm yenilenmedi: {e}",
  "drafting_view.delete_ask": "“{name}” ve {n} açıklaması silinsin mi?",
  "drafting_view.delete_yes": "Sil",

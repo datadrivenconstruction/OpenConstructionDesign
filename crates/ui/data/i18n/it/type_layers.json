@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "I contorni mostrano i nuovi strati. Giunti, locali e quantità si aggiornano dopo la conferma della modifica.",
+ "type_layers.draft_limit": "Anteprima: {n} di {of} elementi",
  "type_layers.layer.insert": "Inserisci strato sotto",
  "type_layers.layer.delete": "Elimina strato",
  "type_layers.layer.delete_last": "Un tipo richiede almeno uno strato",

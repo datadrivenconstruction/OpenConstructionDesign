@@ -12,5 +12,9 @@
  "country.field.room.area_min": "Área da divisão, no mínimo",
  "country.field.room.height_min": "Altura da divisão, no mínimo",
  "country.field.room.label": "Designação da divisão",
- "country.field.room.width_min": "Largura da divisão, no mínimo"
+ "country.field.room.width_min": "Largura da divisão, no mínimo",
+ "country.field.sheet.numbering": "Numeração das pranchas",
+ "country.word.sheet_id": "número da prancha",
+ "country.word.sheet_title": "título da prancha",
+ "country.word.size": "formato da prancha"
 }

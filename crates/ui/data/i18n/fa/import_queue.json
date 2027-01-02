@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "در صف پشت کار در حال اجرا: {n}",
- "import_queue.queue_full": "صف پر است، {n} فایل اضافه نشدند",
+ "import_queue.queue_full": "صف پر است، {n} فایل اضافه نشدند. بقیه را پس از وارد شدن این‌ها اضافه کنید.",
  "import_queue.changed": "{name} بعد از ساخته شدن این پروژه به‌روز شده است. پروژهٔ قبلی باز شد.",
  "import_queue.import_again": "واردسازی دوباره",
  "import_queue.kept": "واردسازی تمام‌شده نگه داشته می‌شود",

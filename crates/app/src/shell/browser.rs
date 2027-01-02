@@ -4,22 +4,27 @@
 //! (Category → Family → Type), "Systems" (network kind → system → segments), "Rooms",
 //! tree search. Also the state of the browser windows and `register()` of their commands.
 //! Right-click on a type: "Select all instances" (in view / in project), "Replace type…" (`replace_type`).
+use crate::fault::Said as _;
 use super::library_ai;
 use super::library_card;
+use super::library_fav::Marks;
 use super::library_win::{self, Library};
 use super::param_editor::{self, Draft};
 use super::prop_rows::{self, Cached};
 use super::replace_type;
 use super::type_dialog::{self, Fam, TypeDraft};
+use super::type_drag::{self, TypeDrag};
 use super::EditorApp;
 use crate::editor::{Editor, Sel};
+use crate::ui_kit as kit;
+use crate::ui_kit::KitScroll as _;
 use crate::tools::component::Pick;
 use crate::units::Units;
 use ddc_model::Model;
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Lang, Theme};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// Windows and buffers of the project browser (UI thread).
@@ -27,6 +32,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 pub struct LaneC {
     pub type_dlg: Option<TypeDraft>,
     pub params: Option<Draft>,
+    /// Families offered before the parameter window opens, when nothing says which one.
+    pub params_pick: Option<Vec<String>>,
     pub library: Option<Library>,
     /// The library after «Place»: off the canvas until the library command opens it again.
     parked: Option<Library>,
@@ -43,6 +50,11 @@ pub struct LaneC {
     open: HashSet<u64>,
     tree: Option<Tree>,
     nav: Nav,
+    shelves: Shelves,
+    /// Family whose star was clicked in the tree, for [`take_shelves`].
+    star: Option<String>,
+    /// Group of [`Shelves`] folded or opened by a click.
+    fold: Option<(&'static str, bool)>,
     pub wall_vals: Cached<(u64, Units), prop_rows::WallVals>,
     pub opening_vals: Cached<(u64, Units), prop_rows::OpeningVals>,
     demo: Option<String>,
@@ -52,6 +64,49 @@ pub struct LaneC {
     drafts_memo: Option<DraftsMemo>,
     /// Library entries by (model address, `Editor::cache_key`, user folder stamp).
     lib_memo: Option<(LibKey, std::rc::Rc<Vec<crate::complib::Entry>>)>,
+}
+
+/// The two groups over the views, as the preferences hold them.
+#[derive(Clone, Default, PartialEq)]
+struct Shelves {
+    /// Families with a star.
+    fav: Vec<String>,
+    /// "Family : Type", the last placed first.
+    recent: Vec<String>,
+    closed: Vec<String>,
+}
+
+/// Takes what was placed and what a click in the tree changed into the preferences, and gives
+/// the tree their lists.
+fn take_shelves(prefs: &mut crate::prefs::Prefs) {
+    let (star, fold) = with(|s| (s.star.take(), s.fold.take()));
+    let mut changed = crate::fam_pick::take_used(&mut prefs.recent_families);
+    if let Some(family) = star {
+        let mut marks = Marks::read(&prefs.fav_families, &[]);
+        marks.toggle(&family);
+        prefs.fav_families = marks.fav;
+        changed = true;
+    }
+    if let Some((name, open)) = fold {
+        prefs.tree_closed.retain(|n| n != name);
+        if !open {
+            prefs.tree_closed.push(name.to_string());
+        }
+        changed = true;
+    }
+    if changed {
+        prefs.save();
+    }
+    with(|s| {
+        let now = &s.shelves;
+        if now.fav != prefs.fav_families || now.recent != prefs.recent_families || now.closed != prefs.tree_closed {
+            s.shelves = Shelves {
+                fav: prefs.fav_families.clone(),
+                recent: prefs.recent_families.clone(),
+                closed: prefs.tree_closed.clone(),
+            };
+        }
+    });
 }
 
 type LibKey = (usize, (u64, u64), Option<web_time::SystemTime>);
@@ -119,24 +174,88 @@ fn change_type(app: &mut EditorApp) {
 }
 
 fn open_params(app: &mut EditorApp) {
-    let m = &app.ed.model;
-    let selected = match app.ed.selection.first() {
+    start_params(&app.ed);
+}
+
+/// The selected element's family; with nothing selected and several families, the person says which.
+fn start_params(ed: &Editor) {
+    let m = &ed.model;
+    let selected = match ed.selection.first() {
         Some(&Sel::Comp(id)) => Some(id),
         Some(&Sel::Opening(id)) => m.opening_component(id).ok().flatten(),
         _ => None,
     };
-    let fam = selected
-        .and_then(|id| crate::fam_params_ui::family_of(m, id))
-        .or_else(|| m.families().ok().and_then(|v| v.first().map(|f| f.0)))
+    if let Some(fid) = selected.and_then(|id| crate::fam_params_ui::family_of(m, id)) {
+        let ctype = selected.and_then(|id| m.component(id).ok()).map(|c| c.ctype);
+        open_on(m, fid, ctype);
+        return;
+    }
+    let mut names: Vec<String> = m.families().map(|v| v.into_iter().map(|f| f.1).collect()).unwrap_or_default();
+    if names.is_empty() {
+        names = ddc_model::library().map(|v| v.into_iter().map(|f| f.name).collect()).unwrap_or_default();
+    }
+    match names.as_slice() {
+        [one] => open_named(m, one),
+        [] => {}
+        _ => with(|s| s.params_pick = Some(names)),
+    }
+}
+
+/// The parameter window on a project family, at the sizes of the type `ctype`.
+fn open_on(m: &Model, fid: i64, ctype: Option<i64>) {
+    let Ok(f) = stored_family(m, fid) else { return };
+    let types = m.comp_types(fid).unwrap_or_default();
+    let ty = types.into_iter().find(|t| Some(t.0) == ctype).map(|t| t.1);
+    with(|s| s.params = Some(Draft::from_family(&f).on_type(ty)));
+}
+
+/// The parameter window on the project family `name`, else on the library one.
+fn open_named(m: &Model, name: &str) {
+    let f = m
+        .family_id(name)
+        .ok()
+        .flatten()
         .and_then(|id| stored_family(m, id).ok())
-        .or_else(|| ddc_model::library().ok().and_then(|v| v.into_iter().next()));
-    if let Some(f) = fam {
+        .or_else(|| ddc_model::library().ok().and_then(|v| v.into_iter().find(|f| f.name == name)));
+    if let Some(f) = f {
         with(|s| s.params = Some(Draft::from_family(&f)));
     }
 }
 
+/// The question which family; stays until one is picked or it is closed.
+fn params_picker(ctx: &egui::Context, ed: &Editor, ru: bool, names: Vec<String>) {
+    let mut open = true;
+    let (mut picked, mut cancel) = (None, false);
+    kit::Dialog::new("params_pick", crate::tr_str(ru, "pe.which_family"), kit::DialogSize::Form)
+        .open(&mut open)
+        .show(ctx, |ui| {
+            egui::ScrollArea::vertical().max_height(360.0).kit_show(ui, |ui| {
+                for n in &names {
+                    if kit::secondary_button(ui, n.as_str()).clicked() {
+                        picked = Some(n.clone());
+                    }
+                }
+            });
+            kit::dialog_footer(ui, |ui| {
+                cancel = kit::cancel_button(ui, crate::tr_str(ru, "pe.cancel")).clicked();
+            });
+        });
+    match picked {
+        Some(n) => open_named(&ed.model, &n),
+        None if open && !cancel => with(|s| s.params_pick = Some(names)),
+        None => {}
+    }
+}
+
+/// Layout probe seam: the family question over `names`; true while it stays open.
+#[cfg(test)]
+pub(crate) fn layout_params_pick(ed: &Editor, ctx: &egui::Context, lang: Lang, names: Vec<String>) -> bool {
+    params_picker(ctx, ed, lang == Lang::Ru, names);
+    with(|s| s.params_pick.take().is_some())
+}
+
 /// The project family with the type sizes it holds now: the definition keeps only those it was loaded with.
-fn stored_family(m: &Model, fid: i64) -> Result<ddc_geom::component::Family, ddc_model::Error> {
+pub(super) fn stored_family(m: &Model, fid: i64) -> Result<ddc_geom::component::Family, ddc_model::Error> {
     let mut f = m.family(fid)?;
     f.types = m
         .comp_types(fid)?
@@ -156,6 +275,17 @@ pub fn open_library_window() {
     with(|s| s.library.get_or_insert_with(Library::default).query.clear());
 }
 
+/// Opens the library window on the project's family `name`.
+pub(crate) fn open_library_family(name: &str) {
+    library_ai::forget_seed();
+    with(|s| {
+        let lib = s.library.get_or_insert_with(Library::default);
+        lib.query.clear();
+        lib.category = None;
+        (lib.source, lib.pick, lib.ty) = (crate::complib::Source::Project, Some(name.to_string()), None);
+    });
+}
+
 /// Opens the library window on the category of `scope`.
 pub(crate) fn open_library_on(scope: crate::fam_pick::Scope) {
     use crate::fam_pick::Scope;
@@ -171,6 +301,9 @@ pub(crate) fn open_library_on(scope: crate::fam_pick::Scope) {
         let lib = s.library.get_or_insert_with(Library::default);
         lib.query.clear();
         lib.category = category.map(|c| c.name().to_string());
+        if lib.category.is_some() {
+            lib.shelf = None;
+        }
     });
 }
 
@@ -249,6 +382,9 @@ pub fn ru(app: &EditorApp) -> bool {
 /// Project browser windows; called every frame from `panel_docks`.
 pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     demo(app);
+    // noted here too: the next line takes the list of placed families
+    crate::family_keep::note_placed(&app.ed, &crate::fam_pick::used_families());
+    take_shelves(&mut app.prefs);
     let ru = ru(app);
     let u = app.ed.tool.units;
     replace_type::show(ctx, &app.sh.theme, ru, &mut app.ed);
@@ -258,7 +394,13 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             with(|s| s.type_dlg = Some(d));
         }
     }
+    // closed, or dropped with its project: the outlines go with it
+    let dialog = super::layer_draft::Slot::Dialog;
+    if with(|s| s.type_dlg.is_none()) && super::layer_draft::clear(dialog) {
+        ctx.request_repaint();
+    }
     poll_family_file(ctx, app);
+    crate::family_keep::run_asked(app);
     library_ai::frame(ctx, app, with(|s| s.library.is_some()));
     if let Some(mut lib) = (!library_ai::away()).then(|| with(unpark)).flatten() {
         let entries = library_entries(&app.ed);
@@ -273,15 +415,33 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             let j = s.load_job.as_ref()?;
             Some(library_win::Loading { file: j.file(), step: j.progress.now() })
         });
+        let shown = lib.pick.as_deref().filter(|_| lib.source != crate::complib::Source::Builtin);
+        lib.kept = shown.and_then(|n| crate::family_keep::view(&app.ed, n));
+        lib.marks = Marks::read(&app.prefs.fav_families, &app.prefs.recent_families);
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
+        if std::mem::take(&mut lib.marks.changed) {
+            app.prefs.fav_families = lib.marks.fav.clone();
+            app.prefs.save();
+        }
         library_ai::after(app, &mut lib);
         if let Some((name, def)) = lib.load.take() {
             load_checked(&mut app.ed, &name, def, &app.sh.cat);
         }
-        if let Some((name, def)) = lib.download.take() {
+        if let Some((name, ask)) = lib.ask.take() {
+            crate::family_keep::run(app, &name, ask);
+        }
+        if let Some((name, mut def)) = lib.download.take() {
+            // a project family goes out with the types the project has now
+            if lib.shelf.is_some() || lib.source == crate::complib::Source::Project {
+                let m = &app.ed.model;
+                if let Some(d) = m.family_id(&name).ok().flatten().and_then(|id| m.family_def_with_types(id).ok()) {
+                    def = d.into();
+                }
+            }
             download_family(app, &name, def);
         }
         if let Some(i) = with(|s| s.import_in.take()) {
+            lib.clash = i.got.as_ref().map(|f| crate::family_keep::clashes(f)).unwrap_or_default();
             lib.import = Some(i);
         }
         let mut park = false;
@@ -307,7 +467,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             if let Some(d) = crate::complib::user_dir() {
                 match ddc_model::fs::create_dir_all(&d) {
                     Ok(()) => crate::gfx::open_path(&d),
-                    Err(e) => app.ed.status = Some(e.to_string()),
+                    Err(e) => app.ed.status = Some(crate::fault::io(&e)),
                 }
             } else {
                 app.ed.status = Some(app.sh.cat.t("ux_library.from_file_off"));
@@ -328,21 +488,16 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             app.run(c);
         }
     }
-    if let Some(mut d) = with(|s| s.params.take()) {
-        match param_editor::window(ctx, &app.sh.theme, u, &mut d) {
-            None => with(|s| s.params = Some(d)),
-            Some(param_editor::Outcome::Ok) => {
-                if !save_params(&mut app.ed, &d, &app.sh.cat) {
-                    with(|s| s.params = Some(d));
-                }
-            }
-            Some(param_editor::Outcome::Cancel) => {}
-        }
+    if let Some(names) = with(|s| s.params_pick.take()) {
+        params_picker(ctx, &app.ed, ru, names);
+    }
+    if let Some(d) = with(|s| s.params.take()) {
+        params_window(ctx, &mut app.ed, &app.sh.theme, &app.sh.cat, u, d);
     }
 }
 
 /// The own families changed on disk: the list is read again.
-pub(super) fn forget_library() {
+pub(crate) fn forget_library() {
     with(|s| s.lib_memo = None);
 }
 
@@ -353,7 +508,13 @@ fn unpark(s: &mut LaneC) -> Option<Library> {
     Some(match s.parked.take() {
         Some(mut old) => {
             old.query = open.query;
+            if open.category.is_some() {
+                old.shelf = None;
+            }
             old.category = open.category.or(old.category);
+            if open.pick.is_some() {
+                (old.source, old.pick, old.ty, old.category) = (open.source, open.pick, None, None);
+            }
             old
         }
         None => open,
@@ -378,7 +539,7 @@ fn pick_family_file(app: &mut EditorApp) {
 }
 
 /// «Download» of the library card: the family definition goes to a file the person names.
-fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
+pub(crate) fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
     let c = &app.sh.cat;
     let stem: String = name
         .chars()
@@ -448,23 +609,26 @@ fn cancel_family_file(app: &mut EditorApp) {
     app.ed.status = Some(app.sh.cat.tf("ux_library.load_cancelled", &[("file", &j.file())]));
 }
 
-/// «Add to My library» of the preview: the checked families as files of the library folder.
+/// «Add to My library» of the preview: the checked families as files of the library folder; where
+/// there is none, into the project.
 fn add_family_file(app: &mut EditorApp, lib: &mut Library, imp: library_win::Import) {
     let c = &app.sh.cat;
     let Ok(fams) = &imp.got else { return };
     let Some(dir) = crate::complib::user_dir() else {
-        app.ed.status = Some(c.t("ux_library.from_file_off"));
+        for e in fams {
+            load_checked(&mut app.ed, &e.fam.name, e.def.clone(), c);
+        }
         return;
     };
-    match crate::complib::import_into_user_dir(&dir, fams) {
-        Ok(_) => {
-            let names: Vec<String> = fams.iter().map(|e| library_win::family_label(c, &e.fam.name)).collect();
+    match crate::family_keep::take_in(&app.ed.model, &dir, fams, lib.how.take()) {
+        Ok(own) => {
+            let names: Vec<String> = own.iter().map(|n| library_win::family_label(c, n)).collect();
             let n = names.len().to_string();
             app.ed.status = Some(c.tf("ux_library.added", &[("n", &n), ("names", &names.join(", "))]));
-            lib.source = crate::complib::Source::User;
+            lib.open_source(crate::complib::Source::User);
             lib.category = None;
             lib.query.clear();
-            lib.pick = fams.first().map(|e| e.fam.name.clone());
+            lib.pick = own.into_iter().next();
             lib.ty = None;
             with(|s| s.lib_memo = None);
         }
@@ -495,11 +659,14 @@ pub fn load_family_def(ed: &mut crate::editor::Editor, name: &str, def: std::syn
         m.load_family(&def).map(|_| ())
     }));
     let r = ed.run_op(f);
+    if r.is_ok() {
+        crate::family_keep::note_if_same(ed, name);
+    }
     ed.status = Some(match &r {
         Ok(()) => c.tf("browser.family_loaded", &[("name", name)]),
         Err(e) => c.tf(
             "browser.family_load_failed",
-            &[("name", name), ("e", e.to_string().as_str())],
+            &[("name", name), ("e", e.in_words().as_str())],
         ),
     });
     r.is_ok()
@@ -516,21 +683,72 @@ pub fn load_family(ed: &mut crate::editor::Editor, name: &str, c: &Catalog) -> b
         Ok(()) => c.tf("browser.family_loaded", &[("name", name)]),
         Err(e) => c.tf(
             "browser.family_load_failed",
-            &[("name", name), ("e", e.to_string().as_str())],
+            &[("name", name), ("e", e.in_words().as_str())],
         ),
     });
     r.is_ok()
 }
 
-/// What the parameter editor changed: parameter lines, and per type the cells that differ.
-#[derive(Default)]
-struct ParamSave {
-    params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
-    /// Type name, the parameters whose cell changed, their new values (none: the default again).
-    types: Vec<(String, Vec<String>, Vec<(String, ddc_geom::component::Value)>)>,
+fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Catalog, u: Units, mut d: Draft) {
+    super::live_preview::clear_family();
+    let st = params_status(&ed.model, &d, cat);
+    let keep = match param_editor::window(ctx, theme, u, &mut d, &st) {
+        None => Some(d),
+        Some(param_editor::Outcome::Ok) => (!apply_params(ed, &mut d, cat, None)).then_some(d),
+        Some(param_editor::Outcome::Pinned(all)) => (!apply_params(ed, &mut d, cat, Some(all))).then_some(d),
+        Some(param_editor::Outcome::Load) => {
+            d.fault = (!load_family(ed, &d.family, cat)).then(|| ed.status.clone().unwrap_or_default());
+            Some(d)
+        }
+        Some(param_editor::Outcome::Switch(name)) => {
+            let fid = ed.model.family_id(&name).ok().flatten();
+            Some(fid.and_then(|id| stored_family(&ed.model, id).ok()).map_or(d, |f| Draft::from_family(&f)))
+        }
+        Some(param_editor::Outcome::Cancel) => None,
+        Some(param_editor::Outcome::Keep) => {
+            if let Ok(Some(fid)) = ed.model.family_id(&d.family) {
+                crate::family_keep::keep_soon(fid);
+            }
+            Some(d)
+        }
+    };
+    if let Some(d) = keep.as_ref().filter(|_| st.dirty) {
+        super::live_preview::family(ed, d, cat);
+    }
+    with(|s| s.params = keep);
 }
 
-fn save_plan(f: &ddc_geom::component::Family, d: &Draft, c: &Catalog) -> Result<ParamSave, String> {
+fn params_status(m: &Model, d: &Draft, c: &Catalog) -> param_editor::Status {
+    let families = m.families().map(|v| v.into_iter().map(|f| f.1).collect()).unwrap_or_default();
+    let fid = m.family_id(&d.family).ok().flatten();
+    let dirty = params_dirty(m, d);
+    let elements = fid
+        .filter(|_| dirty)
+        .and_then(|id| {
+            let plan = save_plan(&stored_family(m, id).ok()?, d, c).ok()?;
+            if !plan.params.is_empty() {
+                return m.family_comp_count(id).ok();
+            }
+            plan.types.iter().try_fold(0, |n, t| {
+                let of = match m.comp_type_id(id, &t.0).ok()? {
+                    Some(t) => m.comp_type_levels(t).ok()?.iter().map(|l| l.1).sum(),
+                    None => 0u64,
+                };
+                Some(n + of)
+            })
+        });
+    param_editor::Status { in_project: fid.is_some(), dirty, elements, families }
+}
+
+/// What the parameter editor changed: parameter lines, and per type the cells that differ.
+#[derive(Default)]
+pub(super) struct ParamSave {
+    pub(super) params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
+    /// Type name, the parameters whose cell changed, their new values (none: the default again).
+    pub(super) types: Vec<(String, Vec<String>, Vec<(String, ddc_geom::component::Value)>)>,
+}
+
+pub(super) fn save_plan(f: &ddc_geom::component::Family, d: &Draft, c: &Catalog) -> Result<ParamSave, String> {
     let base = Draft::from_family(f);
     let refused = |name: &str| c.tf("pe.rename_refused", &[("name", name)]);
     // rows are only ever added: the ones before keep their place, so a changed name is a rename
@@ -610,20 +828,133 @@ fn write_params(m: &mut Model, fid: i64, plan: &ParamSave) -> Result<(), ddc_mod
     Ok(())
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Parameter editor OK: parameter rows and type sizes of a project family in a single operation.
 /// A family that exists only in the library must first be loaded into the project. `false` keeps the window open.
 pub fn save_params(ed: &mut crate::editor::Editor, d: &Draft, c: &Catalog) -> bool {
-    let fid = match ed.model.family_id(&d.family) {
-        Ok(Some(id)) => id,
-        _ => {
-            ed.status = Some(c.tf("browser.family_missing", &[("name", d.family.as_str())]));
-            return false;
-        }
+    save_params_to(ed, d, c, true)
+}
+
+/// The family of the draft, what to write, and whether a parameter it has already is edited:
+/// then every element of the family follows, else those of the edited types.
+fn planned(m: &Model, d: &Draft, c: &Catalog) -> Result<(i64, ParamSave, bool), String> {
+    let Ok(Some(fid)) = m.family_id(&d.family) else {
+        return Err(c.tf("browser.family_missing", &[("name", d.family.as_str())]));
     };
-    let plan = stored_family(&ed.model, fid)
-        .map_err(|e| crate::said(&e))
-        .and_then(|f| save_plan(&f, d, c));
-    let plan = match plan {
+    let f = stored_family(m, fid).map_err(|e| crate::said(&e))?;
+    let plan = save_plan(&f, d, c)?;
+    let edited = plan.params.iter().any(|x| f.param_shown(&x.0).is_some());
+    Ok((fid, plan, edited))
+}
+
+/// Ids of the types whose elements a save changes.
+fn changed_types(m: &Model, fid: i64, plan: &ParamSave, edited: bool) -> Vec<i64> {
+    if edited {
+        return m.comp_types(fid).map(|v| v.into_iter().map(|t| t.0).collect()).unwrap_or_default();
+    }
+    plan.types.iter().filter_map(|t| m.comp_type_id(fid, t.0.trim()).ok().flatten()).collect()
+}
+
+/// Apply of the parameter window. Pinned elements are asked about first: `all` is the answer.
+/// `false` keeps the window, with the question or with the reason at the cell it is about.
+fn apply_params(ed: &mut Editor, d: &mut Draft, c: &Catalog, all: Option<bool>) -> bool {
+    (d.pinned, d.fault, d.fault_at) = (None, None, None);
+    if all.is_none() {
+        if let Ok((fid, plan, edited)) = planned(&ed.model, d, c) {
+            let types = changed_types(&ed.model, fid, &plan, edited);
+            let n = crate::fam_params_ui::pinned_of(&ed.model, &types);
+            if n > 0 {
+                let of = |t: &i64| ed.model.comp_type_instances(*t).map_or(0, |v| v.len());
+                let total: usize = types.iter().map(of).sum();
+                d.pinned = Some((n, plan.params.is_empty() && total as u64 > n));
+                return false;
+            }
+        }
+    }
+    let all = all.unwrap_or(true);
+    if save_params_to(ed, d, c, all) {
+        return true;
+    }
+    d.fault = ed.status.clone();
+    if let Some((at, range)) = refused_size(ed, d, c, all) {
+        if let (Some(why), Some(range)) = (d.fault.as_mut(), range) {
+            *why = format!("{} · {range}", why.trim_end_matches('.'));
+        }
+        d.fault_at = Some(at);
+    }
+    false
+}
+
+/// The first changed size the model refuses by itself, with the text of its cell, and the
+/// allowed range of a length. Found by trials; nothing of them is kept.
+#[allow(clippy::type_complexity)]
+fn refused_size(ed: &mut Editor, d: &Draft, c: &Catalog, all: bool) -> Option<((String, String, String), Option<String>)> {
+    const CELLS: usize = 20;
+    use ddc_geom::component::{Kind, Value};
+    let (fid, plan, edited) = planned(&ed.model, d, c).ok()?;
+    let m = &mut ed.model;
+    let few = placed_changed(m, fid, edited, &plan.types.iter().map(|t| t.0.trim().to_string()).collect::<Vec<_>>());
+    if !plan.params.is_empty() || few > crate::fam_params_ui::TRIAL_ELEMENTS {
+        return None;
+    }
+    let one = |ty: &str, p: &str, v: Option<Value>| ParamSave {
+        params: vec![],
+        types: vec![(ty.to_string(), vec![p.to_string()], v.map(|v| (p.to_string(), v)).into_iter().collect())],
+    };
+    let cells = plan.types.iter().flat_map(|(ty, names, vals)| {
+        names.iter().map(move |p| (ty, p, vals.iter().find(|v| v.0 == *p).map(|v| v.1.clone())))
+    });
+    for (ty, p, v) in cells.take(CELLS) {
+        let alone = one(ty, p, v.clone());
+        if m.trial(|m| write_answered(m, fid, &alone, all)).is_ok() {
+            continue;
+        }
+        let row = d.rows.iter().position(|r| r.name.trim() == p.as_str())?;
+        let text = d.types.iter().find(|t| t.0 == *ty)?.1.get(row)?.clone();
+        let held = m.comp_type_id(fid, ty.trim()).ok().flatten().zip(m.family(fid).ok());
+        let now = held.and_then(|(t, f)| crate::fam_params_ui::value_of(m, t, &f, p));
+        let range = match (d.rows[row].kind, now, v) {
+            (Kind::Length, Some(now), Some(Value::Num(bad))) => {
+                crate::fam_params_ui::length_range(m, now, bad, c.lang == Lang::Ru, |m, x| {
+                    write_answered(m, fid, &one(ty, p, Some(Value::Num(x))), all)
+                })
+            }
+            _ => None,
+        };
+        return Some(((ty.clone(), p.clone(), text), range));
+    }
+    None
+}
+
+/// The changed types with pinned elements and others: the others leave for a copy of the type.
+fn split_types(m: &Model, fid: i64, plan: &ParamSave) -> Vec<(i64, usize, Vec<crate::fam_params_ui::Picked>)> {
+    let of = |(i, t): (usize, &(String, Vec<String>, Vec<_>))| {
+        let id = m.comp_type_id(fid, t.0.trim()).ok().flatten()?;
+        let (held, loose): (Vec<_>, Vec<_>) = m.comp_type_instances(id).ok()?.into_iter().partition(|x| x.2);
+        (!held.is_empty()).then(|| (id, i, loose.into_iter().map(|x| (x.0, x.1)).collect()))
+    };
+    plan.types.iter().enumerate().filter_map(of).collect()
+}
+
+/// Writes the plan for every element, or (`all` off) with the pinned ones left as they are.
+fn write_answered(m: &mut Model, fid: i64, plan: &ParamSave, all: bool) -> Result<(), ddc_model::Error> {
+    if all {
+        let edited = !plan.params.is_empty();
+        let types = changed_types(m, fid, plan, edited);
+        return crate::fam_params_ui::through_pins(m, &types, |m| write_params(m, fid, plan));
+    }
+    let split = split_types(m, fid, plan);
+    for (id, at, loose) in split.iter().filter(|s| !s.2.is_empty()) {
+        let (_, changed, values) = &plan.types[*at];
+        crate::fam_params_ui::move_to_copy(m, fid, *id, loose, changed, values)?;
+    }
+    let whole = plan.types.iter().enumerate().filter(|(i, _)| split.iter().all(|s| s.1 != *i));
+    let rest = ParamSave { params: plan.params.clone(), types: whole.map(|(_, t)| t.clone()).collect() };
+    write_params(m, fid, &rest)
+}
+
+fn save_params_to(ed: &mut Editor, d: &Draft, c: &Catalog, all: bool) -> bool {
+    let (fid, plan, edited) = match planned(&ed.model, d, c) {
         Ok(p) => p,
         Err(why) => {
             ed.status = Some(why);
@@ -633,12 +964,41 @@ pub fn save_params(ed: &mut crate::editor::Editor, d: &Draft, c: &Catalog) -> bo
     if plan.params.is_empty() && plan.types.is_empty() {
         return true;
     }
+    let names: Vec<String> = plan.types.iter().map(|t| t.0.trim().to_string()).collect();
+    let mut types = changed_types(&ed.model, fid, &plan, edited);
+    let split = if all { vec![] } else { split_types(&ed.model, fid, &plan) };
+    let still: u64 = split.iter().map(|s| crate::fam_params_ui::pinned_of(&ed.model, &[s.0])).sum();
+    let count = placed_changed(&ed.model, fid, edited, &names).saturating_sub(still);
+    let pushes = ed.pushes;
     let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
-        write_params(m, fid, &plan)
+        write_answered(m, fid, &plan, all)
     }));
     match ed.run_op(f) {
         Ok(()) => {
-            ed.status = Some(c.tf("browser.params_saved", &[("name", d.family.as_str())]));
+            let mut said = c.tf("browser.params_saved", &[("name", d.family.as_str())]);
+            if count > 0 {
+                said = format!("{said} · {}", c.tf("fam_params.changed", &[("n", &count.to_string())]));
+            }
+            // those without pins stand under the copies of their types now
+            types.retain(|t| split.iter().all(|s| s.0 != *t));
+            let named = ed.model.comp_types(fid).unwrap_or_default();
+            for first in split.iter().filter_map(|s| s.2.first()) {
+                let Ok(t) = ed.model.component(first.0).map(|x| x.ctype) else { continue };
+                types.push(t);
+                if let Some(n) = named.iter().find(|n| n.0 == t) {
+                    said = format!("{said} · {}", c.tf("fam_params.new_type", &[("name", n.1.as_str())]));
+                }
+            }
+            ed.status = Some(said);
+            ed.undo_offer = ed.entry_since(pushes);
+            let marks: Vec<Act> = if edited {
+                vec![Act::Comp(fid, 0)]
+            } else {
+                types.into_iter().map(|t| Act::Comp(fid, t)).collect()
+            };
+            if !marks.is_empty() {
+                crate::shell::highlight::flash(ed, marks);
+            }
             true
         }
         Err(e) => {
@@ -646,6 +1006,20 @@ pub fn save_params(ed: &mut crate::editor::Editor, d: &Draft, c: &Catalog) -> bo
             false
         }
     }
+}
+
+/// Placed elements a save changed, on every level: all of the family after an edited parameter,
+/// else those of the edited types.
+fn placed_changed(m: &Model, fid: i64, edited: bool, types: &[String]) -> u64 {
+    if edited {
+        return m.family_comp_count(fid).unwrap_or(0);
+    }
+    let of = |name: &String| {
+        let id = m.comp_type_id(fid, name).ok().flatten()?;
+        let sql = "SELECT COUNT(*) FROM comp WHERE ctype=?1";
+        m.sql().query_row(sql, [id], |r| r.get::<_, i64>(0)).ok()
+    };
+    types.iter().filter_map(of).sum::<i64>() as u64
 }
 
 /// The parameter editor differs from the family it shows (the project's, else the library's).
@@ -722,12 +1096,15 @@ pub(crate) fn on_model_reset() {
     with(|s| {
         s.type_dlg = None;
         s.params = None;
+        s.params_pick = None;
         s.drafts_memo = None;
     });
+    super::live_preview::clear_family();
 }
 
 /// Discard on the project question: both windows close without writing, as Cancel does.
 pub(crate) fn discard_drafts() {
+    super::live_preview::clear_family();
     with(|s| {
         s.type_dlg = None;
         s.params = None;
@@ -747,7 +1124,7 @@ pub(crate) fn save_drafts(ed: &mut Editor, c: &Catalog) -> bool {
         ty = None;
     }
     if ok && params.as_ref().is_some_and(|d| params_dirty(&ed.model, d)) {
-        ok = params.as_ref().is_some_and(|d| save_params(ed, d, c));
+        ok = params.as_mut().is_some_and(|d| apply_params(ed, d, c, None));
         if ok {
             params = None;
         }
@@ -773,6 +1150,21 @@ pub enum Act {
     Select(Sel, Option<i64>),
     /// A library family the project has not loaded: index into its group's `picks`.
     Lib(usize),
+    /// Doors (1) or windows (0) of one size: width and height in millimetres.
+    Size(i64, i64, i64),
+    /// The runs of a system of one kind and size: the system and [`row_hash`] of what they share.
+    Run(i64, u64),
+    /// Trusses of one web pattern, by [`row_hash`] of its name.
+    Truss(u64),
+    /// Script parts of one name, by [`row_hash`] of their IFC class and name.
+    Solid(u64),
+}
+
+/// What the elements of a row share, small enough for an [`Act`].
+pub(crate) fn row_hash(of: impl Hash) -> u64 {
+    let mut h = DefaultHasher::new();
+    of.hash(&mut h);
+    h.finish()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -819,20 +1211,18 @@ fn or_empty(c: &Catalog, kids: Vec<Node>) -> Vec<Node> {
 /// lists none.
 pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
     let ru = c.lang == Lang::Ru;
-    let used = |k: i64| (k > 0).then(|| k.to_string());
-    let sys = |fam: Fam, q: &str| -> Option<Node> {
-        let kids: Vec<Node> = type_dialog::types_of(m, fam)
+    let used = |k: usize| (k > 0).then(|| k.to_string());
+    let sys = |fam: Fam| -> Option<Node> {
+        let kids: Vec<Node> = type_dialog::types_by_name(m, fam)
             .into_iter()
-            .filter_map(|(id, n)| used(count(m, q, id)).map(|k| node(n, k, Act::Type(fam, id), vec![])))
+            .filter_map(|(id, n)| used(uses(m, fam, id)).map(|k| node(n, k, Act::Type(fam, id), vec![])))
             .collect();
         (!kids.is_empty()).then(|| node(fam.label(ru), "", Act::None, kids))
     };
-    // a member type is used by columns, beams, braces, joists and truss chords and webs
-    let member_use = "SELECT (SELECT count(*) FROM col WHERE mtype=?1) + (SELECT count(*) FROM beam WHERE mtype=?1)          + (SELECT count(*) FROM brace WHERE mtype=?1) + (SELECT count(*) FROM beam_system WHERE mtype=?1)          + (SELECT count(*) FROM truss WHERE chord_type=?1 OR web_type=?1)";
     let mut out: Vec<Node> = [
-        sys(Fam::Wall, "SELECT count(*) FROM wall WHERE wtype=?1"),
-        sys(Fam::Slab, "SELECT count(*) FROM slab WHERE stype=?1"),
-        sys(Fam::Member, member_use),
+        sys(Fam::Wall),
+        sys(Fam::Slab),
+        sys(Fam::Member),
     ]
     .into_iter()
     .flatten()
@@ -846,6 +1236,7 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
     let trusses: Vec<Node> = grouped("SELECT count(*), web FROM truss GROUP BY web ORDER BY web")
         .into_iter()
         .map(|mut n| {
+            n.act = Act::Truss(row_hash(&n.label));
             let k = format!("opt.web.{}", n.label);
             if c.table(Lang::En).contains_key(&k) {
                 n.label = c.t(&k);
@@ -878,7 +1269,11 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
         };
         let kids: Vec<Node> = rows
             .into_iter()
-            .map(|(n, w, h)| node(format!("{} x {}", len(w), len(h)), n.to_string(), Act::None, vec![]))
+            .map(|(n, w, h)| {
+                let mm = |v: f64| (v * 1000.0).round() as i64;
+                let act = Act::Size(i64::from(kind == "door"), mm(w), mm(h));
+                node(format!("{} x {}", len(w), len(h)), n.to_string(), act, vec![])
+            })
             .collect();
         if !kids.is_empty() {
             out.push(node(c.t(key), "", Act::None, kids));
@@ -888,15 +1283,16 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
     let known = ddc_model::SOLID_CATEGORIES.iter().map(|r| format!("'{}'", r.0)).collect::<Vec<_>>().join(",");
     let by_class = ddc_model::SOLID_CATEGORIES
         .iter()
-        .map(|&(class, key)| (format!("ifc_class='{class}'"), key))
-        .chain([(format!("coalesce(ifc_class,'') NOT IN ({known})"), "solid")]);
-    for (cond, key) in by_class {
-        let kids = grouped(&format!(
+        .map(|&(class, key)| (format!("ifc_class='{class}'"), class, key))
+        .chain([(format!("coalesce(ifc_class,'') NOT IN ({known})"), "", "solid")]);
+    for (cond, class, key) in by_class {
+        let mut kids = grouped(&format!(
             "SELECT count(*), CASE WHEN name='' THEN coalesce(ifc_type,'') ELSE name END AS n FROM solid              WHERE void=0 AND {cond} GROUP BY n ORDER BY n"
         ));
         if kids.is_empty() {
             continue;
         }
+        kids.iter_mut().for_each(|k| k.act = Act::Solid(row_hash((class, &k.label))));
         let label = c.t(&format!("type_dialog.warn.cat.{key}"));
         match out.iter_mut().find(|n| n.label == label) {
             Some(n) => n.kids.extend(kids),
@@ -916,7 +1312,8 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
             .unwrap_or_default()
     };
     for (fid, name, cat) in fams {
-        let types = m.comp_types(fid).unwrap_or_default();
+        let mut types = m.comp_types(fid).unwrap_or_default();
+        types.sort_by(|a, b| crate::schedule::natural(&a.1, &b.1));
         let kids: Vec<Node> = types
             .into_iter()
             .map(|(tid, tn)| {
@@ -979,23 +1376,15 @@ pub fn systems(m: &Model, c: &Catalog) -> Vec<Node> {
             .unwrap_or_default()
             .into_iter()
             .map(|(d, sh, w, h, n)| {
-                let size = if sh == "round" {
-                    format!("Ø{:.0}", w * 1000.0)
-                } else {
-                    format!("{:.0}×{:.0}", w * 1000.0, h * 1000.0)
-                };
+                let size = type_dialog::size_text(&sh, w, h, crate::units::active_units());
                 let what = c.t(match d.as_str() {
                     "duct" => "browser.run.duct",
                     "cable_tray" => "browser.run.tray",
                     "conduit" => "browser.run.conduit",
                     _ => "browser.run.pipe",
                 });
-                node(
-                    format!("{what} {size}"),
-                    n.to_string(),
-                    Act::System(s.id),
-                    vec![],
-                )
+                let same = row_hash((d.as_str(), sh.as_str(), w.to_bits(), h.to_bits()));
+                node(format!("{what} {size}"), n.to_string(), Act::Run(s.id, same), vec![])
             })
             .collect();
         let total: usize = kids.len();
@@ -1060,11 +1449,44 @@ pub(crate) fn select_row(ed: &mut Editor, act: Act) {
     }
 }
 
+/// "1200\u{d7}6000": two lengths in the units of the project.
+fn two_sizes(a: f64, b: f64) -> String {
+    let u = crate::units::active_units();
+    format!("{}\u{d7}{}", crate::units::edit_length(a, u), crate::units::edit_length(b, u))
+}
+
+/// Width and length of a ramp, sides of the box around a shaft.
+fn core_size(m: &Model, kind: &str, id: i64) -> Option<String> {
+    if kind == "ramp" {
+        let s = m.ramp(id).ok()?;
+        let len = s.path.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+        return Some(two_sizes(s.width, len));
+    }
+    let ring = m.shaft(id).ok()?.ring;
+    let side = |v: Vec<f64>| {
+        let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |r, x| (r.0.min(*x), r.1.max(*x)));
+        (hi - lo).max(0.0)
+    };
+    (!ring.is_empty()).then(|| two_sizes(side(ring.iter().map(|p| p.0).collect()), side(ring.iter().map(|p| p.1).collect())))
+}
+
+/// `name` with the level of the row's element after it.
+fn on_level(levels: &[(i64, String)], name: String, act: &Act) -> String {
+    match act {
+        Act::Select(_, Some(l)) => levels
+            .iter()
+            .find(|x| x.0 == *l)
+            .map_or(name.clone(), |x| format!("{name} \u{b7} {}", x.1)),
+        _ => name,
+    }
+}
+
 /// Project ramps and zones, separators of the current level.
 fn core_elements(ed: &Editor) -> Vec<Node> {
     use crate::tr;
     let m = &ed.model;
     let mut out = vec![];
+    let levels = rows2(m, "SELECT id, name FROM level");
     let ramps = m.all_ramps().unwrap_or_default();
     if !ramps.is_empty() {
         out.push(node(
@@ -1076,12 +1498,10 @@ fn core_elements(ed: &Editor) -> Vec<Node> {
                 .map(|(id, _)| {
                     let label = tr("core_tools.browser.ramp", &[("id", id.to_string().as_str())]);
                     let broken = matches!(m.ramp_problem(*id), Ok(Some(_)));
-                    node(
-                        label,
-                        if broken { "⚠" } else { "" },
-                        core_act(ed, "ramp", *id),
-                        vec![],
-                    )
+                    let act = core_act(ed, "ramp", *id);
+                    let size = core_size(m, "ramp", *id).unwrap_or_default();
+                    let note = if broken { format!("⚠ {size}") } else { size };
+                    node(on_level(&levels, label, &act), note, act, vec![])
                 })
                 .collect(),
         ));
@@ -1115,7 +1535,8 @@ fn core_elements(ed: &Editor) -> Vec<Node> {
                 .iter()
                 .map(|id| {
                     let label = tr("shaft_tool.browser.shaft", &[("id", id.to_string().as_str())]);
-                    node(label, "", core_act(ed, "shaft", *id), vec![])
+                    let act = core_act(ed, "shaft", *id);
+                    node(on_level(&levels, label, &act), core_size(m, "shaft", *id).unwrap_or_default(), act, vec![])
                 })
                 .collect(),
         ));
@@ -1175,17 +1596,26 @@ pub fn datums(ed: &Editor, c: &Catalog) -> Vec<Node> {
 
 /// Search: a node stays if its own name matches (with its subtree) or a descendant's name matches.
 pub fn filter(nodes: &[Node], q: &str) -> Vec<Node> {
-    let q = q.trim().to_lowercase();
-    if q.is_empty() {
-        return nodes.to_vec();
-    }
+    let q = q.to_lowercase();
+    keep(nodes, &q.split_whitespace().collect::<Vec<_>>())
+}
+
+/// The words `label` does not hold.
+fn missing<'a>(words: &[&'a str], label: &str) -> Vec<&'a str> {
+    let label = label.to_lowercase();
+    words.iter().copied().filter(|w| !label.contains(w)).collect()
+}
+
+/// A word found on a branch counts for the rows below it: "walls 200".
+fn keep(nodes: &[Node], words: &[&str]) -> Vec<Node> {
     nodes
         .iter()
         .filter_map(|n| {
-            if n.label.to_lowercase().contains(&q) {
+            let left = missing(words, &n.label);
+            if left.is_empty() {
                 return Some(n.clone());
             }
-            let kids = filter(&n.kids, &q);
+            let kids = keep(&n.kids, &left);
             (!kids.is_empty()).then(|| Node { kids, ..n.clone() })
         })
         .collect()
@@ -1246,12 +1676,129 @@ fn row_window(top: f32, clip: (f32, f32), n: usize) -> std::ops::Range<usize> {
     from.min(to)..to
 }
 
+#[derive(Default)]
 struct Group {
     title: String,
+    /// One of [`Shelves`], over the views.
+    shelf: Option<&'static str>,
     icon: &'static str,
     rows: Vec<Flat>,
     shown: Vec<u32>,
     picks: Vec<Pick>,
+    /// Families by project type id, those of `picks` by [`lib_key`]: their pictures and what is placed.
+    items: HashMap<i64, crate::fam_pick::Item>,
+    /// Layers of the wall and floor types, material of the member types: their pictures.
+    bands: Vec<(Act, Vec<(String, f64)>)>,
+    /// Component types whose elements differ by values of their own: how many sets of them.
+    versions: HashMap<i64, u32>,
+    /// The rows whose elements are marked in the views, for that stamp of the highlight.
+    lit: (Option<u64>, Vec<u32>),
+}
+
+/// Key of library row `i` in [`Group::items`]: never a type id.
+fn lib_key(i: usize) -> i64 {
+    -1 - i as i64
+}
+
+impl Group {
+    /// Finds the marked rows again once the highlight has changed; rows made anew start without.
+    fn relight(&mut self) {
+        let now = crate::shell::highlight::stamp();
+        if self.lit.0 == now {
+            return;
+        }
+        let is = |at: &u32| matches!(marked(&self.rows, *at as usize), Some(Do::Highlight(_, acts)) if crate::shell::highlight::shows(&acts));
+        let rows = if now.is_some() { (0..self.rows.len() as u32).filter(is).collect() } else { vec![] };
+        self.lit = (now, rows);
+    }
+
+    fn item(&self, at: usize) -> Option<&crate::fam_pick::Item> {
+        match self.rows[at].act {
+            Act::Comp(_, t) if t > 0 => self.items.get(&t),
+            Act::Lib(i) => self.items.get(&lib_key(i)),
+            _ => None,
+        }
+    }
+
+    /// What row `at` puts into a view; a family row stands for its first type.
+    fn pick(&self, at: usize) -> Option<Pick> {
+        match self.rows[at].act {
+            Act::Lib(i) => self.picks.get(i).cloned(),
+            Act::Comp(_, 0) => self.rows.get(at + 1).filter(|k| matches!(k.act, Act::Comp(_, t) if t > 0)).and_then(|_| self.pick(at + 1)),
+            Act::Comp(..) => self.item(at).map(|i| Pick { family: i.family.clone(), ty: i.ty.clone(), def: None }),
+            _ => None,
+        }
+    }
+
+    /// Name of the row that `at` stands under.
+    fn parent(&self, at: usize) -> Option<&str> {
+        let d = self.rows[at].depth;
+        self.rows[..at].iter().rev().find(|r| r.depth < d).map(|r| r.label.as_str())
+    }
+}
+
+/// The last pointer was a finger. A press goes to the widgets of the frame before it, so the
+/// answer has to stand between touches; a mouse that moves takes it back.
+fn by_finger(ui: &egui::Ui) -> bool {
+    let id = egui::Id::new("c.tree.finger");
+    let now = ui.input(|i| {
+        let touch = i.any_touches() || i.events.iter().any(|e| matches!(e, egui::Event::Touch { .. }));
+        let mouse = i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_)));
+        if touch { Some(true) } else { mouse.then_some(false) }
+    });
+    if let Some(v) = now {
+        ui.data_mut(|d| d.insert_temp(id, v));
+    }
+    ui.data(|d| d.get_temp(id)).unwrap_or(false)
+}
+
+/// Rows for a finger. They change height only between touches, never under a pressed one.
+fn roomy(ui: &egui::Ui, finger: bool) -> bool {
+    let id = egui::Id::new("c.tree.roomy");
+    if !ui.input(|i| i.pointer.any_down()) {
+        ui.data_mut(|d| d.insert_temp(id, finger));
+    }
+    ui.data(|d| d.get_temp(id)).unwrap_or(false)
+}
+
+/// Height of a row with a picture and two lines.
+const TALL_H: f32 = 40.0;
+const PICTURE: f32 = 32.0;
+/// Heights of both rows for a finger.
+const TOUCH_H: f32 = 40.0;
+const TOUCH_TALL_H: f32 = 48.0;
+
+fn is_tall(act: Act) -> bool {
+    matches!(act, Act::Lib(_) | Act::Type(..)) || matches!(act, Act::Comp(_, t) if t > 0)
+}
+
+/// Upper edges of the shown rows and the lower edge of the last; `None`: all are `ROW_H` high.
+fn row_tops(rows: &[Flat], shown: &[u32], roomy: bool) -> Option<Vec<f32>> {
+    if !roomy && !shown.iter().any(|&i| is_tall(rows[i as usize].act)) {
+        return None;
+    }
+    let (low, tall) = if roomy { (TOUCH_H, TOUCH_TALL_H) } else { (ROW_H, TALL_H) };
+    let mut y = 0.0;
+    let mut out = vec![0.0];
+    for &i in shown {
+        y += if is_tall(rows[i as usize].act) { tall } else { low };
+        out.push(y);
+    }
+    Some(out)
+}
+
+/// A type's name without the family it stands under: `Window 1200x1500` reads `1200x1500`.
+fn short_type<'a>(family: &str, ty: &'a str) -> &'a str {
+    let cut = |rest: &'a str| rest.trim_start_matches([' ', ':', '-', '_', ',']);
+    let whole = |rest: &&'a str| !rest.starts_with(char::is_alphanumeric);
+    if let Some(rest) = ty.strip_prefix(family).filter(whole).map(cut).filter(|r| !r.is_empty()) {
+        return rest;
+    }
+    let word = |s: &str| s.split_whitespace().next().unwrap_or("").to_lowercase();
+    match ty.split_once(' ') {
+        Some((head, rest)) if word(head) == word(family) && cut(rest).starts_with(|c: char| c.is_ascii_digit()) => cut(rest),
+        _ => ty,
+    }
 }
 
 /// The built-in and own families the project has not loaded, by category, and what a drag of
@@ -1277,74 +1824,285 @@ fn library_nodes(ed: &Editor, c: &Catalog) -> (Vec<Node>, Vec<Pick>) {
     (nodes, picks)
 }
 
-/// The last two: the precision the listed sizes are written with.
-type TreeKey = (u64, i64, usize, Lang, usize, usize);
+/// The last three: the precision the listed sizes and areas are written with.
+type TreeKey = (u64, i64, usize, Lang, Units, usize, usize, usize);
 
 /// Frame tree: SQL and filtering run only when the model or the query changes.
 struct Tree {
     key: TreeKey,
     query: String,
+    shelves: Shelves,
     force: bool,
     groups: Vec<Group>,
 }
 
+/// Rooms of the project by number with their areas: grouped by level, or in one list when only
+/// the current level has rooms.
+fn rooms(ed: &Editor, c: &Catalog) -> Vec<Node> {
+    type Row = (i64, i64, String, String, String, Option<f64>);
+    let read = || -> rusqlite::Result<Vec<Row>> {
+        let mut st = ed.model.sql().prepare(
+                "SELECT l.id, r.id, l.name, r.number, r.name, q.area FROM room r JOIN level l ON l.id=r.level \
+                 LEFT JOIN room_qty q ON q.room=r.id ORDER BY l.elevation, l.id, r.id",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?;
+        rows.collect()
+    };
+    let u = crate::units::active_units();
+    let mut out: Vec<(i64, Node)> = vec![];
+    for (level, id, on, number, name, area) in read().unwrap_or_default() {
+        let area = area.map(|a| crate::units::fmt_area_in_lang(a, u, c.lang)).unwrap_or_default();
+        let row = node(format!("{number} {name}").trim().to_string(), area, Act::Select(Sel::Room(id), Some(level)), vec![]);
+        match out.last_mut().filter(|l| l.0 == level) {
+            Some((_, l)) => l.kids.push(row),
+            None => out.push((level, node(on, "", Act::None, vec![row]))),
+        }
+    }
+    for (_, l) in &mut out {
+        l.kids.sort_by(|a, b| crate::schedule::natural(&a.label, &b.label));
+        l.right = l.kids.len().to_string();
+    }
+    if out.len() == 1 && out[0].0 == ed.level {
+        return out.remove(0).1.kids;
+    }
+    out.into_iter().map(|l| l.1).collect()
+}
+
+/// How many elements use a type: the list "Replace type" and the marks work with. A floor type is
+/// used by roofs and ceilings too, a member type by columns, beams, braces, joists and trusses.
+fn uses(m: &Model, fam: Fam, id: i64) -> usize {
+    let of = |kind| m.type_users(ddc_model::TypeRef::new(kind, id)).map_or(0, |u| u.len());
+    type_kind(fam).map_or(0, of)
+}
+
+/// [`families`] and after them the types no element has; a project without families stays empty.
+fn all_types(m: &Model, c: &Catalog) -> Vec<Node> {
+    let mut out = families(m, c);
+    if out.is_empty() {
+        return out;
+    }
+    let mut n = 0;
+    let mut kinds = vec![];
+    for fam in [Fam::Wall, Fam::Slab, Fam::Member] {
+        let free: Vec<Node> = type_dialog::types_by_name(m, fam)
+            .into_iter()
+            .filter(|(id, _)| uses(m, fam, *id) == 0)
+            .map(|(id, name)| node(name, "", Act::Type(fam, id), vec![]))
+            .collect();
+        if !free.is_empty() {
+            n += free.len();
+            kinds.push(node(fam.label(c.lang == Lang::Ru), free.len().to_string(), Act::None, free));
+        }
+    }
+    if n > 0 {
+        out.push(node(c.t("browser.unused"), n.to_string(), Act::None, kinds));
+    }
+    out
+}
+
+/// Component types whose elements hold different sets of own values (none is a set too), and how
+/// many sets.
+fn type_versions(m: &Model) -> HashMap<i64, u32> {
+    let q = "SELECT ctype, count(DISTINCT vals) AS n FROM comp GROUP BY ctype HAVING n > 1";
+    let Ok(mut st) = m.sql().prepare(q) else {
+        return HashMap::new();
+    };
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map(|it| it.flatten().collect())
+        .unwrap_or_default()
+}
+
 fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
     let m = &ed.model;
-    let rooms = ed
-        .rooms
-        .iter()
-        .map(|r| {
-            node(
-                format!("{} {}", r.number, r.name).trim().to_string(),
-                "",
-                Act::None,
-                vec![],
-            )
-        })
-        .collect();
     let lists: [(&str, &'static str, Vec<Node>); 5] = [
         ("browser.group.datums", "grid", datums(ed, c)),
         ("browser.group.systems", "system", systems(m, c)),
-        ("browser.group.families", "types", families(m, c)),
-        ("browser.group.rooms", "room", rooms),
+        ("browser.group.families", "types", all_types(m, c)),
+        ("browser.group.rooms", "room", rooms(ed, c)),
         ("browser.group.core", "room", core_elements(ed)),
     ];
     let (library, mut picks) = library_nodes(ed, c);
+    let mut project: HashMap<i64, crate::fam_pick::Item> = HashMap::new();
+    let mut lib = HashMap::new();
+    {
+        let at: HashMap<(&str, &str), usize> =
+            picks.iter().enumerate().map(|(i, p)| ((p.family.as_str(), p.ty.as_str()), i)).collect();
+        for it in crate::fam_pick::list(m, ed.cache_key(), crate::fam_pick::Scope::All).iter() {
+            if let Some(t) = it.type_id {
+                project.insert(t, it.clone());
+            } else if let Some(&i) = at.get(&it.key()) {
+                lib.entry(lib_key(i)).or_insert_with(|| it.clone());
+            }
+        }
+    }
+    let mut versions = type_versions(m);
+    let q = q.to_lowercase();
+    let words: Vec<&str> = q.split_whitespace().collect();
     lists
         .into_iter()
         .chain([("settings.lib_open", "component", library)])
         .enumerate()
         .map(|(salt, (title, icon, nodes))| {
-            let title_hit = !q.trim().is_empty() && c.t(title).to_lowercase().contains(&q.trim().to_lowercase());
-            let nodes = if q.trim().is_empty() || title_hit {
-                nodes
-            } else {
-                filter(&nodes, q)
-            };
-            let mut rows = vec![];
-            flatten(nodes, 0, salt as u64, &mut rows);
+            let rows = rows_of(&words, &c.t(title), &nodes, salt as u64);
+            let bands = rows
+                .iter()
+                .filter_map(|r| match r.act {
+                    Act::Type(f, id) => Some((r.act, m.type_swatch(type_kind(f)?, id).ok()?)),
+                    _ => None,
+                })
+                .collect();
             Group {
                 title: c.t(title),
+                shelf: None,
                 icon,
                 rows,
                 shown: vec![],
                 picks: if title == "settings.lib_open" { std::mem::take(&mut picks) } else { vec![] },
+                items: match title {
+                    "settings.lib_open" => std::mem::take(&mut lib),
+                    "browser.group.families" => std::mem::take(&mut project),
+                    _ => HashMap::new(),
+                },
+                bands,
+                versions: if title == "browser.group.families" { std::mem::take(&mut versions) } else { HashMap::new() },
+                lit: (None, vec![]),
             }
         })
         .collect()
+}
+
+/// The rows of a group that `words` find, by its own title too.
+fn rows_of(words: &[&str], title: &str, nodes: &[Node], salt: u64) -> Vec<Flat> {
+    let left = missing(words, title);
+    let mut rows = vec![];
+    flatten(filter(nodes, &left.join(" ")), 0, salt, &mut rows);
+    rows
+}
+
+/// Favourites and recent: a row per family with a star, for its type placed last, and a row per
+/// type placed last. What neither the project nor the library has any more is left out.
+fn shelf_groups(ed: &Editor, c: &Catalog, q: &str, s: &Shelves, versions: &HashMap<i64, u32>) -> Vec<Group> {
+    use crate::fam_pick::{Item, Scope};
+    if s.fav.is_empty() && s.recent.is_empty() {
+        return vec![];
+    }
+    let all = crate::fam_pick::list(&ed.model, ed.cache_key(), Scope::All);
+    // a type of the project goes before the one of the library
+    let find = |is: &dyn Fn(&Item) -> bool| all.iter().filter(|i| is(i)).min_by_key(|i| i.type_id.is_none());
+    let recent: Vec<&Item> = s.recent.iter().filter_map(|n| find(&|i| i.label() == *n)).collect();
+    let mut fav: Vec<&Item> = s
+        .fav
+        .iter()
+        .filter_map(|f| recent.iter().copied().find(|i| i.family == *f).or_else(|| find(&|i| i.family == *f)))
+        .collect();
+    fav.sort_by(|a, b| (a.category.name(), &a.family).cmp(&(b.category.name(), &b.family)));
+    let q = q.to_lowercase();
+    let words: Vec<&str> = q.split_whitespace().collect();
+    // the salts follow those of `build_groups`
+    [("fav", "complib.fav", 6, fav), ("recent", "fe.start.recent", 7, recent)]
+        .into_iter()
+        .map(|(shelf, title, salt, list)| {
+            let mut g = Group { title: c.t(title), shelf: Some(shelf), icon: "component", ..Group::default() };
+            let mut nodes = vec![];
+            for it in list {
+                let family = super::library_win::family_label(c, &it.family);
+                let label = match short_type(&it.family, &it.ty) {
+                    ty if ty == it.family => family,
+                    ty => format!("{family} : {ty}"),
+                };
+                if let Some(t) = it.type_id {
+                    let q = "SELECT family, (SELECT count(*) FROM comp WHERE ctype=t.id) FROM comp_type t WHERE t.id=?1";
+                    let row = ed.model.sql().query_row(q, [t], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)));
+                    let Ok((family, n)) = row else { continue };
+                    let right = if n > 0 { n.to_string() } else { String::new() };
+                    nodes.push(node(label, right, Act::Comp(family, t), vec![]));
+                    g.items.insert(t, it.clone());
+                } else if let Some(def) = it.def.clone() {
+                    let i = g.picks.len();
+                    nodes.push(node(label, c.t("fam_pick.not_loaded"), Act::Lib(i), vec![]));
+                    g.items.insert(lib_key(i), it.clone());
+                    g.picks.push(Pick { family: it.family.clone(), ty: it.ty.clone(), def: Some(def) });
+                }
+            }
+            g.rows = rows_of(&words, &g.title, &nodes, salt);
+            g.versions = versions.clone();
+            g
+        })
+        .collect()
+}
+
+fn type_kind(f: Fam) -> Option<ddc_model::TypeKind> {
+    match f {
+        Fam::Wall => Some(ddc_model::TypeKind::Wall),
+        Fam::Slab => Some(ddc_model::TypeKind::Slab),
+        Fam::Member => Some(ddc_model::TypeKind::Member),
+        Fam::Mep => None,
+    }
+}
+
+/// Family (`None`: loaded components) and id of a type row.
+fn type_of_row(act: Act) -> Option<(Option<Fam>, i64)> {
+    match act {
+        Act::Type(f, id) => Some((Some(f), id)),
+        Act::Comp(_, id) if id > 0 => Some((None, id)),
+        _ => None,
+    }
+}
+
+/// The types of the selected elements; a big selection is read up to its 500th element.
+fn selected_types(ed: &Editor) -> Vec<(Option<Fam>, i64)> {
+    use crate::editor::bodies::BodyKind;
+    let mut out = vec![];
+    for &s in ed.selection.iter().take(500) {
+        let fam = match s {
+            Sel::Wall(_) => Some(Fam::Wall),
+            Sel::Slab(_) => Some(Fam::Slab),
+            Sel::Body(BodyKind::Column | BodyKind::Beam, _) => Some(Fam::Member),
+            Sel::Comp(_) => None,
+            _ => continue,
+        };
+        if let Some(id) = crate::modify_tools::match_type::type_of(ed, s) {
+            if !out.contains(&(fam, id)) {
+                out.push((fam, id));
+            }
+        }
+    }
+    out
+}
+
+/// What a drag of a wall, floor or member type row carries.
+fn type_drag_of(act: Act) -> Option<TypeDrag> {
+    match act {
+        Act::Type(fam, id) if fam != Fam::Mep => Some(TypeDrag { fam, id }),
+        _ => None,
+    }
 }
 
 /// What to do after a click in the tree.
 #[derive(Clone, Debug, PartialEq)]
 enum Do {
     Edit(Act),
-    /// All instances of the type: in the project (true) or in the view.
-    SelectAll(Act, bool),
+    /// All elements of the rows: in the project (true) or in the view.
+    SelectAll(Vec<Act>, bool),
     Replace(Act),
+    /// Two types side by side, in the window that replaces one by the other.
+    Compare(Act, Act),
     Select(Act),
     Delete(Act),
     /// Starts the Component tool with a library family.
     Arm(Pick),
+    /// Keeps the family for other projects.
+    Keep(i64),
+    /// Starts the tool that builds a wall, floor or member type.
+    Place(TypeDrag),
+    /// Starts the wall tool with a type.
+    Wall(i64),
+    /// Starts the floor, column or beam tool with a type.
+    Draw(crate::tools::Kind, i64),
+    /// Marks the elements of the rows in the views.
+    Highlight(String, Vec<Act>),
+    /// Puts the family among the favourites or takes it out.
+    Star(String),
 }
 
 /// Tree navigation keys.
@@ -1376,6 +2134,8 @@ struct Nav {
     scroll_to: Option<u64>,
     /// Selection that has already triggered a scroll.
     last_sel: Vec<Sel>,
+    /// Types of the selected elements, for the model revision.
+    types: (u64, Vec<(Option<Fam>, i64)>),
 }
 
 /// Cursor step over the group's visible rows: `at` is the position in `shown`.
@@ -1460,6 +2220,49 @@ fn is_selected(act: Act, sel: &[Sel]) -> bool {
     matches!(act, Act::Select(s, _) if sel.contains(&s))
 }
 
+/// The button of a row; Tab goes by it, the row's menu and keys do the same.
+fn row_button(ui: &egui::Ui, th: &Theme, icons: &mut ddc_ui::icons::IconCache, r: egui::Rect, id: egui::Id, icon: &str, tip: &str) -> bool {
+    let resp = ui.interact(r, id, egui::Sense::CLICK);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
+    if resp.hovered() {
+        ui.painter().rect_filled(r, th.radius("sm"), th.pressed_fill());
+    }
+    let px = ddc_ui::theme::icon_size::SM;
+    let at = egui::Rect::from_center_size(r.center(), egui::Vec2::splat(px));
+    icons.paint(ui, &ddc_ui::widgets::icon_name(icon, false), px as u32, at, th.c("text.primary"));
+    resp.on_hover_text(tip).clicked()
+}
+
+/// The rows whose elements row `at` stands for: its own and those under it. A single element
+/// (a room, a grid line) is selected by its row, its heading marks all of them.
+fn acts_under(rows: &[Flat], at: usize) -> impl Iterator<Item = Act> + '_ {
+    let span = rows[at].span as usize;
+    rows[at..at + span].iter().map(|r| r.act).filter(move |a| match a {
+        Act::Type(..) | Act::Comp(..) | Act::System(_) | Act::Size(..) | Act::Run(..) | Act::Truss(_) | Act::Solid(_) => true,
+        Act::Select(..) => span > 1,
+        Act::None | Act::Empty | Act::Lib(_) => false,
+    })
+}
+
+/// What a click on row `at` marks.
+fn marked(rows: &[Flat], at: usize) -> Option<Do> {
+    let acts: Vec<Act> = acts_under(rows, at).collect();
+    (!acts.is_empty()).then(|| Do::Highlight(rows[at].label.clone(), acts))
+}
+
+/// The muted line under a name; `slanted` for a type nothing uses.
+fn second_line(ui: &egui::Ui, text: &str, font: egui::FontId, color: egui::Color32, slanted: bool, room: f32) -> std::sync::Arc<egui::Galley> {
+    let format = egui::TextFormat { font_id: font, color, italics: slanted, ..Default::default() };
+    let mut job = egui::text::LayoutJob::single_section(ddc_ui::rtl::display(text).into_owned(), format);
+    job.wrap = egui::text::TextWrapping {
+        max_width: room.max(16.0),
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('\u{2026}'),
+    };
+    ui.fonts(|f| f.layout_job(job))
+}
+
 /// Tree group. Height is computed for all rows, only those inside the scroll window are drawn,
 /// so frame cost does not depend on their count. Returns the branch to toggle.
 /// Keys are read only while a tree row has focus: an input field does not lose them.
@@ -1473,22 +2276,34 @@ fn draw_rows(
     open: &HashSet<u64>,
     force: bool,
     sel: &[Sel],
+    fav: &[String],
     nav: &mut Nav,
     out: &mut Option<Do>,
 ) -> Option<u64> {
     let w = ui.available_width();
-    let total = g.shown.len() as f32 * ROW_H;
+    let finger = by_finger(ui);
+    let roomy = roomy(ui, finger);
+    let tops = row_tops(&g.rows, &g.shown, roomy);
+    let total = tops.as_ref().map_or(g.shown.len() as f32 * ROW_H, |t| t[t.len() - 1]);
     let (area, _) = ui.allocate_exact_size(egui::vec2(w, total), egui::Sense::hover());
     let clip = ui.clip_rect();
-    let base = ui.id().with(("c.tree", g.icon));
+    // two sections share an icon: the title keeps their row ids apart
+    let base = ui.id().with(("c.tree", &g.title));
     let row_rect = |k: usize| {
         egui::Rect::from_min_size(
-            egui::pos2(area.left(), area.top() + k as f32 * ROW_H),
-            egui::vec2(w, ROW_H),
+            egui::pos2(area.left(), area.top() + tops.as_ref().map_or(k as f32 * ROW_H, |t| t[k])),
+            egui::vec2(w, tops.as_ref().map_or(ROW_H, |t| t[k + 1] - t[k])),
         )
     };
     let mut toggle = None;
-    let window = row_window(area.top(), (clip.top(), clip.bottom()), g.shown.len());
+    let window = match &tops {
+        None => row_window(area.top(), (clip.top(), clip.bottom()), g.shown.len()),
+        Some(t) => {
+            let from = t[1..].partition_point(|y| area.top() + y <= clip.top());
+            let to = t[..g.shown.len()].partition_point(|y| area.top() + y < clip.bottom());
+            from.min(to)..to
+        }
+    };
     let find = |key: u64| {
         g.shown
             .iter()
@@ -1535,6 +2350,10 @@ fn draw_rows(
                     // now: lane_c clears scroll_to at the end of the frame
                     ui.scroll_to_rect(row_rect(to).expand2(egui::vec2(0.0, ROW_H)), None);
                     ui.memory_mut(|m| m.request_focus(base.with(g.shown[to])));
+                    // a highlight on goes where the cursor goes, over rows without elements too
+                    if crate::shell::highlight::follows() {
+                        *out = marked(&g.rows, g.shown[to] as usize).or(out.take());
+                    }
                 }
                 ui.ctx().request_repaint();
             }
@@ -1543,6 +2362,11 @@ fn draw_rows(
                     toggle = Some(cur.key);
                 } else if matches!(cur.act, Act::Select(..)) {
                     *out = Some(Do::Select(cur.act));
+                } else if matches!(cur.act, Act::Lib(_)) {
+                    *out = g.pick(g.shown[p] as usize).map(Do::Arm);
+                } else if matches!(cur.act, Act::Size(..) | Act::Truss(_) | Act::Solid(_)) {
+                    // nothing to edit behind these rows
+                    *out = marked(&g.rows, g.shown[p] as usize);
                 } else {
                     *out = Some(Do::Edit(cur.act));
                 }
@@ -1561,26 +2385,70 @@ fn draw_rows(
         let at = g.shown[k];
         let f = &g.rows[at as usize];
         let r = row_rect(k);
-        let dragged = matches!(f.act, Act::Lib(_));
-        let sense = if dragged { egui::Sense::click_and_drag() } else { egui::Sense::click() };
-        let resp = ui.interact(r, base.with(at), sense);
-        if let Act::Lib(i) = f.act {
-            if let Some(pick) = g.picks.get(i) {
-                resp.dnd_set_drag_payload(pick.clone());
-                if resp.double_clicked() {
-                    *out = Some(Do::Arm(pick.clone()));
-                }
+        let library = matches!(f.act, Act::Lib(_));
+        let pick = g.pick(at as usize);
+        let x = r.left() + f32::from(f.depth) * INDENT;
+        let tall = is_tall(f.act);
+        let left = x + ddc_ui::theme::space::XS;
+        let picture = egui::Rect::from_center_size(egui::pos2(left + PICTURE / 2.0, r.center().y), egui::Vec2::splat(PICTURE));
+        // a finger scrolls the tree and drags a row by its picture
+        let typed = type_drag_of(f.act);
+        let carries = pick.is_some() || typed.is_some();
+        let drag = carries && !finger;
+        let sense = if drag { egui::Sense::click_and_drag() } else { egui::Sense::click() };
+        let mut resp = ui.interact(r, base.with(at), sense);
+        if carries && finger && tall {
+            resp = resp.union(ui.interact(picture, base.with((at, "picture")), egui::Sense::click_and_drag()));
+        }
+        if carries && resp.dragged() {
+            library_win::ghost(ui.ctx(), th, &f.label);
+        }
+        if let Some(d) = typed {
+            resp.dnd_set_drag_payload(d);
+        }
+        if let Some(pick) = pick.as_ref() {
+            resp.dnd_set_drag_payload(pick.clone());
+            if library && resp.double_clicked() && nav.cursor == Some(f.key) {
+                *out = Some(Do::Arm(pick.clone()));
             }
         }
-        let fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, is_selected(f.act, sel));
+        // the row whose elements are marked in the views, and the types of what is selected
+        let lit = g.lit.1.contains(&at);
+        let of_sel = type_of_row(f.act).is_some_and(|t| nav.types.1.contains(&t));
+        let mut fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, lit || is_selected(f.act, sel));
+        if lit {
+            fg = th.c("text.primary");
+            let bar = egui::Rect::from_min_size(r.min, egui::vec2(2.0, r.height()));
+            ui.painter().rect_filled(bar, 0.0, th.c("accent"));
+        }
+        if of_sel {
+            fg = th.c("accent");
+        }
         let branch = f.span > 1;
         // a type with no instances is greyed: it is a candidate for purge
-        let typed = matches!(f.act, Act::Type(..) | Act::Comp(..));
-        let unused = !branch && (f.act == Act::Empty || (typed && f.right.is_empty()));
-        let tc = if unused { th.c("text.disabled") } else { fg };
-        let x = r.left() + f32::from(f.depth) * INDENT;
-        let (lead_x, text_x) = slots(r.left(), f.depth);
-        if branch {
+        let is_type = matches!(f.act, Act::Type(..) | Act::Comp(..));
+        let unused = !branch && (f.act == Act::Empty || (is_type && f.right.is_empty()));
+        let tc = if unused && !tall { th.c("text.disabled") } else { fg };
+        let (lead_x, mut text_x) = slots(r.left(), f.depth);
+        if tall {
+            text_x = left + PICTURE + ddc_ui::theme::space::SM;
+            let bands = g.bands.iter().find(|b| b.0 == f.act);
+            match g.item(at as usize).and_then(|it| crate::fam_pick::texture(ui.ctx(), it)) {
+                Some(t) => {
+                    let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+                    ui.painter().image(t.id(), picture, uv, egui::Color32::WHITE); // design-lint: data (no tint)
+                }
+                None if bands.is_some() => {
+                    let bands = bands.map_or(&[][..], |b| b.1.as_slice());
+                    super::type_catalog_view::paint_bands(ui.painter(), th, picture, bands);
+                }
+                None => {
+                    let px = ddc_ui::theme::icon_size::SM;
+                    let ic = egui::Rect::from_center_size(picture.center(), egui::Vec2::splat(px));
+                    icons.paint(ui, &ddc_ui::widgets::icon_name(g.icon, false), px as u32, ic, tc);
+                }
+            }
+        } else if branch {
             let m = egui::pos2(lead_x, r.center().y);
             paint_chevron(ui.painter(), m, force || open.contains(&f.key), tc);
         } else {
@@ -1593,9 +2461,9 @@ fn draw_rows(
         }
         let sp = ddc_ui::theme::space::SM;
         // with no right column the label runs almost to the edge
-        let end = if f.right.is_empty() { ddc_ui::theme::space::XXS } else { sp };
-        let mut room = r.right() - x - TEXT_X - end;
-        if !f.right.is_empty() {
+        let end = if f.right.is_empty() || tall { ddc_ui::theme::space::XXS } else { sp };
+        let mut room = r.right() - text_x - end;
+        if !f.right.is_empty() && !tall {
             let gr = ui.painter().text(
                 r.right_center() - egui::vec2(sp, 0.0),
                 egui::Align2::RIGHT_CENTER,
@@ -1605,113 +2473,307 @@ fn draw_rows(
             );
             room -= gr.width() + sp;
         }
+        // the buttons come with the pointer, for a finger with the marked row
+        let near = lit || (!finger && ui.rect_contains_pointer(r));
+        let side = if roomy { TOUCH_H } else { 20.0 };
+        // the star of a favourite is always there
+        let star = pick.as_ref().filter(|_| tall).map(|p| (p.family.clone(), fav.contains(&p.family)));
+        if let Some((family, on)) = star.as_ref().filter(|s| s.1 || near) {
+            let at_px = egui::pos2(text_x + room - side / 2.0, r.center().y);
+            let b = egui::Rect::from_center_size(at_px, egui::Vec2::splat(side));
+            if super::library_fav::star_at(ui, th, c, b, base.with((at, "star")), *on, egui::Sense::CLICK) {
+                *out = Some(Do::Star(family.clone()));
+            }
+            room -= side + ddc_ui::theme::space::XXS;
+        }
+        if tall && near {
+            let place = pick.clone().map(Do::Arm).or(typed.map(Do::Place)).map(|go| ("plus", c.t("complib.place"), go));
+            let edit = (!library).then(|| ("params", c.t("browser.menu.edit_type"), Do::Edit(f.act)));
+            for (icon, tip, go) in [place, edit].into_iter().flatten() {
+                let at_px = egui::pos2(text_x + room - side / 2.0, r.center().y);
+                let b = egui::Rect::from_center_size(at_px, egui::Vec2::splat(side));
+                if row_button(ui, th, icons, b, base.with((at, icon)), icon, &tip) {
+                    *out = Some(go);
+                }
+                room -= side + ddc_ui::theme::space::XXS;
+            }
+        }
+        let before = nav.cursor;
         if resp.clicked() {
             nav.cursor = Some(f.key);
             resp.request_focus();
+        } else if resp.gained_focus() {
+            // Tab came here: the arrows go on from this row
+            nav.cursor = Some(f.key);
         }
-        let font = th.font(if branch && f.depth == 0 {
+        let font = th.font(if of_sel || (branch && f.depth == 0) {
             Role::BodyStrong
         } else {
             Role::Body
         });
-        let text = ddc_ui::widgets::shell_kit::elided(ui, &f.label, font, tc, room);
-        let cut = text.elided;
-        let pos = egui::pos2(text_x, r.center().y - text.size().y / 2.0);
-        ui.painter().galley(pos, text, tc);
+        let cut = if tall {
+            // the size at the end tells types apart: it is never cut off
+            let name = match g.parent(at as usize) {
+                Some(family) if !library => short_type(family, &f.label),
+                _ => f.label.as_str(),
+            };
+            let text = ddc_ui::widgets::shell_kit::elided_middle(ui, name, font, tc, room);
+            let below = if library {
+                f.right.clone()
+            } else if unused {
+                c.t("browser.type_unused")
+            } else {
+                c.tf("browser.n_in_project", &[("n", f.right.as_str())])
+            };
+            let sub = th.c(if unused { "text.disabled" } else { "text.secondary" });
+            let own = match f.act {
+                Act::Comp(_, t) => g.versions.get(&t).map(|n| c.tf("browser.n_versions", &[("n", n.to_string().as_str())])),
+                _ => None,
+            };
+            // the warning stays whole, the number before it gives way
+            let own = own.map(|v| second_line(ui, &format!(" \u{b7} {v}"), th.font(Role::Small), th.c("warning"), false, room));
+            let left = room - own.as_ref().map_or(0.0, |v| v.size().x);
+            let below = second_line(ui, &below, th.font(Role::Small), sub, unused, left);
+            let top = r.center().y - (text.size().y + below.size().y) / 2.0;
+            let cut = name.len() != f.label.len() || text.text() != ddc_ui::rtl::display(name);
+            let h = text.size().y;
+            ui.painter().galley(egui::pos2(text_x, top), text, tc);
+            let end = text_x + below.size().x;
+            ui.painter().galley(egui::pos2(text_x, top + h), below, sub);
+            if let Some(v) = own {
+                ui.painter().galley(egui::pos2(end, top + h), v, sub);
+            }
+            cut
+        } else {
+            let text = ddc_ui::widgets::shell_kit::elided(ui, &f.label, font, tc, room);
+            let cut = text.elided;
+            let pos = egui::pos2(text_x, r.center().y - text.size().y / 2.0);
+            ui.painter().galley(pos, text, tc);
+            cut
+        };
         let resp = if cut {
             resp.on_hover_text(&f.label)
         } else {
             resp
         };
-        if branch && resp.clicked() {
-            toggle = Some(f.key);
+        if resp.clicked() {
+            // the chevron of a branch folds it, its name marks what is under it
+            let on_chevron = branch && resp.interact_pointer_pos().is_some_and(|p| p.x < text_x);
+            // Ctrl on a second type: both side by side
+            let first = g.rows.iter().find(|r| Some(r.key) == before).map(|r| r.act);
+            let pair = first.filter(|a| {
+                let (a, b) = (type_of_row(*a), type_of_row(f.act));
+                a != b && a.is_some() && b.is_some() && a.map(|x| x.0) == b.map(|x| x.0)
+            });
+            let ctrl = ui.input(|i| i.modifiers.command);
+            let mark = marked(&g.rows, at as usize).filter(|_| !on_chevron);
+            match pair.filter(|_| ctrl).map(|a| Do::Compare(a, f.act)).or(mark) {
+                Some(m) => *out = Some(m),
+                None if branch => toggle = Some(f.key),
+                None => {}
+            }
         }
         if !branch && matches!(f.act, Act::Select(..)) && resp.clicked() {
             *out = Some(Do::Select(f.act));
         }
-        if !branch && !dragged && f.act != Act::Empty && resp.double_clicked() {
+        // egui counts a quick click on another row as a second one: a double click stays on its row
+        if !branch && !library && f.act != Act::Empty && resp.double_clicked() && before == Some(f.key) {
             *out = Some(Do::Edit(f.act));
         }
-        menu(&resp, f.act, c, th, out);
+        menu(&resp, &g.rows, at as usize, pick, star, c, th, out);
     }
     toggle
 }
 
-fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
-    use crate::ctx_menu::{self, item_icon};
-    if matches!(act, Act::None | Act::Empty | Act::Lib(_)) {
-        return;
+/// "Place" of a row: the tools that build it. One member type serves columns and beams, so both
+/// are named; a row nothing can place has none.
+fn places(act: Act, pick: Option<Pick>, c: &Catalog) -> Vec<(String, Do)> {
+    use crate::tools::Kind;
+    let place = c.t("complib.place");
+    match (pick, act) {
+        (Some(p), _) => vec![(place, Do::Arm(p))],
+        (None, Act::Type(Fam::Wall, id)) => vec![(place, Do::Wall(id))],
+        (None, Act::Type(Fam::Slab, id)) => vec![(place, Do::Draw(Kind::Floor, id))],
+        (None, Act::Type(Fam::Member, id)) => [Kind::StructColumn, Kind::Beam]
+            .map(|k| (format!("{place}: {}", c.t(&format!("tool.{}", k.key()))), Do::Draw(k, id)))
+            .into(),
+        _ => vec![],
     }
-    r.context_menu(|ui| match act {
-        Act::Type(..) | Act::Comp(..) => {
-            if item_icon(ui, th, Some("properties"), &c.t("browser.menu.edit_type"), ctx_menu::OPEN)
-                .clicked()
-            {
-                *out = Some(Do::Edit(act));
-                ui.close();
-            }
-            let pick = matches!(act, Act::Type(Fam::Wall | Fam::Slab, _));
-            let sub = ddc_ui::widgets::menu_sub(
-                ui,
-                th,
-                Some("select-all"),
-                &c.t("browser.menu.select_all"),
-                pick,
-                |ui| {
-                    for (proj, key) in [
-                        (false, "browser.menu.in_view"),
-                        (true, "browser.menu.in_project"),
-                    ] {
-                        if item_icon(ui, th, None, &c.t(key), "").clicked() {
-                            *out = Some(Do::SelectAll(act, proj));
-                            ui.close();
-                        }
-                    }
-                },
-            );
-            if !pick {
-                sub.on_hover_text(c.t("browser.menu.pick_in_plan"));
-            }
-            if item_icon(ui, th, Some("swap-type"), &c.t("browser.menu.replace"), "").clicked() {
-                *out = Some(Do::Replace(act));
+}
+
+/// "Select all" of a row: its elements in the view or in the project.
+fn select_all_menu(ui: &mut egui::Ui, th: &Theme, c: &Catalog, rows: &[Flat], at: usize, out: &mut Option<Do>) {
+    let label = c.t("browser.menu.select_all");
+    ddc_ui::widgets::menu_sub(ui, th, Some("select-all"), &label, true, |ui| {
+        for (project, key) in [(false, "browser.menu.in_view"), (true, "browser.menu.in_project")] {
+            if crate::ctx_menu::item_icon(ui, th, None, &c.t(key), "").clicked() {
+                *out = Some(Do::SelectAll(acts_under(rows, at).collect(), project));
                 ui.close();
             }
         }
-        Act::System(_) => {
-            if item_icon(ui, th, Some("properties"), &c.t("browser.menu.system_props"), ctx_menu::OPEN)
-                .clicked()
-            {
-                *out = Some(Do::Edit(act));
-                ui.close();
-            }
-        }
-        Act::Select(..) => {
-            if item_icon(ui, th, Some("select"), &crate::tr("core_tools.browser.select", &[]), ctx_menu::OPEN)
-                .clicked()
-            {
-                *out = Some(Do::Select(act));
-                ui.close();
-            }
-            ddc_ui::widgets::menu_divider(ui, th);
-            if item_icon(ui, th, Some("delete"), &crate::tr("core_tools.browser.delete", &[]), ctx_menu::DELETE)
-                .clicked()
-            {
-                *out = Some(Do::Delete(act));
-                ui.close();
-            }
-        }
-        Act::None | Act::Empty | Act::Lib(_) => {}
     });
 }
 
+#[allow(clippy::too_many_arguments)]
+fn menu(
+    r: &egui::Response,
+    rows: &[Flat],
+    at: usize,
+    pick: Option<Pick>,
+    star: Option<(String, bool)>,
+    c: &Catalog,
+    th: &Theme,
+    out: &mut Option<Do>,
+) {
+    use crate::ctx_menu::{self, item_icon};
+    let act = rows[at].act;
+    if matches!(act, Act::None | Act::Empty) && acts_under(rows, at).next().is_none() {
+        return;
+    }
+    let place = places(act, pick, c);
+    r.context_menu(|ui| {
+        for (label, go) in place {
+            if item_icon(ui, th, Some("component"), &label, "").clicked() {
+                *out = Some(go);
+                ui.close();
+            }
+        }
+        if let Some((family, on)) = star {
+            let label = c.t(if on { "complib.fav_drop" } else { "complib.fav_add" });
+            if item_icon(ui, th, None, &label, "").clicked() {
+                *out = Some(Do::Star(family));
+                ui.close();
+            }
+        }
+        match act {
+            Act::Type(..) | Act::Comp(..) => {
+                if item_icon(ui, th, Some("properties"), &c.t("browser.menu.edit_type"), ctx_menu::OPEN)
+                    .clicked()
+                {
+                    *out = Some(Do::Edit(act));
+                    ui.close();
+                }
+                select_all_menu(ui, th, c, rows, at, out);
+                if item_icon(ui, th, Some("swap-type"), &c.t("browser.menu.replace"), "").clicked() {
+                    *out = Some(Do::Replace(act));
+                    ui.close();
+                }
+                if let Act::Comp(family, _) = act {
+                    if item_icon(ui, th, Some("library"), &c.t("family_keep.keep"), "").clicked() {
+                        *out = Some(Do::Keep(family));
+                        ui.close();
+                    }
+                }
+            }
+            Act::System(id) | Act::Run(id, _) => {
+                if item_icon(ui, th, Some("properties"), &c.t("browser.menu.system_props"), ctx_menu::OPEN)
+                    .clicked()
+                {
+                    *out = Some(Do::Edit(Act::System(id)));
+                    ui.close();
+                }
+                select_all_menu(ui, th, c, rows, at, out);
+            }
+            Act::Select(..) => {
+                if item_icon(ui, th, Some("select"), &crate::tr("core_tools.browser.select", &[]), ctx_menu::OPEN)
+                    .clicked()
+                {
+                    *out = Some(Do::Select(act));
+                    ui.close();
+                }
+                ddc_ui::widgets::menu_divider(ui, th);
+                if item_icon(ui, th, Some("delete"), &crate::tr("core_tools.browser.delete", &[]), ctx_menu::DELETE)
+                    .clicked()
+                {
+                    *out = Some(Do::Delete(act));
+                    ui.close();
+                }
+            }
+            Act::None | Act::Size(..) | Act::Truss(_) | Act::Solid(_) => select_all_menu(ui, th, c, rows, at, out),
+            Act::Empty | Act::Lib(_) => {}
+        }
+    });
+}
+
+thread_local! {
+    /// "Select all in view" took a whole level; what the view does not show is to be let go.
+    static VIEW_PICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Keeps of an in-view pick only what the view shows: a hidden element must not be selected.
+pub(crate) fn narrow_view_pick(a: &mut crate::shell::EditorApp) {
+    if !VIEW_PICK.take() {
+        return;
+    }
+    let shown: std::collections::HashSet<crate::editor::Sel> = crate::modify_tools::in_view(a).into_iter().collect();
+    let all = a.ed.selection.len();
+    a.ed.selection.retain(|s| shown.contains(s));
+    if a.ed.selection.len() != all {
+        let n = a.ed.selection.len().to_string();
+        a.ed.status = Some(a.sh.cat.tf("browser.selected", &[("what", n.as_str())]));
+    }
+}
+
+#[cfg(test)]
+mod view_pick_tests {
+    use crate::editor::{Editor, Sel};
+    use ddc_geom::v2;
+
+    #[test]
+    fn select_all_in_view_leaves_hidden_elements() {
+        let mut a = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.ed.commit_walls(vec![(v2(0.0, 0.0), v2(4.0, 0.0)), (v2(0.0, 3.0), v2(4.0, 3.0))]);
+        let ids: Vec<Sel> = a.ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
+        a.ed.selection = vec![ids[0]];
+        a.run("mod.hide");
+        a.ed.selection = ids.clone();
+        super::VIEW_PICK.set(true);
+        super::narrow_view_pick(&mut a);
+        assert_eq!(a.ed.selection, vec![ids[1]]);
+    }
+}
+
+/// Favourites and recent, at the top of the project browser; true when a row is there.
+pub fn shelves(ui: &mut egui::Ui, th: &Theme, icons: &mut ddc_ui::icons::IconCache, c: &Catalog, ed: &mut Editor) -> bool {
+    draw_groups(ui, th, icons, c, ed, true)
+}
+
 /// Project browser groups (below views and levels).
-pub fn lane_c(
+pub fn lane_c(ui: &mut egui::Ui, th: &Theme, icons: &mut ddc_ui::icons::IconCache, c: &Catalog, ed: &mut Editor) -> bool {
+    draw_groups(ui, th, icons, c, ed, false)
+}
+
+/// The header of a group: one of [`Shelves`] opens as the preferences say and tells a change.
+fn group_head(ui: &mut egui::Ui, th: &Theme, g: &Group, n: usize, tip: Option<&str>, closed: &[String]) -> super::browser_sec::Section {
+    let Some(shelf) = g.shelf else {
+        return super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip);
+    };
+    let key = format!("browser.shelf.{shelf}");
+    let id = crate::ui_kit::section_id(&key);
+    let was = !closed.iter().any(|x| x == shelf);
+    ui.data_mut(|d| {
+        if d.get_persisted::<bool>(id).is_none() {
+            d.insert_persisted(id, was);
+        }
+    });
+    let sec = super::browser_sec::section(ui, th, &key, &g.title, Some(n), tip);
+    if sec.open != was {
+        with(|s| s.fold = Some((shelf, sec.open)));
+        ui.ctx().request_repaint();
+    }
+    sec
+}
+
+/// The groups over the views (`top`) or below the levels, both from one tree.
+fn draw_groups(
     ui: &mut egui::Ui,
     th: &Theme,
     icons: &mut ddc_ui::icons::IconCache,
     c: &Catalog,
     ed: &mut Editor,
+    top: bool,
 ) -> bool {
+    let shelves = with(|s| s.shelves.clone());
     let (q, expand, mut open, tree, mut nav) = with(|s| {
         (
             s.query.clone(),
@@ -1723,15 +2785,20 @@ pub fn lane_c(
     });
     let force = expand || !q.trim().is_empty();
     let (dec, den) = (crate::units::length_decimals(), crate::units::frac_denominator());
-    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, dec, den);
+    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, crate::units::active_units(), dec, den, crate::units::precision().0);
     let mut tree = match tree {
-        Some(t) if t.key == key && t.query == q => t,
-        _ => Tree {
-            key,
-            groups: build_groups(ed, c, &q),
-            query: q,
-            force: !force,
-        },
+        Some(t) if t.key == key && t.query == q && t.shelves == shelves => t,
+        _ => {
+            let mut groups = build_groups(ed, c, &q);
+            let versions = groups.iter_mut().find(|g| g.icon == "types").map(|g| std::mem::take(&mut g.versions));
+            let versions = versions.unwrap_or_default();
+            let over = shelf_groups(ed, c, &q, &shelves, &versions);
+            if let Some(g) = groups.iter_mut().find(|g| g.icon == "types") {
+                g.versions = versions;
+            }
+            groups.extend(over);
+            Tree { key, groups, query: q, shelves: shelves.clone(), force: !force }
+        }
     };
     if tree.force != force {
         for g in &mut tree.groups {
@@ -1739,7 +2806,8 @@ pub fn lane_c(
         }
         tree.force = force;
     }
-    if nav.last_sel != ed.selection {
+    // the groups below the levels follow the selection for both
+    if !top && nav.last_sel != ed.selection {
         nav.last_sel = ed.selection.clone();
         // bring the newly selected element into view once
         nav.scroll_to = tree
@@ -1748,13 +2816,16 @@ pub fn lane_c(
             .flat_map(|g| g.shown.iter().map(move |&i| &g.rows[i as usize]))
             .find(|f| is_selected(f.act, &ed.selection))
             .map(|f| f.key);
+        nav.types = (ed.revision, selected_types(ed));
+    } else if !top && nav.types.0 != ed.revision {
+        nav.types = (ed.revision, selected_types(ed));
     }
     let mut any = false;
     let mut import = false;
     let mut out = None;
-    let sel = ed.selection.clone();
+    let sel = if top { vec![] } else { ed.selection.clone() };
     crate::ui_kit::column(ui, |ui| {
-        for g in &mut tree.groups {
+        for g in tree.groups.iter_mut().filter(|g| g.shelf.is_some() == top) {
             if g.rows.is_empty() {
                 // the families of a new project: say so instead of hiding the section
                 if g.icon == "types" && !force {
@@ -1768,12 +2839,15 @@ pub fn lane_c(
                 continue;
             }
             any = true;
-            let n = g.rows.iter().filter(|f| f.depth == 0).count();
+            // rooms are counted themselves, not the levels they stand under
+            let rooms = g.rows.iter().filter(|f| matches!(f.act, Act::Select(Sel::Room(_), _))).count();
+            let n = if rooms > 0 { rooms } else { g.rows.iter().filter(|f| f.depth == 0).count() };
             let tip = (g.icon == "types").then(|| c.t("browser.import_types"));
-            let sec = super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip.as_deref());
+            let sec = group_head(ui, th, g, n, tip.as_deref(), &shelves.closed);
             import |= sec.add;
             if sec.open {
-                let toggled = draw_rows(ui, th, icons, c, g, &open, force, &sel, &mut nav, &mut out);
+                g.relight();
+                let toggled = draw_rows(ui, th, icons, c, g, &open, force, &sel, &shelves.fav, &mut nav, &mut out);
                 if let Some(k) = toggled {
                     if !open.remove(&k) {
                         open.insert(k);
@@ -1796,25 +2870,36 @@ pub fn lane_c(
             d.structure = f.layered();
             with(|s| type_dialog::open_in(&mut s.type_dlg, d, &ed.model));
         }
-        Some(Do::Edit(Act::System(id))) => {
+        Some(Do::Edit(Act::System(id) | Act::Run(id, _))) => {
             let d = TypeDraft::load(&ed.model, Fam::Mep, id, u);
             with(|s| type_dialog::open_in(&mut s.type_dlg, d, &ed.model));
         }
-        Some(Do::Edit(Act::Comp(fid, _))) => {
-            if let Ok(f) = stored_family(&ed.model, fid) {
-                with(|s| s.params = Some(Draft::from_family(&f)));
-            }
-        }
-        Some(Do::SelectAll(act, project)) => {
-            let level = (!project).then_some(ed.level);
-            let insts = replace_type::instances(&ed.model, act, level);
-            ed.selection = replace_type::as_selection(&insts);
-            let what = replace_type::preview(&insts, c.lang == Lang::Ru);
+        Some(Do::Edit(Act::Comp(fid, t))) => open_on(&ed.model, fid, Some(t)),
+        Some(Do::SelectAll(acts, project)) => {
+            VIEW_PICK.set(!project);
+            let mut found = crate::shell::highlight::members(&ed.model, &acts);
+            found.retain(|i| project || i.level == Some(ed.level));
+            let levels: HashSet<Option<i64>> = found.iter().map(|i| i.level).collect();
+            let (n, m) = (found.len().to_string(), levels.len().to_string());
+            ed.selection = crate::shell::highlight::as_selection(ed, &found);
+            let what = crate::tr_lang(c.lang == Lang::Ru, "type_dialog.rt.preview", &[("n", &n), ("m", &m)]);
             ed.status = Some(c.tf("browser.selected", &[("what", what.as_str())]));
         }
         Some(Do::Replace(act)) => replace_type::open(act),
+        Some(Do::Keep(family)) => crate::family_keep::keep_soon(family),
+        Some(Do::Compare(a, b)) => {
+            replace_type::open_with(a, type_of_row(b).map(|t| t.1).filter(|b| replace_type::targets(&ed.model, a).iter().any(|t| t.0 == *b)))
+        }
+        Some(Do::Draw(kind, id)) => crate::tools::arm_typed(ed, kind, id, c.lang),
+        Some(Do::Place(d)) => type_drag::arm(ed, d, c.lang),
+        Some(Do::Wall(id)) => type_drag::arm(ed, TypeDrag { fam: Fam::Wall, id }, c.lang),
         Some(Do::Arm(pick)) => crate::tools::component::arm_with(ed, &pick, c.lang),
         Some(Do::Select(act)) => select_row(ed, act),
+        Some(Do::Star(family)) => {
+            with(|s| s.star = Some(family));
+            ui.ctx().request_repaint();
+        }
+        Some(Do::Highlight(label, acts)) => crate::shell::highlight::set(ed, label, acts),
         Some(Do::Delete(act)) => {
             // no level switch: an empty zone has no level
             if let Act::Select(s, _) = act {
@@ -1824,7 +2909,9 @@ pub fn lane_c(
         }
         _ => {}
     }
-    nav.scroll_to = None;
+    if !top {
+        nav.scroll_to = None;
+    }
     with(|s| {
         s.open = open;
         s.tree = Some(tree);
@@ -2306,6 +3393,184 @@ mod tests {
     }
 
     #[test]
+    fn with_nothing_selected_the_person_says_which_family_by_a_click() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let names: Vec<String> = ddc_model::library().unwrap().into_iter().take(2).map(|f| f.name).collect();
+        for n in &names {
+            assert!(load_family(&mut e, n, &c));
+        }
+        with(|s| (s.params, s.params_pick) = (None, None));
+        start_params(&e);
+        assert!(with(|s| s.params.is_none() && s.params_pick.is_some()), "nothing is guessed");
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |events: Vec<Event>| {
+            let id = egui::Id::new("params_pick");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(n) = with(|s| s.params_pick.take()) {
+                    params_picker(ctx, &e, false, n);
+                }
+            })
+        };
+        for _ in 0..4 {
+            frame(vec![]);
+        }
+        let p = frame(vec![]);
+        let found = p.controls.iter().find(|x| x.label == names[1] && !x.clipped_out);
+        let pos = found.unwrap_or_else(|| panic!("no {:?}: {:?}", names[1], p.text)).rect.center();
+        let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(vec![Event::PointerMoved(pos)]);
+        frame(vec![btn(true)]);
+        frame(vec![btn(false)]);
+        assert_eq!(with(|s| s.params.take()).map(|d| d.family), Some(names[1].clone()));
+        assert!(with(|s| s.params_pick.is_none()));
+    }
+
+    #[test]
+    fn a_typed_size_is_drawn_before_apply_and_gone_after_discard() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let (t, type_name) = {
+            let t = &e.model.comp_types(fid).unwrap()[0];
+            (t.0, t.1.clone())
+        };
+        for i in 0..3 {
+            e.model.add_component(&ddc_model::CompSpec::at(e.level, t, i as f64 * 3.0, 0.0)).unwrap();
+        }
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        let cell = d
+            .rows
+            .iter()
+            .position(|r| !r.instance && r.formula.trim().is_empty() && r.kind == ddc_geom::component::Kind::Length)
+            .expect("a type length");
+        d.types.iter_mut().find(|x| x.0 == type_name).unwrap().1[cell] = "1234".into();
+        let step = e.top_entry();
+        with(|s| s.params = Some(d));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |e: &mut Editor, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let id = egui::Id::new("param_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(d) = with(|s| s.params.take()) {
+                    params_window(ctx, e, &theme, &c, Units::Metric, d);
+                }
+            })
+        };
+        let mut click = |e: &mut Editor, label: &str| {
+            for _ in 0..4 {
+                frame(e, vec![]);
+            }
+            let p = frame(e, vec![]);
+            let found = p.controls.iter().find(|x| x.label == label && !x.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(e, vec![Event::PointerMoved(pos)]);
+            frame(e, vec![btn(true)]);
+            frame(e, vec![btn(false)]);
+        };
+        click(&mut e, "Cancel");
+        assert_eq!(crate::interact::Interaction::preview(&e).0.len(), 3, "one outline per element");
+        assert_eq!(e.top_entry(), step, "nothing is written");
+        click(&mut e, "Discard");
+        assert!(crate::interact::Interaction::preview(&e).0.is_empty());
+        assert_eq!(e.top_entry(), step);
+    }
+
+    #[test]
+    fn keep_in_my_library_is_offered_for_a_saved_family_by_a_button() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut out = None;
+        let mut dirty = false;
+        let mut frame = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, dirty: bool, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let st = param_editor::Status { in_project: true, dirty, elements: Some(0), families: vec![] };
+            let id = egui::Id::new("param_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(o) = param_editor::window(ctx, &theme, Units::Metric, d, &st) {
+                    *out = Some(o);
+                }
+            })
+        };
+        for _ in 0..4 {
+            frame(&mut d, &mut out, dirty, vec![]);
+        }
+        let p = frame(&mut d, &mut out, dirty, vec![]);
+        let found = p.controls.iter().find(|x| x.label == "Keep in my library" && !x.clipped_out);
+        let pos = found.unwrap_or_else(|| panic!("not offered: {:?}", p.text)).rect.center();
+        let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(&mut d, &mut out, dirty, vec![Event::PointerMoved(pos)]);
+        frame(&mut d, &mut out, dirty, vec![btn(true)]);
+        frame(&mut d, &mut out, dirty, vec![btn(false)]);
+        assert!(matches!(out, Some(param_editor::Outcome::Keep)));
+        dirty = true;
+        frame(&mut d, &mut out, dirty, vec![]);
+        let p = frame(&mut d, &mut out, dirty, vec![]);
+        assert!(!p.controls.iter().any(|x| x.label == "Keep in my library"), "not over unsaved values");
+    }
+
+    #[test]
+    fn the_parameter_window_counts_asks_and_applies_by_its_buttons() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let t = e.model.comp_types(fid).unwrap()[0].0;
+        for i in 0..3 {
+            e.model.add_component(&ddc_model::CompSpec::at(e.level, t, i as f64 * 3.0, 0.0)).unwrap();
+        }
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        assert!(!params_status(&e.model, &d, &c).dirty);
+        d.types.push(("Zz T".into(), vec![String::new(); d.rows.len()]));
+        let st = params_status(&e.model, &d, &c);
+        assert_eq!((st.dirty, st.elements), (true, Some(0)), "a new type has no elements");
+
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut out = None;
+        let mut frame = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let st = param_editor::Status { in_project: true, dirty: true, elements: Some(3), families: vec![] };
+            let id = egui::Id::new("param_hand");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(o) = param_editor::window(ctx, &theme, crate::units::Units::Metric, d, &st) {
+                    *out = Some(o);
+                }
+            })
+        };
+        let mut click = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, label: &str| {
+            for _ in 0..4 {
+                frame(d, out, vec![]);
+            }
+            let p = frame(d, out, vec![]);
+            let found = p.controls.iter().find(|c| c.label == label && !c.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(d, out, vec![Event::PointerMoved(pos)]);
+            frame(d, out, vec![btn(true)]);
+            frame(d, out, vec![btn(false)]);
+        };
+        click(&mut d, &mut out, "Cancel");
+        assert!(out.is_none() && d.asking, "changes are not dropped without asking");
+        click(&mut d, &mut out, "Keep editing");
+        assert!(!d.asking);
+        click(&mut d, &mut out, "Apply (elements: 3)");
+        assert!(matches!(out, Some(param_editor::Outcome::Ok)));
+    }
+
+    #[test]
     fn project_question_sees_saves_and_discards_the_parameter_editor() {
         let mut e = Editor::new_in_memory().unwrap();
         let c = Catalog::new(Lang::En);
@@ -2362,6 +3627,29 @@ mod tests {
         let mut d2 = Draft::from_family(&f);
         d2.family = "no such family".into();
         assert!(!save_params(&mut e, &d2, &c));
+    }
+
+    #[test]
+    fn saving_a_family_says_how_many_elements_changed_on_every_level() {
+        let def = "family Board\ncategory furniture\nparam Width length type 800mm\n\
+            ref Left x = 0\nref Right x = Width\n\
+            extrude Plate rect(Left, 0, Right, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\ntype \"T2\" Width=900mm\n";
+        let mut e = crate::editor::Editor::new_in_memory().unwrap();
+        let fid = e.model.load_family(def).unwrap();
+        let t1 = e.model.comp_type_id(fid, "T1").unwrap().unwrap();
+        let below = e.level;
+        let above = e.model.add_level("Above", 3.0).unwrap();
+        for level in [below, above] {
+            e.model.add_component(&ddc_model::CompSpec::at(level, t1, 0.0, 0.0)).unwrap();
+        }
+        let c = Catalog::new(Lang::En);
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        let width = d.rows.iter().position(|r| r.name == "Width").unwrap();
+        let cell = &mut d.types.iter_mut().find(|t| t.0 == "T1").unwrap().1[width];
+        *cell = "1000mm".into();
+        assert!(save_params(&mut e, &d, &c));
+        let said = e.status.clone().unwrap_or_default();
+        assert!(said.ends_with(&c.tf("fam_params.changed", &[("n", "2")])), "{said}");
     }
 
     fn leaf(l: &str) -> Node {
@@ -2479,6 +3767,102 @@ mod tests {
         let q = with(|s| s.query.clone());
         let shown = if q.is_empty() { c.t("browser.search_hint") } else { q };
         (field, row, text_left(&out.shapes, &shown), clear, text_right(&out.shapes, &shown))
+    }
+
+    /// One frame of the browser tree; where the row that reads `text` was drawn.
+    fn tree_pass(
+        ctx: &egui::Context,
+        th: &ddc_ui::theme::Theme,
+        ed: &mut Editor,
+        events: Vec<egui::Event>,
+        text: &str,
+    ) -> Option<egui::Pos2> {
+        fn find(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.pos + t.galley.rect.center().to_vec2()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, text)),
+                _ => None,
+            }
+        }
+        let c = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::En);
+        let mut icons = ddc_ui::icons::IconCache::default();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(360.0, 2000.0))),
+            events,
+            ..Default::default()
+        };
+        let out = ctx.run(input, |cx| {
+            egui::CentralPanel::default().show(cx, |ui| {
+                lane_c(ui, th, &mut icons, &c, ed);
+            });
+        });
+        out.shapes.iter().find_map(|s| find(&s.shape, text))
+    }
+
+    #[test]
+    fn a_click_on_the_type_row_of_the_tree_marks_its_elements() {
+        let (ctx, th) = crate::layout_contract::driven_ctx();
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let name: String = ed
+            .model
+            .sql()
+            .query_row("SELECT t.name FROM wall_type t JOIN wall w ON w.wtype=t.id", [], |r| r.get(0))
+            .unwrap();
+        crate::shell::highlight::clear();
+        // the search opens every branch the row sits in
+        with(|s| s.query = name.clone());
+        let mut at = None;
+        for _ in 0..3 {
+            at = tree_pass(&ctx, &th, &mut ed, vec![], &name);
+        }
+        let at = at.expect("the type row is drawn");
+        let btn = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![btn(true)], vec![btn(false)], vec![]] {
+            tree_pass(&ctx, &th, &mut ed, events, &name);
+        }
+        assert!(crate::shell::highlight::active(), "the click on the name marks the walls");
+        assert!(ed.selection.is_empty(), "a highlight is not a selection");
+        crate::shell::highlight::clear();
+        with(|s| s.query.clear());
+    }
+
+    #[test]
+    fn a_double_click_on_a_family_type_opens_its_sizes_first() {
+        let def = "family Shelfboard\ncategory furniture\nparam Width length type 800mm\n\
+            ref Left x = 0mm\nref Right x = Width\n\
+            extrude Plate rect(Left, 0, Right, 20mm) z(0, 20mm)\ntype \"Narrowone\" Width=800mm\ntype \"Widestone\" Width=900mm\n";
+        let (ctx, th) = crate::layout_contract::driven_ctx();
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.model.load_family(def).unwrap();
+        ed.revision += 1;
+        with(|s| {
+            s.query = "widest".into();
+            s.params = None;
+        });
+        let mut at = None;
+        for _ in 0..3 {
+            at = tree_pass(&ctx, &th, &mut ed, vec![], "Widestone");
+        }
+        let pos = at.expect("the type row is drawn");
+        let btn = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![egui::Event::PointerMoved(pos)], vec![btn(true)], vec![btn(false)], vec![btn(true)], vec![btn(false)]] {
+            tree_pass(&ctx, &th, &mut ed, events, "Widestone");
+        }
+        let d = with(|s| s.params.take()).expect("the window opens");
+        assert_eq!((d.mark.as_deref(), d.tab), (Some("Widestone"), 1));
+        crate::shell::highlight::clear();
+        with(|s| s.query.clear());
     }
 
     fn esc() -> egui::Event {
@@ -2641,6 +4025,749 @@ mod tests {
         assert_eq!(f[0].kids.len(), 2, "group match keeps its subtree");
         assert_eq!(filter(&t, "").len(), 2);
         assert!(filter(&t, "no such node").is_empty());
+    }
+
+    #[test]
+    fn several_words_are_found_along_a_branch_in_any_order() {
+        let t = vec![
+            node("Walls", "", Act::None, vec![leaf("Masonry 200"), leaf("Exterior 380")]),
+            node("Floors", "", Act::None, vec![leaf("Slab 200")]),
+        ];
+        for q in ["walls 200", "200 WALLS", "  200   walls "] {
+            let f = filter(&t, q);
+            assert_eq!(f.len(), 1, "{q}");
+            assert_eq!(f[0].kids.iter().map(|k| k.label.as_str()).collect::<Vec<_>>(), ["Masonry 200"], "{q}");
+        }
+        assert!(filter(&t, "walls slab").is_empty());
+        assert_eq!(filter(&t, "200").len(), 2);
+    }
+
+    /// One frame of the browser groups; the middle of every painted text.
+    fn tree_texts(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+        let mut th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let mut icons = ddc_ui::icons::IconCache::default();
+        // the keys held during a click, as the window reports them
+        let held = events.iter().find_map(|e| match e {
+            egui::Event::PointerButton { modifiers, .. } => Some(*modifiers),
+            _ => None,
+        });
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(360.0, 1600.0))),
+            modifiers: held.unwrap_or_default(),
+            events,
+            ..Default::default()
+        };
+        let out = ctx.run(raw, |ctx| {
+            let _ = th.apply(ctx);
+            egui::CentralPanel::default().show(ctx, |ui| {
+                shelves(ui, &th, &mut icons, c, ed);
+                lane_c(ui, &th, &mut icons, c, ed);
+            });
+        });
+        out.shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.pos + t.galley.size() / 2.0)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_click_on_a_room_row_selects_the_room() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let l = ed.level;
+        for p in [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)].windows(2).map(|w| (w[0], w[1])).chain([((0.0, 4.0), (0.0, 0.0))]) {
+            let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
+            ed.model
+                .add_wall(&ddc_model::WallSpec { a: p.0, b: p.1, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap();
+        }
+        let room = ed
+            .model
+            .add_room(&ddc_model::RoomSpec { level: l, name: "Kitchen".into(), number: "7".into(), point: (2.0, 2.0), height: 2.7 })
+            .unwrap();
+        // a ramp fills the other section with the same icon
+        ed.model.add_ramp(&ddc_model::RampSpec::new(l, None, vec![(10.0, 0.0), (20.0, 0.0)])).ok();
+        ed.reload().unwrap();
+        with(|s| *s = LaneC::default());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let c = Catalog::new(Lang::En);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        let at = seen.iter().find(|t| t.0 == "7 Kitchen").unwrap_or_else(|| panic!("{seen:?}")).1;
+        let press = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        tree_texts(&ctx, &c, &mut ed, vec![egui::Event::PointerMoved(at)]);
+        tree_texts(&ctx, &c, &mut ed, vec![press(true)]);
+        tree_texts(&ctx, &c, &mut ed, vec![press(false)]);
+        assert_eq!(ed.selection, vec![Sel::Room(room)]);
+        with(|s| *s = LaneC::default());
+    }
+
+    /// Frames of the tree with the pointer at `at`: a full click there.
+    fn click_at(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, at: egui::Pos2, modifiers: egui::Modifiers) {
+        let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers };
+        tree_texts(ctx, c, ed, vec![egui::Event::PointerMoved(at)]);
+        tree_texts(ctx, c, ed, vec![]);
+        tree_texts(ctx, c, ed, vec![press(true)]);
+        tree_texts(ctx, c, ed, vec![press(false)]);
+    }
+
+    /// The tree found by `query`, its rows open; the middle of the first text `is` accepts.
+    fn row_at(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, query: &str, is: impl Fn(&str) -> bool) -> egui::Pos2 {
+        with(|s| *s = LaneC { query: query.into(), ..LaneC::default() });
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(ctx, c, ed, vec![]);
+        }
+        seen.iter().find(|t| is(&t.0)).unwrap_or_else(|| panic!("{seen:?}")).1
+    }
+
+    #[test]
+    fn typed_words_in_any_order_leave_the_row_that_is_then_clicked() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut ids = vec![];
+        for (number, name) in [("7", "Kitchen"), ("8", "Hall")] {
+            let spec = ddc_model::RoomSpec { level: ed.level, name: name.into(), number: number.into(), point: (1.0, 1.0), height: 2.7 };
+            ids.push(ed.model.add_room(&spec).unwrap());
+        }
+        ed.reload().unwrap();
+        with(|s| *s = LaneC::default());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        search_pass(&ctx, &c, vec![]);
+        let pos = search_pass(&ctx, &c, vec![]).0.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        search_pass(&ctx, &c, vec![egui::Event::PointerMoved(pos)]);
+        search_pass(&ctx, &c, vec![press(true)]);
+        search_pass(&ctx, &c, vec![press(false)]);
+        search_pass(&ctx, &c, vec![egui::Event::Text("kitchen 7".into())]);
+        let typed = with(|s| s.query.clone());
+        assert_eq!(typed, "kitchen 7");
+        let at = row_at(&ctx, &c, &mut ed, &typed, |t| t == "7 Kitchen");
+        let rest = tree_texts(&ctx, &c, &mut ed, vec![]);
+        assert!(!rest.iter().any(|t| t.0 == "8 Hall"), "{rest:?}");
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!(ed.selection, vec![Sel::Room(ids[0])], "clicked {at:?}, before it {rest:?}, rooms {}", ed.rooms.len());
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_click_on_a_room_or_a_ramp_of_another_level_goes_there() {
+        use crate::editor::structx::sel;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, b) = (ed.level, ed.model.add_level("Upper", 3.0).unwrap());
+        for (level, number) in [(a, "1"), (b, "101")] {
+            let spec = ddc_model::RoomSpec { level, name: "Office".into(), number: number.into(), point: (1.0, 1.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap();
+        }
+        // without an upper level the top offset is the height
+        let spec = ddc_model::RampSpec { top_offset: 1.0, ..ddc_model::RampSpec::new(b, None, vec![(0.0, 0.0), (20.0, 0.0)]) };
+        let ramp = ed.model.add_ramp(&spec).unwrap();
+        ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let at = row_at(&ctx, &c, &mut ed, "office", |t| t == "101 Office");
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert!(matches!(ed.selection[..], [Sel::Room(_)]));
+        assert_eq!(ed.level, b);
+        ed.set_level(a);
+        let name = format!("{} \u{b7} Upper", crate::tr("core_tools.browser.ramp", &[("id", ramp.to_string().as_str())]));
+        let at = row_at(&ctx, &c, &mut ed, "upper", |t| t == name);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!((ed.level, ed.selection.clone()), (b, vec![sel("ramp", ramp).unwrap()]));
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn duct_sizes_stand_in_the_units_of_the_project() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let s = ed.model.add_mep_system("S1", ddc_model::SystemKind::SupplyAir).unwrap();
+        let round = ddc_model::MepSection::new(ddc_model::MepDomain::Duct, ddc_model::MepShape::Round { d: 0.4 });
+        let line = vec![(0.0, 0.0, 3.0), (2.0, 0.0, 3.0)];
+        ed.model.add_mep_run(&ddc_model::RunSpec::new(s, ed.level, round, line)).unwrap();
+        ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        for u in [Units::Metric, Units::Imperial] {
+            crate::units::set_active_units(u);
+            let want = type_dialog::size_text("round", 0.4, 0.4, u);
+            let at = row_at(&ctx, &c, &mut ed, "S1", |t| t.contains(&want));
+            click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+            assert!(with(|s| s.nav.cursor.is_some()), "the row takes the click");
+        }
+        crate::units::set_active_units(Units::Metric);
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn the_buttons_of_a_type_row_place_it_and_open_its_parameters() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].clone();
+        put_wall(&mut ed, wt.0);
+        let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let spare = ed.model.add_wall_type("Spare", &[layer]).unwrap();
+        ed.reload().unwrap();
+        crate::shell::highlight::clear();
+        with(|s| *s = LaneC { query: "Spare".into(), ..LaneC::default() });
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        assert!(seen.iter().any(|t| t.0 == c.t("browser.type_unused")), "the second line says it: {seen:?}");
+        let y = seen.iter().find(|t| t.0 == "Spare").expect("the row").1.y;
+        let head = seen.iter().find(|t| t.0 == c.t("browser.unused")).expect("types without elements have a heading");
+        assert!(head.1.y < y);
+        // the tree fills the panel: its right edge less the margin of 8 is the edge of the row
+        let right = 360.0 - 8.0;
+        click_at(&ctx, &c, &mut ed, egui::pos2(right - 14.0, y + 6.0), egui::Modifiers::NONE);
+        assert_eq!(ed.wall_mode(), crate::wall_tool::Mode::Polyline, "the plus starts the wall tool");
+        assert_eq!(ed.types[ed.current_type].id, spare);
+        with(|s| *s = LaneC::default());
+        ed.set_mode(crate::wall_tool::Mode::Select);
+    }
+
+    #[test]
+    fn a_ctrl_click_on_a_second_type_puts_both_side_by_side() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
+        put_wall(&mut ed, wt);
+        let mut ids = vec![];
+        for name in ["Pair one", "Pair two"] {
+            let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+            ids.push(ed.model.add_wall_type(name, &[layer]).unwrap());
+        }
+        ed.reload().unwrap();
+        with(|s| *s = LaneC { query: "Pair".into(), ..LaneC::default() });
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        let at = |name: &str| seen.iter().find(|t| t.0 == name).expect("the row").1;
+        let (one, two) = (at("Pair one"), at("Pair two"));
+        click_at(&ctx, &c, &mut ed, one, egui::Modifiers::NONE);
+        click_at(&ctx, &c, &mut ed, two, egui::Modifiers::COMMAND);
+        assert_eq!(replace_type::open_pair(), Some((Act::Type(Fam::Wall, ids[0]), Some(ids[1]))));
+        replace_type::close();
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_quick_click_on_another_row_is_not_a_double_click() {
+        use super::super::wall_type_editor;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        // the types without elements are listed once an element stands
+        let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
+        put_wall(&mut ed, wt);
+        for name in ["Pair one", "Pair two"] {
+            let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+            ed.model.add_wall_type(name, &[layer]).unwrap();
+        }
+        ed.reload().unwrap();
+        wall_type_editor::with(|o| *o = None);
+        // a fresh window each time: a third quick click is a triple one, not a double one
+        let mut clicks = |rows: [&str; 2]| {
+            with(|s| *s = LaneC { query: "Pair".into(), ..LaneC::default() });
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut seen = vec![];
+            for _ in 0..3 {
+                seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+            }
+            for name in rows {
+                let at = seen.iter().find(|t| t.0 == name).unwrap_or_else(|| panic!("{name} of {rows:?}: {seen:?}")).1;
+                click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+            }
+        };
+        clicks(["Pair one", "Pair two"]);
+        assert!(!wall_type_editor::is_open(), "another row is a plain click");
+        clicks(["Pair one", "Pair one"]);
+        assert!(wall_type_editor::is_open(), "a double click on one row opens the type");
+        wall_type_editor::with(|o| *o = None);
+        crate::shell::highlight::clear();
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_type_whose_elements_differ_says_how_many_versions_it_has() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = "family Board\ncategory furniture\nparam Width length type 800mm\nparam Lift length instance 0mm\n\
+                   extrude Plate rect(0, 0, Width, 20mm) z(Lift, Lift + 20mm)\ntype A Width=800mm\n";
+        let fid = ed.model.load_family(def).unwrap();
+        let t = ed.model.comp_type_id(fid, "A").unwrap().unwrap();
+        let mut spec = ddc_model::CompSpec::at(ed.level, t, 0.0, 0.0);
+        ed.model.add_component(&spec).unwrap();
+        spec.values = vec![("Lift".into(), ddc_geom::component::Value::Num(0.1))];
+        ed.model.add_component(&spec).unwrap();
+        ed.reload().unwrap();
+        with(|s| *s = LaneC { query: "Board".into(), ..LaneC::default() });
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        with(|s| *s = LaneC::default());
+        let want = c.tf("browser.n_versions", &[("n", "2")]);
+        assert!(seen.iter().any(|x| x.0.contains(&want)), "{seen:?}");
+    }
+
+    /// A project with one placed `Board : A`.
+    fn board_project() -> Editor {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = "family Board\ncategory furniture\nparam Width length type 800mm\nextrude Plate rect(0, 0, Width, 20mm) z(0, 20mm)\ntype A Width=800mm\n";
+        let fid = ed.model.load_family(def).unwrap();
+        let t = ed.model.comp_type_id(fid, "A").unwrap().unwrap();
+        ed.model.add_component(&ddc_model::CompSpec::at(ed.level, t, 0.0, 0.0)).unwrap();
+        ed.reload().unwrap();
+        ed
+    }
+
+    fn settled(ctx: &egui::Context, c: &Catalog, ed: &mut Editor) -> Vec<(String, egui::Pos2)> {
+        for _ in 0..3 {
+            tree_texts(ctx, c, ed, vec![]);
+        }
+        tree_texts(ctx, c, ed, vec![])
+    }
+
+    #[test]
+    fn a_star_on_a_type_row_puts_its_family_at_the_top_of_the_tree() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = board_project();
+        let mut prefs = crate::prefs::Prefs::default();
+        let none = egui::Modifiers::NONE;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let head = c.t("complib.fav").to_uppercase();
+        let at = row_at(&ctx, &c, &mut ed, "Board", |t| t == "A");
+        // the star ends the row: 8 of the panel, 2 of the row, half of its 20
+        let star = 360.0 - 8.0 - 2.0 - 10.0;
+        click_at(&ctx, &c, &mut ed, egui::pos2(star, at.y + 6.0), none);
+        assert!(!crate::shell::highlight::active(), "the star is not a click on the row");
+        take_shelves(&mut prefs);
+        assert_eq!(prefs.fav_families, ["Board"]);
+        with(|s| s.query.clear());
+        let seen = settled(&ctx, &c, &mut ed);
+        let y = |t: &str| seen.iter().find(|x| x.0 == t).unwrap_or_else(|| panic!("{t}: {seen:?}")).1.y;
+        assert!(y(&head) < y("Board : A") && y("Board : A") < y(&c.t("browser.group.families").to_uppercase()));
+        let row = y("Board : A") + 6.0;
+        click_at(&ctx, &c, &mut ed, egui::pos2(star - 22.0, row), none);
+        let tool = ed.model_tool_mut().expect("the plus starts the tool");
+        assert_eq!(tool.types[tool.opts.ty], "Board : A");
+        click_at(&ctx, &c, &mut ed, egui::pos2(star, row), none);
+        take_shelves(&mut prefs);
+        assert!(prefs.fav_families.is_empty());
+        let seen = settled(&ctx, &c, &mut ed);
+        assert!(!seen.iter().any(|t| t.0 == head), "an empty group hides");
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_folded_group_of_favourites_stays_folded_in_the_next_start() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = board_project();
+        let mut prefs = crate::prefs::Prefs { fav_families: vec!["Board".into()], ..Default::default() };
+        let head = c.t("complib.fav").to_uppercase();
+        let start = |ed: &mut Editor, prefs: &mut crate::prefs::Prefs| {
+            with(|s| *s = LaneC::default());
+            take_shelves(prefs);
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let seen = settled(&ctx, &c, ed);
+            let at = seen.iter().find(|t| t.0 == head).expect("the heading").1;
+            (ctx, at, seen.iter().any(|t| t.0 == "Board : A"))
+        };
+        let (ctx, at, row) = start(&mut ed, &mut prefs);
+        assert!(row);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        take_shelves(&mut prefs);
+        assert_eq!(prefs.tree_closed, ["fav"]);
+        let mut prefs = crate::prefs::Prefs::parse(&prefs.text());
+        let (ctx, at, row) = start(&mut ed, &mut prefs);
+        assert!(!row, "only the heading");
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        take_shelves(&mut prefs);
+        assert!(prefs.tree_closed.is_empty());
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn the_last_eight_placed_types_can_be_dragged_from_the_top_of_the_tree() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        with(|s| *s = LaneC::default());
+        let all = crate::fam_pick::list(&ed.model, ed.cache_key(), crate::fam_pick::Scope::All);
+        let mut names: Vec<(String, String)> = vec![];
+        for i in all.iter() {
+            if !names.iter().any(|n| n.0 == i.family) {
+                names.push((i.family.clone(), i.ty.clone()));
+            }
+        }
+        for (family, ty) in &names[..9] {
+            crate::fam_pick::note_used(family, ty);
+        }
+        let mut prefs = crate::prefs::Prefs::default();
+        take_shelves(&mut prefs);
+        let last = format!("{} : {}", names[8].0, names[8].1);
+        assert_eq!((prefs.recent_families.len(), &prefs.recent_families[0]), (8, &last));
+        let shelves = with(|s| s.shelves.clone());
+        let g = shelf_groups(&ed, &c, "", &shelves, &HashMap::new());
+        assert_eq!(g.iter().map(|g| g.rows.len()).collect::<Vec<_>>(), [0, 8], "no favourites, eight recent");
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let seen = settled(&ctx, &c, &mut ed);
+        let head = c.t("fe.start.recent").to_uppercase();
+        let y = seen.iter().find(|t| t.0 == head).unwrap_or_else(|| panic!("{seen:?}")).1.y;
+        let at = egui::pos2(120.0, y + (ROW_H + TALL_H) / 2.0);
+        let moved = |x: f32| egui::Event::PointerMoved(at + egui::vec2(x, 0.0));
+        let press = egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE };
+        for events in [vec![moved(0.0)], vec![], vec![press], vec![moved(20.0)], vec![moved(40.0)]] {
+            tree_texts(&ctx, &c, &mut ed, events);
+        }
+        let carried = egui::DragAndDrop::payload::<Pick>(&ctx).expect("the row is dragged");
+        assert_eq!(carried.label(), last);
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_click_on_a_shaft_row_selects_it_on_its_level() {
+        use crate::editor::structx::sel;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, b) = (ed.level, ed.model.add_level("B", 3.0).unwrap());
+        let ring = vec![(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)];
+        let spec = ddc_model::ShaftSpec { level: a, top_level: b, base_offset: 0.0, top_offset: 0.0, ring };
+        let id = ed.model.add_shaft(&spec).unwrap();
+        ed.set_level(b);
+        ed.reload().unwrap();
+        let group = crate::tr("selcat.shaft", &[]);
+        let row = core_elements(&ed).into_iter().find(|n| n.label == group).unwrap().kids[0].label.clone();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let at = row_at(&ctx, &c, &mut ed, &group, |t| t == row);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!((ed.level, ed.selection.clone()), (a, vec![sel("shaft", id).unwrap()]));
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_click_on_a_name_of_script_parts_marks_those_and_the_arrows_take_it_along() {
+        use crate::shell::highlight;
+        let c = Catalog::new(Lang::En);
+        let mut ed = used_project();
+        ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        highlight::clear();
+        let marked_now = |ed: &Editor| {
+            let g = build_groups(ed, &Catalog::new(Lang::En), "").into_iter().find(|g| g.icon == "types").unwrap();
+            let acts = g.rows.iter().map(|r| r.act).filter(|a| highlight::shows(&[*a]));
+            acts.map(|a| highlight::members(&ed.model, &[a]).len()).max()
+        };
+        let depth = ed.undo_depth();
+        let at = row_at(&ctx, &c, &mut ed, "chord", |t| t == "chord");
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!(marked_now(&ed), Some(2), "both chords and not the post");
+        assert!(ed.selection.is_empty());
+
+        // a loaded family without elements: nothing is marked, the arrows go on from it
+        with(|s| *s = LaneC { expand: true, ..LaneC::default() });
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        let at = seen.iter().find(|t| t.0 == "Table").unwrap_or_else(|| panic!("{seen:?}")).1;
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert!(!highlight::active() && highlight::follows());
+        let mut lit = false;
+        for key in [egui::Key::ArrowDown, egui::Key::ArrowUp] {
+            for _ in 0..40 {
+                let press = egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+                tree_texts(&ctx, &c, &mut ed, vec![press]);
+                tree_texts(&ctx, &c, &mut ed, vec![]);
+                lit |= highlight::active();
+            }
+        }
+        assert!(lit, "a row with elements is reached and marked");
+        assert_eq!(ed.undo_depth(), depth, "nothing to undo");
+        highlight::clear();
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_click_on_a_web_pattern_marks_the_trusses_of_it() {
+        use crate::shell::highlight;
+        use ddc_model::{TrussChord, TrussSpec, TrussWeb};
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let member = ed.model.add_member_type("R 100x100", &ddc_geom::member::Shape::Rect { b: 0.1, h: 0.1 }, "Steel").unwrap();
+        let mut add = |web: &str, y: f64| {
+            ed.model
+                .add_truss(&TrussSpec {
+                    level: ed.level,
+                    web: TrussWeb::parse(web),
+                    chord: TrussChord::parse("flat"),
+                    a: (0.0, y, 3.0),
+                    b: (8.0, y, 3.0),
+                    height: 1.2,
+                    heel: 0.2,
+                    panels: 4,
+                    chord_type: member,
+                    web_type: member,
+                })
+                .unwrap()
+        };
+        let (pratt, _) = (add("pratt", 0.0), add("howe", 5.0));
+        ed.reload().unwrap();
+        highlight::clear();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let name = c.t("opt.web.pratt");
+        let at = row_at(&ctx, &c, &mut ed, &name, |t| t == name);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        let found: Vec<Sel> = highlight::marked_items().iter().map(|i| i.sel).collect();
+        assert_eq!(found, [crate::editor::structx::sel("truss", pratt).unwrap()]);
+        highlight::clear();
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_click_on_a_category_marks_all_its_types() {
+        use crate::shell::highlight;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        for name in ["Zqa 1", "Zqa 2"] {
+            let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+            let wt = ed.model.add_wall_type(name, &[layer]).unwrap();
+            put_wall(&mut ed, wt);
+        }
+        ed.reload().unwrap();
+        highlight::clear();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let heading = Fam::Wall.label(false);
+        let at = row_at(&ctx, &c, &mut ed, "Zqa", |t| t == heading);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!(highlight::marked_items().len(), 2, "the walls of both types");
+        assert!(ed.selection.is_empty());
+        highlight::clear();
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn the_marked_rows_are_found_once_per_highlight() {
+        let c = Catalog::new(Lang::En);
+        let ed = used_project();
+        crate::shell::highlight::clear();
+        let mut g = build_groups(&ed, &c, "").into_iter().find(|g| g.icon == "types").unwrap();
+        g.relight();
+        assert_eq!(g.lit, (None, vec![]), "nothing marked, nothing looked for");
+        let at = g.rows.iter().position(|r| r.span == 1 && matches!(r.act, Act::Type(Fam::Wall, _))).unwrap();
+        let act = g.rows[at].act;
+        crate::shell::highlight::set(&ed, "x".into(), vec![act]);
+        g.relight();
+        assert!(g.lit.0.is_some() && g.lit.1.contains(&(at as u32)));
+        g.lit.1.clear();
+        g.relight();
+        assert!(g.lit.1.is_empty(), "the same highlight is not looked for again");
+        crate::shell::highlight::clear();
+        g.relight();
+        assert_eq!(g.lit, (None, vec![]));
+    }
+
+    #[test]
+    fn a_finger_gets_higher_rows() {
+        let c = Catalog::new(Lang::En);
+        let g = build_groups(&used_project(), &c, "").into_iter().find(|g| g.icon == "types").unwrap();
+        let shown = visible(&g.rows, &HashSet::new(), true);
+        let tops = row_tops(&g.rows, &shown, true).unwrap();
+        for (k, &i) in shown.iter().enumerate() {
+            let want = if is_tall(g.rows[i as usize].act) { TOUCH_TALL_H } else { TOUCH_H };
+            assert_eq!(tops[k + 1] - tops[k], want);
+        }
+        assert!(g.bands.iter().any(|b| !b.1.is_empty()), "wall types have their layers as a picture");
+    }
+
+    #[test]
+    fn project_types_are_placed_from_the_tree() {
+        let c = Catalog::new(Lang::En);
+        let ed = used_project();
+        let g = build_groups(&ed, &c, "").into_iter().find(|g| g.icon == "types").unwrap();
+        let at = |want: fn(Act) -> bool| g.rows.iter().position(|r| want(r.act)).unwrap();
+        let ty = at(|a| matches!(a, Act::Comp(_, t) if t > 0));
+        let pick = g.pick(ty).expect("a loaded type can be dragged");
+        assert_eq!((pick.ty.as_str(), &pick.def), (g.rows[ty].label.as_str(), &None));
+        assert!(g.item(ty).is_some(), "the row has its picture");
+        assert_eq!(g.pick(at(|a| matches!(a, Act::Comp(_, 0)))), Some(pick), "a family places its first type");
+        let shown = visible(&g.rows, &HashSet::new(), true);
+        let tops = row_tops(&g.rows, &shown, false).unwrap();
+        assert_eq!(tops[ty + 1] - tops[ty], TALL_H);
+        assert_eq!(tops[1] - tops[0], ROW_H);
+    }
+
+    #[test]
+    fn a_type_row_keeps_the_size_that_tells_it_apart() {
+        assert_eq!(short_type("Window", "Window 1200x1500"), "1200x1500");
+        assert_eq!(short_type("Window double", "Window 1200x1500"), "1200x1500");
+        assert_eq!(short_type("Window", "Window"), "Window");
+        assert_eq!(short_type("Door", "Doorstep"), "Doorstep");
+        assert_eq!(short_type("Table", "Oak 1200"), "Oak 1200");
+    }
+
+    #[test]
+    fn types_without_elements_stand_under_one_row() {
+        let c = Catalog::new(Lang::En);
+        let bare = Editor::new_in_memory().unwrap();
+        assert!(all_types(&bare.model, &c).is_empty(), "a new project keeps its hint");
+        let mut ed = used_project();
+        let lay = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let id = ed.model.add_wall_type("Spare", &[lay]).unwrap();
+        let all = all_types(&ed.model, &c);
+        let last = all.last().unwrap();
+        assert_eq!(last.label, c.t("browser.unused"));
+        let spare = last.kids.iter().flat_map(|k| &k.kids).find(|n| n.label == "Spare").unwrap();
+        assert_eq!((spare.act, spare.right.as_str()), (Act::Type(Fam::Wall, id), ""));
+        let used: Vec<Act> = all[..all.len() - 1].iter().flat_map(|k| &k.kids).map(|n| n.act).collect();
+        assert!(last.kids.iter().flat_map(|k| &k.kids).all(|n| !used.contains(&n.act)));
+    }
+
+    #[test]
+    fn rooms_of_every_level_stand_in_the_tree() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, c) = (ed.level, Catalog::new(Lang::En));
+        let b = ed.model.add_level("Upper", 3.0).unwrap();
+        let add = |ed: &mut Editor, level, number: &str| {
+            let spec = ddc_model::RoomSpec { level, name: "Office".into(), number: number.into(), point: (1.0, 1.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap()
+        };
+        add(&mut ed, a, "10");
+        let two = add(&mut ed, a, "2");
+        let names = |n: &[Node]| n.iter().map(|x| x.label.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&rooms(&ed, &c)), ["2 Office", "10 Office"], "one level: no level rows");
+        let up = add(&mut ed, b, "101");
+        let all = rooms(&ed, &c);
+        assert_eq!(all.len(), 2);
+        assert_eq!((all[1].label.as_str(), all[1].right.as_str()), ("Upper", "1"));
+        assert_eq!(all[0].kids[0].act, Act::Select(Sel::Room(two), Some(a)));
+        select_row(&mut ed, all[1].kids[0].act);
+        assert_eq!((ed.level, ed.selection.clone()), (b, vec![Sel::Room(up)]));
+    }
+
+    #[test]
+    fn floor_and_member_types_start_their_tool_with_the_type() {
+        use crate::tools::Kind;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.33 };
+        let slab = ed.model.add_slab_type("Own floor", &[layer]).unwrap();
+        let shape = ddc_model::MemberShape::Rect { b: 0.25, h: 0.7 };
+        let member = ed.model.add_member_type("Own section", &shape, "Concrete").unwrap();
+        for (fam, id, kinds, name) in [
+            (Fam::Slab, slab, vec![Kind::Floor], "Own floor"),
+            (Fam::Member, member, vec![Kind::StructColumn, Kind::Beam], "Own section"),
+        ] {
+            let items = places(Act::Type(fam, id), None, &c);
+            assert_eq!(items.len(), kinds.len());
+            for ((_, go), want) in items.into_iter().zip(kinds) {
+                let Do::Draw(kind, t) = go else { panic!("a tool of its own") };
+                crate::tools::arm_typed(&mut ed, kind, t, c.lang);
+                let a = ed.model_tool().unwrap();
+                assert!(a.kind == want && a.type_name() == name, "{}", a.type_name());
+                if fam == Fam::Member {
+                    let s = crate::tools::column::section(a);
+                    assert_eq!(crate::tools::column::extent(&s), (0.25, 0.7), "the preview has its size");
+                }
+            }
+        }
+        assert!(places(Act::None, None, &c).is_empty());
+        assert!(places(Act::System(1), None, &c).is_empty(), "no dead button");
+    }
+
+    #[test]
+    fn a_finger_scrolls_the_tree_until_the_mouse_moves() {
+        let ctx = egui::Context::default();
+        let mut pass = |events: Vec<egui::Event>| {
+            let mut v = false;
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| v = by_finger(ui));
+            });
+            v
+        };
+        let touch = |phase| egui::Event::Touch {
+            device_id: egui::TouchDeviceId(0),
+            id: egui::TouchId(1),
+            phase,
+            pos: egui::pos2(5.0, 5.0),
+            force: None,
+        };
+        let moved = || egui::Event::PointerMoved(egui::pos2(5.0, 5.0));
+        assert!(!pass(vec![]));
+        assert!(pass(vec![touch(egui::TouchPhase::Start), moved()]));
+        assert!(pass(vec![touch(egui::TouchPhase::End)]));
+        assert!(pass(vec![]), "the next press finds rows that do not drag");
+        assert!(!pass(vec![moved()]));
+    }
+
+    #[test]
+    fn deleting_a_room_asks_as_other_rows_do_and_is_one_undo_step() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, up) = (ed.level, ed.model.add_level("Upper", 3.0).unwrap());
+        let mut add = |level| {
+            let spec = ddc_model::RoomSpec { level, name: "Office".into(), number: "1".into(), point: (1.0, 1.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap()
+        };
+        let (here, there) = (add(a), add(up));
+        ed.reload().unwrap();
+        let count = |ed: &Editor| count(&ed.model, "SELECT count(*) FROM room WHERE ?1=?1", 0);
+        ed.selection = vec![Sel::Room(there)];
+        ed.delete_selection();
+        assert!(ed.pending_delete.take().is_some(), "a room of another level is asked about");
+        assert_eq!(count(&ed), 2);
+        ed.selection = vec![Sel::Room(here)];
+        ed.delete_selection();
+        assert!(ed.pending_delete.is_none());
+        assert_eq!(count(&ed), 1);
+        ed.undo();
+        assert_eq!(count(&ed), 2);
+    }
+
+    #[test]
+    fn types_are_listed_by_number_and_not_by_age() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        for t in ["Zz 1000", "Zz 200", "Zz 90"] {
+            let id = ed
+                .model
+                .add_wall_type(t, &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+                .unwrap();
+            put_wall(&mut ed, id);
+        }
+        let f = families(&ed.model, &Catalog::new(Lang::En));
+        let names: Vec<&str> = f[0].kids.iter().map(|k| k.label.as_str()).collect();
+        assert_eq!(names, ["Zz 90", "Zz 200", "Zz 1000"]);
     }
 
     fn put_wall(ed: &mut Editor, wt: i64) {
@@ -2870,6 +4997,9 @@ mod tests {
             ramps.kids[0].act,
             Act::Select(sel("ramp", r).unwrap(), Some(b))
         );
+        let label = crate::tr("core_tools.browser.ramp", &[("id", r.to_string().as_str())]);
+        assert_eq!(ramps.kids[0].label, format!("{label} \u{b7} B"), "the level tells ramps apart");
+        assert!(ramps.kids[0].right.ends_with(&two_sizes(1.2, 40.0)), "{}", ramps.kids[0].right);
         assert_eq!(
             zones.kids[0].act,
             Act::Select(sel("zone", z).unwrap(), Some(c))

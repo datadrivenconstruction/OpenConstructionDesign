@@ -5,7 +5,7 @@
  "phui.current": "Kasalukuyan",
  "phui.current_tip": "Phase ng mga bagong elemento",
  "phui.delete_tip": "Burahin: lilipat ang mga elemento sa katabing phase",
- "phui.delete_last": "Hindi mabubura ang huling phase",
+ "phui.delete_last": "Hindi mabubura ang huling phase. Magdagdag muna ng isa pang yugto.",
  "phui.new_hint": "Bagong phase",
  "phui.name_needed": "Maglagay ng pangalan ng phase",
  "phui.add": "Idagdag",

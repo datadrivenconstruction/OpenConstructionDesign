@@ -82,6 +82,8 @@ pub struct CategoryTotal {
     pub area: f64,
     pub volume: f64,
     pub mass: f64,
+    /// Some of `mass` by a density guessed from the name of the material.
+    pub guessed: bool,
 }
 
 /// Categories of the model summary in display order: key and the element table counted for it.
@@ -240,7 +242,11 @@ impl Model {
             true => crate::cuts::base_profile(&self.db, shapes, w.id)?.unwrap_or_default(),
             false => vec![],
         };
-        if w.top.is_none() && base.is_empty() {
+        let voids = match w.raised {
+            true => crate::cuts::outline_voids(&self.db, w.id)?,
+            false => None,
+        };
+        if w.top.is_none() && base.is_empty() && voids.is_none() {
             let gross = w.len * w.height;
             let net = (gross - w.openings).max(0.0);
             return Ok(WallFace {
@@ -268,11 +274,20 @@ impl Model {
         let low = base.iter().map(|p| p.1).fold(0.0, f64::min);
         let face = |top: &Line| {
             let high = top.iter().map(|p| p.1).fold(0.0, f64::max);
-            let gross = face_area(top, &base, (0.0, w.len), (low, high));
+            // the niches and holes inside a rectangle of the face
+            let gone = |u: (f64, f64), z: (f64, f64)| {
+                voids.as_ref().map_or(0.0, |p| {
+                    let (lo, hi) = ([(0.0, z.0), (1.0, z.0)], [(0.0, z.1), (1.0, z.1)]);
+                    let v = p.void_height(&[&base, &lo], &[top, &hi]);
+                    ddc_geom::top::area_under(&v, u.0, u.1, 0.0, f64::MAX)
+                })
+            };
+            let gross = face_area(top, &base, (0.0, w.len), (low, high)) - gone((0.0, w.len), (low, high));
             // all openings, and those not cut by the shape of their family
             let (mut cut, mut plain) = (0.0, 0.0);
             for &([u, b, z, h, area], shaped) in ops.iter().filter(|(o, _)| o[1] * o[3] > 0.0) {
-                let a = area * face_area(top, &base, (u, u + b), (z, z + h)) / (b * h);
+                let solid = face_area(top, &base, (u, u + b), (z, z + h)) - gone((u, u + b), (z, z + h));
+                let a = area * solid / (b * h);
                 cut += a;
                 plain += if shaped { 0.0 } else { a };
             }
@@ -417,7 +432,7 @@ impl Model {
             (t.walls, t.wall_plan_area, t.wall_volume) = (n as usize, a, v);
             {
                 let mut st = db.prepare(&format!(
-                    "SELECT w.id FROM wall w WHERE w.level=?1 AND NOT {hw}"
+                    "SELECT w.id FROM wall w WHERE w.level=?1 AND NOT {hw} ORDER BY w.id"
                 ))?;
                 let ids = st.query_map(params![level, option], |r| r.get::<_, i64>(0))?;
                 for id in ids {
@@ -446,7 +461,7 @@ impl Model {
             )?;
             (t.doors, t.windows) = (d as usize, w as usize);
             let (_, da, wa) = one(
-                &format!("SELECT 0, coalesce(sum(CASE WHEN o.kind='door' THEN o.width*o.height END),0),                  coalesce(sum(CASE WHEN o.kind='window' THEN o.width*o.height END),0), 0                  FROM opening o JOIN wall w ON w.id=o.wall                  WHERE w.level=?1 AND NOT {hw} AND NOT {ho}"),
+                &format!("SELECT 0, coalesce(sum(CASE WHEN o.kind='door' THEN COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height) END),0),                  coalesce(sum(CASE WHEN o.kind='window' THEN COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height) END),0), 0                  FROM opening o JOIN wall w ON w.id=o.wall                  WHERE w.level=?1 AND NOT {hw} AND NOT {ho}"),
                 level,
             )?;
             (t.door_area, t.window_area) = (da, wa);
@@ -495,7 +510,10 @@ impl Model {
                 c.length += len;
                 c.area += area;
                 c.volume += vol;
-                c.mass += vol * crate::struct_ext::density(material).unwrap_or(0.0);
+                if let Some(m) = self.mass_of(material, vol).ok().flatten() {
+                    c.mass += m.kg;
+                    c.guessed |= m.guessed && m.kg > 0.0;
+                }
             }
         };
         let openings: i64 = db.query_row(
@@ -839,6 +857,12 @@ mod tests {
         assert!((mem.length - 6.0).abs() < 1e-9, "{}", mem.length);
         assert!((mem.volume - 0.06).abs() < 1e-6, "{}", mem.volume);
         assert!((mem.mass - 0.06 * 7850.0).abs() < 1e-2, "{}", mem.mass);
+        assert!(!mem.guessed);
+        // without a density of its own the material weighs by its name, and the sum says so
+        let bare = crate::MaterialSpec { density: None, ..crate::material_defaults("Steel S355") };
+        m.set_material("Steel S355", &bare).unwrap();
+        let c = &m.level_totals().unwrap()[0].categories;
+        assert!(c[0].guessed && c[0].mass > 0.0, "{:?}", c[0]);
     }
 
     /// Two floors drawn as solids, 0.25 and 0.20 m thick: no "length 0.45", a beam keeps its own.

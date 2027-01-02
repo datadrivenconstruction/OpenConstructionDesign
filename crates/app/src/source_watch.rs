@@ -6,6 +6,7 @@
 //! rebound silently. A different hash shows a strip with Update model / Compare / Ignore this
 //! version. Nothing here changes the model without a click.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -515,7 +516,11 @@ fn locate_dialog(a: &mut EditorApp, source: &str) {
     if let Some(n) = Path::new(&f.path).file_name() {
         d = d.set_file_name(n.to_string_lossy());
     }
-    let Some(path) = d.pick_file() else { return };
+    let source = source.to_string();
+    d.pick_one(a, move |a, path| located(a, &source, &f, path));
+}
+
+fn located(a: &mut EditorApp, source: &str, f: &SourceFile, path: std::path::PathBuf) {
     let Ok(stamp) = FileStamp::of(&path) else {
         return;
     };
@@ -524,7 +529,7 @@ fn locate_dialog(a: &mut EditorApp, source: &str) {
             .path()
             .and_then(Path::parent)
             .map(Path::to_path_buf);
-    let out = match judge(&f, &stamp.hash, stamp.stat.mtime) {
+    let out = match judge(f, &stamp.hash, stamp.stat.mtime) {
         Verdict::Changed => Out::Changed {
             source: source.to_string(),
             path: path.clone(),
@@ -694,7 +699,7 @@ fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
         Err(e) => {
             a.ed.status = Some(
                 a.sh.cat
-                    .tf("src.status.failed", &[("error", &e.to_string())]),
+                    .tf("src.status.failed", &[("error", &e.in_words())]),
             );
         }
     }

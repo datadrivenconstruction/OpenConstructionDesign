@@ -53,7 +53,7 @@
  "issues.issue.created": "Ongelma luotu: {title}",
  "issues.issue.open": "Avaa",
  "issues.issue.exists": "Tämä on jo kirjattu ongelmaksi #{id}.",
- "issues.issue.elems_gone": "Yhtään liitetyistä elementeistä ei ole tässä mallissa.",
+ "issues.issue.elems_gone": "Yhtään liitetyistä elementeistä ei ole tässä mallissa. Tarkista, että tämä on oikea projekti.",
  "issues.bcf.import_title": "Tuo BCF",
  "issues.bcf.export_title": "Vie BCF",
  "issues.bcf.imported": "Tuotu {n} ongelmaa ({created} uutta, {updated} päivitettyä). Elementit löydetty: {matched}, ei löytynyt: {unmatched}.",

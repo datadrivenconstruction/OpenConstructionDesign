@@ -84,6 +84,17 @@ fn stem_of(p: &Path) -> String {
     p.file_stem().map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned())
 }
 
+/// The answer with `not_saved` as a field: text after the object would leave it unreadable.
+fn unsaved(text: &str, why: &str) -> String {
+    match text.trim_end().strip_suffix('}').filter(|t| t.starts_with('{')) {
+        Some(body) => {
+            let comma = if body.len() > 1 { "," } else { "" };
+            format!("{body}{comma}\"not_saved\":{}}}", json!(why))
+        }
+        None => format!("{text}\nnot saved: {why}"),
+    }
+}
+
 struct Session {
     live: LiveProject,
     /// The project as it was opened, never written.
@@ -225,7 +236,7 @@ impl Session {
             self.last = Instant::now();
         }
         if let Some(e) = &self.held {
-            o.text = format!("{}\nnot saved: {e}", o.text);
+            o.text = unsaved(&o.text, e);
         }
         o
     }
@@ -335,7 +346,7 @@ fn serve(project: Option<PathBuf>, out: PathBuf, before: Option<PathBuf>, rx: mp
 fn note(project: Option<&Path>, out: &Path) -> String {
     let from = project.map_or_else(|| "a new empty project".to_string(), |p| format!("a copy of {}", p.display()));
     format!(
-        "No editor window: these tools work on {from}. Changes are saved by themselves to {} (request_apply saves at once). There is no Apply click to wait for. Run `ddc guide` for the steps.",
+        "No editor window: these tools work on {from}. Changes are saved by themselves to {} (request_apply saves at once). There is no Apply click to wait for. The resources of this server are its guides; docs_lookup searches them.",
         out.display()
     )
 }
@@ -354,7 +365,7 @@ pub fn run(a: &McpArgs) -> i32 {
     };
     let cfg = StdioConfig { port: local.port, token: Secret::new(mcp::reveal(&local.token)), compact: a.compact, core: a.core };
     let mut output = Noted { out: io::stdout(), line: vec![], note: note(a.project.as_deref(), &out) };
-    let bridged = mcp::stdio::run(&cfg, &mut io::stdin().lock(), &mut output);
+    let bridged = mcp::stdio::run(&cfg, io::BufReader::new(io::stdin()), &mut output);
     match (local.end(), bridged) {
         (true, Ok(())) => EXIT_OK,
         (_, Err(e)) => fail(e.to_string()),
@@ -404,7 +415,7 @@ pub fn bridge(port: u16, a: &McpArgs) -> io::Result<bool> {
         local = Some(started);
         Ok(Opened { port, token, text })
     };
-    mcp::stdio::run_offering(port, a.compact, a.core, &local_token, &mut open, &mut io::stdin().lock(), &mut io::stdout().lock())?;
+    mcp::stdio::run_offering(port, a.compact, a.core, &local_token, &mut open, io::BufReader::new(io::stdin()), &mut io::stdout().lock())?;
     Ok(local.is_none_or(Local::end))
 }
 
@@ -433,12 +444,22 @@ mod tests {
             for t in p.headless_list().as_array().unwrap() {
                 let name = t["name"].as_str().unwrap();
                 assert!(served::needs_window(name).is_none(), "{name}");
-                let own = served::PICTURES.contains(&name) || ddc_ai::mcp::tools::is_meta(name);
+                let own = served::PICTURES.contains(&name) || served::EXPORTS.contains(&name) || ddc_ai::mcp::tools::is_meta(name);
                 if let Some(s) = ddc_ai::catalog::find(name).filter(|_| !own) {
                     assert_eq!(crate::tool::where_runs(s), "cli", "{name}");
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_answer_stays_an_object_when_the_work_is_not_saved() {
+        for (text, n) in [("{}", 1), ("{\"a\":\"b\"}", 2)] {
+            let v: Value = serde_json::from_str(&unsaved(text, "the \"disk\" is full")).unwrap();
+            assert_eq!((v["not_saved"].as_str(), v.as_object().unwrap().len()), (Some("the \"disk\" is full"), n));
+        }
+        assert_eq!(unsaved("plain", "full"), "plain\nnot saved: full");
+        assert!(!note(None, Path::new("a.ddc")).contains("`ddc"), "an agent has no command line");
     }
 
     #[test]

@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Przenosi szkic do folderu _archive obok projektu. Nic nie jest usuwane.",
  "ai.kept.discarded": "Zachowany szkic przeniesiono do folderu _archive obok projektu.",
  "ai.kept.merge_opened": "Zachowany szkic jest otwarty w oknie scalania: sprawdź go tam i zastosuj jako jeden krok cofania.",
- "ai.kept.not_applied": "Nie zastosowano go przed zamknięciem projektu.",
+ "ai.kept.not_applied": "Nie zastosowano go przed zamknięciem projektu. Zapytaj ponownie.",
  "ai.kept.request": "Prośba: {text}",
  "ai.kept.stopped": "Jego tura zatrzymała się na: {what}.",
  "ai.kept.title": "Z projektem zachowano szkic z wcześniejszej sesji: pozycji: {items}, zmian: {elements}. {why}",

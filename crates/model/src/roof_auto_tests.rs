@@ -1665,3 +1665,57 @@ mod reach {
         check(&f, &walls, "reversed dome", &z);
     }
 }
+
+/// Under the shed the top of a wall running along y climbs 1.5 / 6 = 0.25 m per metre, over its
+/// whole length.
+fn climbs(f: &Fix, wall: i64, len: f64, what: &str) {
+    let top = f.m.wall_top_profile(wall).unwrap().unwrap_or_else(|| panic!("{what}: no top"));
+    assert!(top.last().unwrap().0 >= len - 1e-6, "{what}: {top:?} ends before {len}");
+    let rise = at(&top, len) - at(&top, 0.0);
+    assert!((rise - 0.25 * len).abs() < 1e-3, "{what}: rises {rise} over {len}");
+}
+
+#[test]
+fn a_wall_trimmed_or_extended_under_a_roof_ends_at_the_roof() {
+    use crate::{LineAt, Reference, Target};
+    let mut f = fix();
+    f.box_walls(10.0, 6.0, 4.0);
+    f.roof(shed_over_the_box(), 0.0);
+    let w = f.wall((5.0, 1.0), (5.0, 3.0), 4.0);
+    let across = f.wall((2.0, 5.0), (4.0, 5.0), 4.0);
+    climbs(&f, w, 2.0, "drawn");
+    let before = rows(&f.m, "wall");
+    type Edit = Box<dyn Fn(&mut Model)>;
+    let edits: [(&str, Edit); 3] = [
+        ("trim", Box::new(move |m: &mut Model| m.trim_to(w, Reference::Line((0.0, 5.0), (1.0, 5.0))).unwrap())),
+        ("corner", Box::new(move |m: &mut Model| m.trim_corner(w, across).unwrap())),
+        (
+            "extend",
+            Box::new(move |m: &mut Model| {
+                let line = LineAt { of: Target::Wall(w), at: (5.0, 2.9) };
+                m.extend_line(line, LineAt { of: Target::Wall(across), at: (3.0, 5.0) }).unwrap()
+            }),
+        ),
+    ];
+    for (what, edit) in edits {
+        edit(&mut f.m);
+        climbs(&f, w, 4.0, what);
+        f.m.undo().unwrap();
+        assert_eq!(rows(&f.m, "wall"), before, "{what}: one undo step");
+    }
+}
+
+#[test]
+fn an_offset_wall_takes_the_roof_height_over_its_own_line() {
+    let mut f = fix();
+    f.box_walls(10.0, 6.0, 4.0);
+    f.roof(shed_over_the_box(), 0.0);
+    let w = f.wall((2.0, 1.0), (8.0, 1.0), 4.0);
+    let before = rows(&f.m, "wall");
+    let n = f.m.offset_wall(w, 2.0, true).unwrap();
+    let top = |w: i64| at(&f.m.wall_top_profile(w).unwrap().unwrap(), 3.0);
+    // 2 m further up a slope of 0.25
+    assert!((top(n) - top(w) - 0.5).abs() < 1e-3, "{} over {}", top(n), top(w));
+    f.m.undo().unwrap();
+    assert_eq!(rows(&f.m, "wall"), before, "one undo step");
+}

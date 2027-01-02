@@ -442,7 +442,7 @@ fn list_ui(
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut at = categories.iter().position(|c| *c == category).map_or(0, |i| i + 1);
         let width = Some(ui.available_width());
-        if widgets::field::dropdown(ui, th, "fam_pick.category", &mut at, &names, width).changed() {
+        if ddc_ui::widgets::field::in_row_named(&cat.t("complib.categories"), || widgets::field::dropdown(ui, th, "fam_pick.category", &mut at, &names, width)).changed() {
             category = at.checked_sub(1).map_or(String::new(), |i| categories[i].to_string());
             ui.data_mut(|d| d.insert_temp(cat_key, category.clone()));
         }
@@ -617,6 +617,7 @@ impl EditorApp {
     /// The picker section of the Properties panel, for the running tool (`tool`) or for the
     /// selected element; true when its list is shown.
     pub(super) fn family_picker(&mut self, ui: &mut egui::Ui, tool: bool) -> bool {
+        crate::family_keep::note_placed(&self.ed, &fam_pick::used_families());
         if fam_pick::take_used(&mut self.prefs.recent_families) {
             self.prefs.save();
         }
@@ -651,7 +652,9 @@ impl EditorApp {
         let plain = plain.as_ref().map(|p| (p, plain_on));
         match list_ui(ui, th, cat, u, cx.scope, &items, current, &self.prefs.recent_families, plain, tool) {
             // the size that is already there is not a change (no empty undo step)
-            Some(Out::Choose(i)) if current == Some(items[i].key()) => {}
+            Some(Out::Choose(i)) if current == Some(items[i].key()) => {
+                self.ed.say(crate::status::Severity::Info, cat.t("off_why.done"));
+            }
             Some(Out::Choose(i)) => choose(&mut self.ed, &cx.target, &items[i]),
             Some(Out::Simple) => {
                 self.ed.otool.ty.like = None;

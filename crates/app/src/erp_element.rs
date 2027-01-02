@@ -4,6 +4,7 @@
 //! and the quantities, documents and open remarks of up to 500 together. Read only on a press and after the person agreed to
 //! the address; a price the ERP does not have is named as missing, never as zero.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::sync::Arc;
 
@@ -128,8 +129,8 @@ fn connect(a: &mut EditorApp, (base, project): (String, String), what: What) {
         let l = ddc_link::resume(&url, &project, &*keys).map_err(|e| e.to_string())?.ok_or(no_key)?;
         read(&l.client, &project, what, c).map_err(|e| match e {
             LinkError::NotFound(_) => gone,
-            e if ddc_link::drop_refused(&e, &url, &project, &*keys) => format!("{e}. {kept}"),
-            e => e.to_string(),
+            e if ddc_link::drop_refused(&e, &url, &project, &*keys) => format!("{e}. {kept}", e = e.in_words()),
+            e => e.in_words(),
         })
     });
     a.erp_element.job = Some(Job { run });

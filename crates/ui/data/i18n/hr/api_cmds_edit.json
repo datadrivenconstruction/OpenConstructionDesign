@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Postaviti jedinice prikaza: metričke ili imperijalne (stope i inči)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Popis ručno skrivenog u pogledu",
+ "api.cmd.set_view_hidden": "Sakrij elemente u jednom pogledu ili ih ponovno prikaži",
  "api.cmd.set_view_visibility": "Prikaži ili sakrij kategoriju u pogledu",
  "api.cmd.set_view_crop": "Postavi ili ukloni područje obrezivanja pogleda",
  "api.cmd.save_view3d": "Spremi imenovani 3D prikaz s kamerom, stilom i okvirom presjeka ili ga izbriši",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Armatura svih betonskih elemenata",
  "api.cmd.size_foundations": "Temelji pod stupovima i zidovima prema opterećenju i tlu",
  "api.cmd.size_members": "Presjeci stupova i greda prema rasponu i opterećenju",
- "api.cmd.verify_values": "Označi vrijednosti koje je upisao AI asistent kao provjerene"
+ "api.cmd.verify_values": "Označi vrijednosti koje je upisao AI asistent kao provjerene",
+ "api.cmd.list_unused": "Očisti neiskorišteno: Tipovi zidova, Tipovi etaža, Tipovi presjeka, Tipovi elemenata, Obitelji, Materijali",
+ "api.cmd.purge_unused": "Očisti neiskorišteno"
 }

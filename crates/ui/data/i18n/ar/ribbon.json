@@ -6,5 +6,7 @@
  "ribbon.types.wall": "أنواع الجدران",
  "ribbon.types.door": "أنواع الأبواب",
  "ribbon.types.window": "أنواع النوافذ",
- "ribbon.types.none": "لا توجد أنواع في هذا المشروع بعد"
+ "ribbon.types.none": "لا توجد أنواع في هذا المشروع بعد",
+ "ribbon.types.no_size": "لا يملك النوع {name} مقاسًا بعد: تأخذ العناصر الجديدة {size}",
+ "ribbon.types.gone": "لم يعد النوع {name} موجودًا في المشروع: تستخدم الأداة الآن {other}"
 }

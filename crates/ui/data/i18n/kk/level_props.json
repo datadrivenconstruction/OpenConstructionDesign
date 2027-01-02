@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Жоғарыдағы {name} деңгейіне дейін өлшенеді.",
  "level_props.level.plan_sheet": "Жоспар парағын жасау",
  "level_props.level.plan_sheet_tip": "Жаңа деңгейдің жоспарын жеке параққа қояды. Бір рет болдырмау екеуін де жояды.",
+ "level_props.level.copy": "{name} үстіндегінің бәрін көшіру",
  "level_props.sheets.pick": "Кемінде бір деңгей таңдаңыз"
 }

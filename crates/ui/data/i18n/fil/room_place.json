@@ -4,5 +4,13 @@
  "room_place.placed": "Nailagay na kuwarto: {n}. Mga rehiyong may kuwarto na: {m}. Nilaktawan ang mga bukas na loop: {k}",
  "room_place.all_had": "Walang nailagay: may kuwarto na ang lahat ng {m} saradong rehiyon. Nilaktawan ang mga bukas na loop: {k}",
  "room_place.none": "Walang nailagay: walang saradong rehiyon ng pader ang level",
- "room_place.none_open": "Walang nailagay: walang saradong rehiyon ng pader ang level. Nilaktawan ang mga bukas na loop: {k}"
+ "room_place.none_open": "Walang nailagay: walang saradong rehiyon ng pader ang level. Nilaktawan ang mga bukas na loop: {k}",
+ "room_number.along": "Lagyan ng numero ayon sa daan",
+ "room_number.hint": "I-click ang mga silid nang sunud-sunod, saka pindutin ang Enter",
+ "room_number.done": "Mga silid na nalagyan ng numero: {n}",
+ "room_number.none": "Walang silid na pinapasok ang daan",
+ "room_number.first": "Dapat magtapos sa numero ang unang bilang, hal. A-01.",
+ "room_number.per_level": "Natatangi bawat palapag",
+ "room.close_gap": "Isara ang puwang",
+ "room.close_gap_tip": "Nagdaragdag dito ng linyang panghati ng silid"
 }

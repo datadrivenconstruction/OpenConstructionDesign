@@ -3,6 +3,7 @@
 //! Type catalog import of the family editor: a plan read with the per-file number rule, a
 //! preview of what changes, then Apply as one undo step. Nothing is written before Apply.
 
+use crate::fault::Said as _;
 use ddc_geom::component::catalog::{self, CatalogError, Plan};
 use ddc_geom::component::doc::FamDoc;
 use ddc_geom::component::{Family, FamilyError, FamilyType, Value};
@@ -147,7 +148,7 @@ pub fn lines(
         }
     }
     for e in &plan.skipped {
-        out.push(cat.tf("fe.csv.skipped", &[("msg", &e.to_string())]));
+        out.push(cat.tf("fe.csv.skipped", &[("msg", &e.in_words())]));
     }
     for w in &plan.warnings {
         out.push(cat.tf("fe.csv.warning", &[("msg", &w.to_string())]));

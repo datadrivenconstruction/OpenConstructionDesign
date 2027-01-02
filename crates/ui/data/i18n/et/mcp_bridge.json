@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI-agendi juurdepääs",
+ "cmd.ai.mcp_settings": "Ühenda AI-agent",
  "mcp.bar.agent": "AI-agent {name} · {n} partiid",
  "mcp.bar.auto": "Rakenda mustandites küsimata",
  "mcp.bar.confirm": "Küsi ka mustandites",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Väljas",
  "mcp.set.state_on": "Kuulab aadressil {addr}",
  "mcp.set.state_starting": "Käivitub",
- "mcp.set.title": "AI-agendi juurdepääs",
+ "mcp.set.title": "Ühenda AI-agent",
  "mcp.set.token": "Žeton",
  "mcp.set.token_off": "Lülita sisse, et saada žeton",
  "mcp.set.status": "Olek",
  "mcp.set.access": "Juurdepääs",
  "mcp.set.config": "Seadistus",
- "mcp.set.policy": "Rakendamine"
+ "mcp.set.policy": "Rakendamine",
+ "start.connect_sub": "Laske oma AI-kliendil selles mudelis mustandeid teha"
 }

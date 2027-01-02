@@ -37,10 +37,10 @@ pub fn seed(m: &mut Model, levels: u32) -> Result<i64, String> {
         (
             "Exterior 380",
             &[
-                ("plaster", 0.02, LayerFn::Finish1),
-                ("masonry", 0.25, LayerFn::Structure),
+                ("render", 0.01, LayerFn::Finish1),
                 ("insulation", 0.1, LayerFn::Insulation),
-                ("render", 0.01, LayerFn::Finish2),
+                ("masonry", 0.25, LayerFn::Structure),
+                ("plaster", 0.02, LayerFn::Finish2),
             ],
         ),
     ];
@@ -81,13 +81,27 @@ pub fn run(a: &NewArgs, json_out: bool, quiet: bool) -> (String, i32) {
     if json_out {
         let j = json!({
             "schema": LOG_SCHEMA, "command": "new", "exit": code,
-            "out": a.out.to_string_lossy(), "levels": a.levels, "steps": [step.to_json()],
+            "out": a.out.to_string_lossy(), "levels": a.levels, "units": "metric", "steps": [step.to_json()],
         });
         return (j.to_string(), code);
     }
     match &step.error {
         Some(e) => (crate::error_line("new", e), code),
-        None => (format!("ok: empty project with {} levels, saved {}\n", a.levels, a.out.display()), code),
+        None => (format!("ok: empty project with {} levels in metric units, saved {}\n", a.levels, a.out.display()), code),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Layers run from outside to inside.
+    #[test]
+    fn the_exterior_wall_of_a_new_file_starts_with_the_render() {
+        let m = super::fresh(1).unwrap();
+        let types = m.wall_type_usage().unwrap();
+        let ext = types.iter().find(|t| t.name == "Exterior 380").unwrap().id;
+        let layers = m.wall_type_layers_full(ext).unwrap();
+        let got: Vec<(&str, f64)> = layers.iter().map(|l| (l.material.as_str(), l.thickness)).collect();
+        assert_eq!(got, [("render", 0.01), ("insulation", 0.1), ("masonry", 0.25), ("plaster", 0.02)]);
     }
 }
 

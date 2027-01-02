@@ -53,7 +53,7 @@
  "issues.issue.created": "Probléma létrehozva: {title}",
  "issues.issue.open": "Nyitott",
  "issues.issue.exists": "Ez már a(z) #{id} számú problémaként van rögzítve.",
- "issues.issue.elems_gone": "A kapcsolt elemek egyike sem létezik ebben a modellben.",
+ "issues.issue.elems_gone": "A kapcsolt elemek egyike sem létezik ebben a modellben. Ellenőrizze, hogy ez a megfelelő projekt-e.",
  "issues.bcf.import_title": "BCF importálása",
  "issues.bcf.export_title": "BCF exportálása",
  "issues.bcf.imported": "{n} probléma importálva ({created} új, {updated} frissítve). Egyeztetett elemek: {matched}, nem található: {unmatched}.",

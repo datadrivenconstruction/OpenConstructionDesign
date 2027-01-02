@@ -13,7 +13,7 @@
  "versions.list_failed": "Hindi nabasa ang mga bersyon: {e}",
  "versions.newest": "{time} (pinakabago)",
  "versions.no_elements": "walang elemento",
- "versions.not_found": "Hindi na naka-save ang bersyong iyon",
+ "versions.not_found": "Hindi na naka-save ang bersyong iyon. Pumili ng ibang bersyon.",
  "versions.pair": "{newer} na ikinumpara sa {older}",
  "versions.reading": "Binabasa ang mga naka-save na bersyon…",
  "versions.restore": "Ibalik",

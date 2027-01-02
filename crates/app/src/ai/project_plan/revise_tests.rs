@@ -61,6 +61,7 @@ fn try_step(
         own_key: Default::default(),
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
+        storey_more: false,
     };
     let skips: Vec<String> = compiling(ed, |cx| {
         f(cx, &mut sy).map(|()| cx.skips.iter().map(|s| format!("{} {}: {}", s.cat, s.id, s.why)).collect())
@@ -588,6 +589,116 @@ fn a_stair_of_a_new_storey_opens_the_cover_changed_by_hand() {
              WHERE p.kind='stair_well' AND p.key='stair' AND s.level=?1 AND s.top_offset=?2 LIMIT 1";
     let stair: i64 = ed.model.sql().query_row(q, rusqlite::params![was.0, was.1], |r| r.get(0)).expect("an opening in the cover");
     assert!(ed.model.cut_stair_well(stair, 0.05).unwrap().is_empty(), "the stair runs into a closed slab");
+}
+
+/// While a storey is added the old roof may still cut a wall of it: the project's own openings go
+/// in, one asked for by itself is refused.
+#[test]
+fn an_opening_of_the_project_waits_for_its_roof() {
+    use crate::ai::exec::fill;
+    let mut ed = editor();
+    let wall_type = ed.types[0].id;
+    let spec = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let m = &mut ed.model;
+    let wall = m.add_wall(&spec).unwrap();
+    let door = |height: f64| OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height, kind: "door".into() };
+    let put = |project: bool| ModelStep::Openings { specs: vec![(wall, door(2.1), Swing::default())], project, expect: vec![] };
+    fill(m, &mut ModelStep::WallTop { id: wall, top: vec![(0.0, 1.5), (6.0, 1.5)] }).unwrap();
+    assert!(matches!(fill(m, &mut put(false)), Err(ddc_model::Error::OpeningOutsideHost { .. })));
+    let id = fill(m, &mut put(true)).unwrap()[0];
+    let higher = vec![Edit::Opening { id, wall, spec: door(2.2) }];
+    assert!(matches!(fill(m, &mut ModelStep::Edits(higher.clone())), Err(ddc_model::Error::OpeningOutsideHost { .. })));
+    fill(m, &mut ModelStep::ProjectEdits(higher)).unwrap();
+    let now: f64 = m.sql().query_row("SELECT height FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap();
+    assert!((now - 2.2).abs() < 1e-9, "{now}");
+}
+
+/// A wall whose sloped top is 1.5 m high, and a window of it in slot 1 with its head at 0.2 m
+/// plus the height.
+fn low_wall(ed: &mut Editor) -> i64 {
+    let wall_type = ed.types[0].id;
+    let spec = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let wall = ed.model.add_wall(&spec).unwrap();
+    ed.model.set_wall_top_profile(wall, Some(&[(0.0, 1.5), (6.0, 1.5)])).unwrap();
+    wall
+}
+
+fn window(wall: i64, height: f64) -> Vec<Want> {
+    let elem = NewElem::Opening { wall: type_ref("wall", wall), along: 1.0, width: 0.9, height, sill: 0.2, kind: "window".into() };
+    vec![Want { rel: 1, table: "opening", elem, role: None, wall_rel: Some(0) }]
+}
+
+fn window_height(ed: &Editor) -> Vec<f64> {
+    let mut st = ed.model.sql().prepare("SELECT height FROM opening ORDER BY id").unwrap();
+    st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+}
+
+/// Head at 0.2 + 1.8 = 2.0 m over a top of 1.5 m, no storey more: refused, new or changed.
+#[test]
+fn a_window_above_the_slope_is_refused_without_a_new_storey() {
+    let mut ed = editor();
+    let wall = low_wall(&mut ed);
+    let write = |ed: &mut Editor, prev: &Recs, height: f64| {
+        try_step(ed, prev, |cx, sy| {
+            cx.slots.insert(0, wall);
+            sync_group(cx, &mut vec![], sy, window(wall, height))?;
+            name_above_top(cx, sy)
+        })
+    };
+    assert!(write(&mut ed, &Recs::new(), 1.8).is_err());
+    assert!(window_height(&ed).is_empty());
+    let (was, _) = write(&mut ed, &Recs::new(), 1.0).unwrap();
+    assert!(write(&mut ed, &was, 1.8).is_err());
+    assert_eq!(window_height(&ed), [1.0]);
+}
+
+/// The same window with a storey more goes in; it is named when the top is still at 1.5 m in the
+/// end, and not when the roof has gone up to 3 m.
+#[test]
+fn a_window_above_the_slope_is_named_once_the_new_storey_stands() {
+    for (raised, named) in [(false, 1), (true, 0)] {
+        let mut ed = editor();
+        let wall = low_wall(&mut ed);
+        let (was, _) = step(&mut ed, &Recs::new(), |cx, sy| {
+            cx.slots.insert(0, wall);
+            sync_group(cx, &mut vec![], sy, window(wall, 1.0))
+        });
+        let (now, skips) = step(&mut ed, &was, |cx, sy| {
+            cx.slots.insert(0, wall);
+            sy.storey_more = true;
+            sync_group(cx, &mut vec![], sy, window(wall, 1.8))?;
+            if raised {
+                cx.ed.model.set_wall_top_profile(wall, Some(&[(0.0, 3.0), (6.0, 3.0)]))?;
+            }
+            name_above_top(cx, sy)
+        });
+        assert_eq!(window_height(&ed), [1.8]);
+        assert_eq!(skips.len(), named, "{skips:?}");
+        assert!(skips.iter().all(|s| s.starts_with(&format!("opening {}:", ids(&now)[0]))), "{skips:?}");
+    }
+}
+
+/// A roof changed by hand stays where it is, now through the new storey: the storey is built all
+/// the same, and the openings that stand above the roof are named.
+#[test]
+fn a_storey_more_under_a_roof_changed_by_hand_names_its_openings_above_it() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, floors: u32| -> BTreeSet<i64> {
+        let input = json!({"typology": "house", "floors": floors});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
+            cx.skips.iter().filter(|s| s.cat == "opening").map(|s| s.id).collect()
+        })
+    };
+    assert!(set(&mut ed, 2).is_empty());
+    let above = |ed: &Editor| -> BTreeSet<i64> { ed.model.opening_warnings().unwrap().into_iter().map(|w| w.id).collect() };
+    let before = above(&ed);
+    ed.model.sql().execute("UPDATE roof SET offset=offset-0.01", []).unwrap();
+    let named = set(&mut ed, 3);
+    assert!(!named.is_empty(), "the old roof stands through the new storey");
+    assert!(above(&ed).difference(&before).all(|id| named.contains(id)), "an opening above the roof went unnamed");
 }
 
 /// The stair of a new top storey is added while the cover of the old stair head is still at its

@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Afișează camerele în 3D",
  "plan.hud.axes_tip": "Ține apăsat {key} pentru a afișa axele complete",
  "status.axes_full.on": "Axe complete activate",
- "status.axes_full.off": "Axe complete dezactivate"
+ "status.axes_full.off": "Axe complete dezactivate",
+ "status.snaps.on": "Snap-uri de obiect activate",
+ "status.snaps.off": "Snap-uri de obiect dezactivate"
 }

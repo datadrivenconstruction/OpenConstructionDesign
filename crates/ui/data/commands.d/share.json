@@ -2,7 +2,7 @@
  {
   "id": "view3d.share",
   "dialog": true,
-  "icon": "",
+  "icon": "share",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "view",

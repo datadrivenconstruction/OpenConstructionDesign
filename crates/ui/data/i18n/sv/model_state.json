@@ -9,7 +9,7 @@
   "one": "# fel",
   "other": "# fel"
  },
- "ms.failed": "Kontrollerna kunde inte köras.",
+ "ms.failed": "Kontrollerna kunde inte köras. Försök igen; upprepas det, rapportera via Hjälp.",
  "ms.faults": "Modellfel",
  "ms.findings": {
   "one": "# fynd",

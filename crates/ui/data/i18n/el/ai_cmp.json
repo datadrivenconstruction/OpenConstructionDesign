@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Καλύτερος συμβιβασμός",
  "ai.cmp.show": "Εμφάνιση",
  "ai.cmp.apply": "Εφαρμογή",
- "ai.cmp.apply_unavailable": "Αυτή η επιλογή δεν μπορεί ακόμα να εφαρμοστεί",
+ "ai.cmp.apply_unavailable": "Αυτή η επιλογή δεν μπορεί ακόμα να εφαρμοστεί. Ζητήστε νέα παραλλαγή.",
  "ai.tab.options": "Επιλογές",
  "ai.cmp.discard": "Απόρριψη",
  "ai.cmp.rejected": "Απορρίφθηκε",

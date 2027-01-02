@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use web_time::Instant;
 
 use ddc_geom::v2;
+use ddc_model::tool_steps::ToolWork;
 use ddc_model::Model;
 use serde_json::{json, Value};
 
@@ -60,9 +61,10 @@ ddc-app --file <path> [options]     run on a real file without a window
                         of a saved --view), <out>_000.png ... (3D); with --sun the sun
                         stays fixed in the world while the camera turns
   --hide-cat LIST       3D: categories left out of the image, comma list: wall, door, window,
-                        curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp,
-                        other. The networks share one 3D category (mep), and col, beam, roof,
-                        comp share other, so hiding one hides its group
+                        curtain, slab, pipe, duct, tray, conduit, mep, col, beam, structure,
+                        roof, stair, comp, other. The networks share one 3D category (mep),
+                        col and beam share structure, so hiding one hides its group; other
+                        also hides roof, stair and structure
   --timing              also --screenshot without --file and --ui-shot: time per step on stderr
                         (open, gpu.open, meshes, frame.ui, frame.upload, frame.gpu_wait, png, ...);
                         --timing-json FILE writes the same as JSON
@@ -501,9 +503,13 @@ fn open_ddc(ed: &mut Editor, path: &Path) -> Result<(), String> {
     }
 }
 
-fn save_and_reopen(ed: &mut Editor, dr: &mut Drawings, target: &Path) -> Result<Value, String> {
+/// `work`: begun when the project was opened, for a run that changes a saved project.
+pub(crate) fn save_and_reopen(ed: &mut Editor, dr: &mut Drawings, target: &Path, work: Option<ToolWork>) -> Result<Value, String> {
     // placed drawings live in `dr` until written into the model, as the window's save does
     dr.persist(&mut ed.model)?;
+    if let Some(w) = work {
+        w.end(&ed.model, false).map_err(|e| e.to_string())?;
+    }
     let before = counts(&ed.model);
     let under = ed.model.underlay_totals().map_err(|e| e.to_string())?;
     let t = Instant::now();
@@ -803,7 +809,10 @@ fn execute(
     let mut ed = match &work {
         Some(w) => {
             let p = w.path().to_str().ok_or("working file: non-UTF-8 path")?;
-            Editor::seeded(Model::open_working(p).map_err(|x| x.to_string())?)
+            let mut m = Model::open_working(p).map_err(|x| x.to_string())?;
+            // as the window does; a failure leaves the figures of the older version
+            let _ = m.weigh_anew();
+            Editor::seeded(m)
                 .map_err(|x| x.to_string())?
         }
         None => Editor::new_in_memory().map_err(|x| x.to_string())?,
@@ -839,6 +848,10 @@ fn execute(
         }
         _ => underlay = place_underlay(&mut dr, &ed, &a.file)?,
     }
+    let steps = match (kind, &a.save) {
+        ("ddc", Some(_)) => Some(ToolWork::begin(&ed.model).map_err(|x| x.to_string())?),
+        _ => None,
+    };
     let import_ms = ms(t);
     rep.insert("import_ms".into(), json!(import_ms));
     rep.insert("open_ms".into(), json!(import_ms));
@@ -872,7 +885,7 @@ fn execute(
     // counted after the book's edits: the model every later step writes
     rep.insert("counts".into(), counts_json(&counts(&ed.model)));
     if let Some(p) = &a.save {
-        rep.insert("save".into(), save_and_reopen(&mut ed, &mut dr, p)?);
+        rep.insert("save".into(), save_and_reopen(&mut ed, &mut dr, p, steps)?);
         ph.mark("save", rep);
     }
     if a.xlsx {

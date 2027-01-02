@@ -202,7 +202,8 @@ pub fn grip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, icons: &mut ddc_ui::ic
         Some(w) => widgets::Button::quiet(w).small().tooltip(&tip, "").show(ui, th),
         None => widgets::icon_button(ui, icons, th, "dock-side", false, &tip),
     };
-    let drag = ui.interact(r.rect, r.id.with("drag"), Sense::drag());
+    // the same widget senses both: a drag area laid over the button would take its clicks
+    let drag = r.interact(Sense::drag());
     let ctx = ui.ctx().clone();
     let mut out = None;
     if drag.drag_started() {
@@ -400,6 +401,7 @@ pub fn dock_float(
     let r = Dialog::new(&key, title, DialogSize::Tool)
         .open(open)
         .esc_closes(false)
+        .panel()
         .size(vec2(width.max(tool.x * 0.5), tool.y))
         .min_size(vec2(ui_kit::PROPS_MIN_W, BOTTOM_MIN_H))
         .show(ctx, add)?;
@@ -421,6 +423,38 @@ mod tests {
                 assert_eq!(Where::parse(&w.text(), Spot::Left), w);
             }
         }
+    }
+
+    /// A plain click on the grip opens the list of places; a drag does not.
+    #[test]
+    fn a_click_on_the_grip_opens_the_places() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::i18n::Lang::En);
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let theme = th.clone();
+        let mut icons = ddc_ui::icons::IconCache::default();
+        let id = egui::Id::new("grip.test");
+        let at = std::cell::Cell::new(egui::Pos2::ZERO);
+        let mut draw = |c: &egui::Context| {
+            egui::Area::new(id).fixed_pos(pos2(300.0, 200.0)).show(c, |ui| {
+                at.set(ui.cursor().min + vec2(6.0, 6.0));
+                grip(ui, &theme, &cat, &mut icons, Spot::Left, None);
+            });
+        };
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for _ in 0..2 {
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut draw);
+        }
+        let p = at.get();
+        for ev in [egui::Event::PointerMoved(p), button(p, true), button(p, false)] {
+            assert!(!egui::Popup::is_any_open(&ctx));
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![ev], &mut draw);
+        }
+        assert!(egui::Popup::is_any_open(&ctx), "the click opens the list");
     }
 
     #[test]

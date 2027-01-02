@@ -56,6 +56,8 @@ pub struct Finding {
     pub count: usize,
     /// The first of them by name.
     pub names: Vec<String>,
+    /// Table and id of the one element it is about, to go to it.
+    pub element: Option<(&'static str, i64)>,
 }
 
 impl Finding {
@@ -118,6 +120,7 @@ impl Book {
             at: at.into(),
             count: names.len(),
             names: names.into_iter().take(NAMED).collect(),
+            element: None,
         });
     }
 }
@@ -338,12 +341,21 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         if !progress(k, ids.len()) {
             return Err(SheetError((ctx.text)("dset.audit.stopped")));
         }
-        let one = super::check_set(m, &[id], &cx)?;
+        let mut one = super::check_set(m, &[id], &cx)?;
         drawn.outside.extend(one.outside);
         rep.unfilled.extend(one.unfilled);
         drawn.overlaps.extend(one.overlaps);
-        drawn.warnings.extend(one.warnings);
         let s = m.sheet(id).map_err(me)?;
+        for (table, el, words) in one.unbuilt {
+            // a finding of its own, that leads to the element
+            let said = format!("{}: {words}", s.number);
+            one.warnings.retain(|w| *w != said);
+            book.put("build", &s.number, "", vec![words]);
+            if let Some(f) = book.findings.last_mut() {
+                f.element = Some((table, el));
+            }
+        }
+        drawn.warnings.extend(one.warnings);
         let vps = m.viewports(id).map_err(me)?;
         let places = m.schedule_places(id).map_err(me)?;
         if vps.is_empty() && places.is_empty() && m.legend_places(id).map_err(me)?.is_empty() {
@@ -461,7 +473,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         let base = key.trim_end_matches(TOTAL);
         let (n, title) = if base == OPENING_TYPES {
             (types.len(), (ctx.text)("dset.sheet.openings"))
-        } else if BLOCKS.contains(&base) {
+        } else if BLOCKS.contains(&base) || base.starts_with(super::dset_services::LISTS) {
             super::dset_blocks::block(m, base, ctx)?.map_or((0, String::new()), |t| (t.rows.len(), t.title))
         } else if base.starts_with("legend:") || base.starts_with(super::assembly::PARTS) || base == super::SHEET_LIST {
             continue;

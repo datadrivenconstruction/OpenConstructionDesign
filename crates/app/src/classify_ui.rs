@@ -6,6 +6,7 @@
 //! to the categories it is used on. Assign and clear are one undo step each. The table under it
 //! gives a category its code and its IFC class and lists what has no code.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
@@ -216,7 +217,7 @@ pub fn assign(
     })))
     .map_err(|e| match e {
         ddc_model::Error::Invalid(k) if k.starts_with("cls.") => k,
-        e => e.to_string(),
+        e => e.in_words(),
     })?;
     Ok(if write { n } else { 0 })
 }

@@ -597,8 +597,8 @@ pub fn call_as(
     let spread = spread_shared(id, args);
     let args = spread.as_ref().unwrap_or(args);
     let named = find(id).and_then(|c| catalog::aliased(c.spec, args));
-    let args = named.as_ref().unwrap_or(args);
-    let out = match gate_as(id, args, caller, mode_ceiling(cx.mode), images) {
+    // judged by the names read, run with the words said: the host tells what it read
+    let out = match gate_as(id, named.as_ref().unwrap_or(args), caller, mode_ceiling(cx.mode), images) {
         Ok(cmd) => ensure_coded(host.call(cmd.id(), args, cx)),
         Err(e) => e.outcome(),
     };
@@ -647,12 +647,14 @@ pub fn spread_shared(id: &str, args: &J) -> Option<J> {
     }
     let o = args.as_object()?;
     let items = o.get("items")?.as_array()?;
-    let shared: Vec<(&String, &J)> = o.iter().filter(|(k, _)| !OWN.contains(&k.as_str())).collect();
+    // `category` said for `cat` is the call's own word, not a field of every item
+    let own = |k: &str| OWN.contains(&k) || (k == "category" && !o.contains_key("cat"));
+    let shared: Vec<(&String, &J)> = o.iter().filter(|(k, _)| !own(k)).collect();
     if shared.is_empty() || items.is_empty() || !items.iter().all(J::is_object) {
         return None;
     }
     let mut out = serde_json::Map::new();
-    for (k, v) in o.iter().filter(|(k, _)| OWN.contains(&k.as_str())) {
+    for (k, v) in o.iter().filter(|(k, _)| own(k)) {
         out.insert(k.clone(), v.clone());
     }
     let items: Vec<J> = items

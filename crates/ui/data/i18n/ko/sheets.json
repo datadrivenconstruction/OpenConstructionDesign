@@ -7,7 +7,7 @@
  "browser.place": "시트에 배치",
  "sheets.tab": "시트 · {number} {name}",
  "sheets.err.no_number": "시트 번호가 비어 있습니다",
- "sheets.err.not_created": "시트를 만들지 못했습니다",
+ "sheets.err.not_created": "시트를 만들지 못했습니다. 다시 시도하세요. 반복되면 도움말에서 알려 주세요.",
  "sheets.default_set": "발행",
  "sheets.default_name": "시트",
  "sheets.print.none": "인쇄할 시트가 없습니다",

@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "akser",
  "xlsx_scope.nothing_selected": "Ingenting er valgt: velg elementer først, eller velg et annet omfang.",
  "xlsx_scope.no_categories": "Kryss av minst én kategori.",
- "xlsx_scope.no_level": "Den aktive etasjen ble ikke funnet.",
+ "xlsx_scope.no_level": "Den aktive etasjen ble ikke funnet. Velg et nivå og eksporter på nytt.",
  "xlsx_scope.export": "Eksporter",
  "xlsx_scope.preview_scope": "Eksportert omfang: {scope}. Elementer utenfor det endres eller slettes aldri."
 }

@@ -24,7 +24,7 @@
  "ai.receipt.promote": "اجعلها فعّالة",
  "ai.receipt.promote.tip": "حوّل عائلة المسودة إلى عائلة فعّالة (خطوة تراجع واحدة)",
  "ai.receipt.promoted": "العائلة فعّالة الآن",
- "ai.receipt.promote_failed": "تعذر جعل العائلة فعّالة",
+ "ai.receipt.promote_failed": "تعذر جعل العائلة فعّالة. أعد المحاولة، وإن تكرر الأمر فأبلغ عنه من «المساعدة».",
  "cmd.ai.receipt_undo": "التراجع عن آخر خطة للذكاء",
  "ai.receipt.play": "تشغيل البناء",
  "ai.receipt.play.tip": "شاهد هذا التطبيق وهو يُبنى مع تتبع الكاميرا",

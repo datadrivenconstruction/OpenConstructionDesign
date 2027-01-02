@@ -4,6 +4,7 @@
 //! DXF export of the edited drawing.
 //! Model edits go through `Editor::run_op`: one window action = one undo step.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -388,12 +389,16 @@ fn gltf_done(
                     ],
                 )
             } else {
-                status(a, "data_export.gltf.partial", &[("path", &shown), ("n", &e.issues.len().to_string())])
+                status(a, "data_export.gltf.partial", &[("path", &shown), ("n", &e.issues.len().to_string())]);
+                crate::export_job::say_named(&mut a.ed.status, &a.sh.cat, &e.issues);
             }
             // the render export promises the view: say what of it stays behind
             if let (true, Some(said)) = (render, a.ed.status.as_mut()) {
                 said.push(' ');
                 said.push_str(&a.sh.cat.t("data_export.render_scene.left_out"));
+            }
+            if let (false, Some(note)) = (render, crate::export_job::links_note(&a.sh.cat, &a.ed.model)) {
+                crate::export_job::say_also(&mut a.ed.status, &note);
             }
         }
         Err(e) if e.is_empty() => status(a, "data_export.gltf.empty", &[]),
@@ -421,7 +426,7 @@ fn open_purge(a: &mut EditorApp) {
     match a.ed.model.purge_candidates() {
         // nothing is ticked: the red button never offers a purge nobody asked for
         Ok(v) => a.data.purge = Some(v.into_iter().map(|i| (i, false)).collect()),
-        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     }
 }
 
@@ -641,7 +646,7 @@ fn save_info(a: &mut EditorApp, b: &InfoBuf) -> bool {
             true
         }
         Err(e) => {
-            status(a, "data_export.info.failed", &[("error", &e.to_string())]);
+            status(a, "data_export.info.failed", &[("error", &e.in_words())]);
             false
         }
     }
@@ -872,16 +877,25 @@ pub fn purge(a: &mut EditorApp, items: Vec<PurgeItem>) {
     let items = match a.ed.model.purge_plan(&items) {
         Ok(p) if p.is_empty() => return status(a, "data_export.purge.none", &[]),
         Ok(p) => p,
-        Err(e) => return status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => return status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     };
     let n = items.len();
     let f = OpFn(Arc::new(move |m: &mut Model| {
         m.purge_unused(&items).map(|_| ())
     }));
-    match a.ed.run_op(f) {
-        Ok(()) => status(a, "data_export.purge.done", &[("n", &n.to_string())]),
-        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+    let said = move |ed: &mut crate::editor::Editor, r: Result<(), ddc_model::Error>| {
+        ed.status = Some(match r {
+            Ok(()) => crate::tr("data_export.purge.done", &[("n", &n.to_string())]),
+            Err(e) => crate::tr("data_export.purge.failed", &[("error", &e.in_words())]),
+        });
+    };
+    if a.ed.bg {
+        // a purge that takes long shows its count and Cancel; a short one ends before a card
+        crate::ai::apply_job::request_op(&mut a.ed, "cmd.mgr.purge", f, Box::new(said));
+        return;
     }
+    let r = a.ed.run_op(f);
+    said(&mut a.ed, r);
 }
 
 #[cfg(test)]
@@ -901,6 +915,28 @@ mod tests {
             material: "m".into(),
             thickness: 0.1,
         }]
+    }
+
+    #[test]
+    fn a_partial_gltf_export_names_what_is_left_out() {
+        let mut a = app();
+        let issues = ["solid 3: no body", "solid 4: no body", "solid 5: no body"].map(String::from).to_vec();
+        let e = crate::gltf_export::Export { gltf: ddc_io::gltf::Scene::new(""), issues };
+        gltf_done(&mut a, std::path::Path::new("m.glb"), false, Ok(e));
+        let said = a.ed.status.unwrap();
+        let solid = a.sh.cat.t("view_gfx.cat.solid");
+        let first = a.sh.cat.tf("data_export.left.items", &[("what", &format!("{solid} 3"))]);
+        assert!(said.contains(&first) && said.contains("(+1)") && !said.contains("no body"), "{said}");
+    }
+
+    #[test]
+    fn a_gltf_export_says_linked_models_are_not_in_it() {
+        let mut a = app();
+        a.ed.model.add_link("dir/Frame.ifc", "", Default::default()).unwrap();
+        let e = crate::gltf_export::Export { gltf: ddc_io::gltf::Scene::new(""), issues: vec![] };
+        gltf_done(&mut a, std::path::Path::new("m.glb"), false, Ok(e));
+        let said = a.ed.status.unwrap();
+        assert!(said.contains("Frame"), "{said}");
     }
 
     #[test]

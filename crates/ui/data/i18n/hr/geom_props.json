@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Zavjesni zidovi",
  "geom_props.kind.stair": "Stubišta",
  "geom_props.kind.railing": "Ograde",
- "geom_props.kind.mep_run": "MEP vodovi",
+ "geom_props.kind.mep_run": "MEP trase",
  "geom_props.kind.room": "Prostorije",
  "geom_props.kind.mesh": "Uvezeni elementi",
  "geom_props.kind.mass": "Mase",

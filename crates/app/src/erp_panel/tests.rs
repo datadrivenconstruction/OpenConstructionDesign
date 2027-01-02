@@ -185,6 +185,15 @@ fn an_infinite_number_reaches_no_package_and_the_element_is_named() {
 }
 
 #[test]
+fn a_parent_model_of_a_newer_format_gives_no_rows() {
+    let m = ddc_model::Model::open(":memory:").unwrap();
+    assert!(crate::link::publish::rows_of_model(&m.to_bytes().unwrap()).is_ok());
+    let next = crate::collab::claim_newer(m.sql());
+    let e = crate::link::publish::rows_of_model(&m.to_bytes().unwrap()).err().expect("refused");
+    assert!(e.msg.contains(&crate::collab::newer_words(next)), "{}", e.msg);
+}
+
+#[test]
 fn the_check_leaves_the_open_model_alone() {
     let mut a = house(Lang::En);
     let (mark, undo) = (a.ed.content_snap(), a.ed.undo_depth());

@@ -169,7 +169,7 @@ fn style_cells(
         .as_ref()
         .and_then(|s| pens.pens.iter().position(|p| p.name == s.pen))
         .map_or(0, |i| i + 1);
-    if widgets::dropdown(ui, th, (id.0, id.1, "pen"), &mut sel, &pen_refs, Some(PICK_W)).changed() {
+    if ddc_ui::widgets::field::in_row_named(&t(ru, "draw_quality.pen"), || widgets::dropdown(ui, th, (id.0, id.1, "pen"), &mut sel, &pen_refs, Some(PICK_W))).changed() {
         let pen = sel.checked_sub(1).and_then(|i| pens.pens.get(i)).map(|p| p.name.as_str());
         *cur = with_pen(cur.take(), pen);
     }
@@ -185,7 +185,7 @@ fn style_cells(
         .and_then(|s| names.iter().position(|n| *n == s.pattern))
         .unwrap_or(0);
     let r = crate::off_why::gate(ui, cur.is_some(), "pick", |ui| {
-            widgets::dropdown(ui, th, (id.0, id.1, "pattern"), &mut sel, &pat_refs, Some(PICK_W))
+            ddc_ui::widgets::field::in_row_named(&t(ru, "opt.grid_pattern"), || widgets::dropdown(ui, th, (id.0, id.1, "pattern"), &mut sel, &pat_refs, Some(PICK_W)))
         })
         .inner;
     if r.changed() {

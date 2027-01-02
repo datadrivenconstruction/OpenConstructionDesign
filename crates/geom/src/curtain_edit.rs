@@ -61,6 +61,9 @@ pub struct CurtainEdit {
     pub corner: [Option<Section>; 2],
     /// Plane tilt from vertical, rad.
     pub tilt: f64,
+    /// Cell → its number in the grid last saved, kept while lines are added and removed; empty:
+    /// no cell was renumbered. Not stored.
+    pub was: BTreeMap<(usize, usize), (usize, usize)>,
 }
 
 /// Panel after merging: cells (i, j), type, area.
@@ -87,6 +90,7 @@ impl CurtainEdit {
             border,
             corner: [None, None],
             tilt: 0.0,
+            was: BTreeMap::new(),
         }
     }
     fn cols(&self) -> usize {
@@ -171,6 +175,14 @@ impl CurtainEdit {
         for (c, t) in copies {
             self.panel.entry(c).or_insert(t);
         }
+        self.number_cells();
+        self.was = std::mem::take(&mut self.was)
+            .into_iter()
+            .map(|((i, j), o)| {
+                let c = if vertical { (i + (i >= k) as usize, j) } else { (i, j + (j >= k) as usize) };
+                (c, o)
+            })
+            .collect();
         if vertical {
             self.u.insert(k, at);
             self.pin_u.insert(k, false);
@@ -202,6 +214,25 @@ impl CurtainEdit {
                 }
             }
         };
+        self.number_cells();
+        // the cells past the line go into those before it, which keep their numbers
+        self.was = std::mem::take(&mut self.was)
+            .into_iter()
+            .filter_map(|((i, j), o)| {
+                let c = if vertical { i } else { j };
+                let c2 = match c.cmp(&k) {
+                    std::cmp::Ordering::Equal => return None,
+                    std::cmp::Ordering::Greater => c - 1,
+                    std::cmp::Ordering::Less => c,
+                };
+                Some((if vertical { (c2, j) } else { (i, c2) }, o))
+            })
+            .collect();
+        // a line added and taken out again renumbers nothing
+        let n = (self.u.len() - 1 - vertical as usize) * (self.v.len() - 1 - !vertical as usize);
+        if self.was.len() == n && self.was.iter().all(|(c, o)| c == o) {
+            self.was.clear();
+        }
         self.removed = self.removed.iter().filter_map(|&s| map(s)).collect();
         self.mullion = self
             .mullion
@@ -254,6 +285,58 @@ impl CurtainEdit {
         }
         self.tilt = tilt;
         Ok(())
+    }
+
+    /// Before the first renumbering every cell stands for itself.
+    fn number_cells(&mut self) {
+        if self.was.is_empty() {
+            let (nu, nv) = (self.u.len().saturating_sub(1), self.v.len().saturating_sub(1));
+            self.was = (0..nu).flat_map(|i| (0..nv).map(move |j| ((i, j), (i, j)))).collect();
+        }
+    }
+
+    /// The edit on new grid lines `u` and `v`. Removed segments, own mullions and pins stay on the
+    /// lines that stay; returns how many old segments with an edit no new one took over. No panels.
+    pub fn regrid(&self, u: Vec<f64>, v: Vec<f64>) -> (CurtainEdit, usize) {
+        let mut g = CurtainEdit::new(u, v, self.interior, self.border);
+        (g.corner, g.tilt) = (self.corner, self.tilt);
+        // the old line where new line `k` stands; borders stay borders
+        let line = |old: &[f64], new: &[f64], k: usize| match k {
+            0 => Some(0),
+            _ if k + 1 == new.len() => Some(old.len() - 1),
+            _ => (1..old.len() - 1).find(|&o| (old[o] - new[k]).abs() < 1e-6),
+        };
+        // the old field holding the middle of new field `s`
+        let field = |old: &[f64], new: &[f64], s: usize| {
+            let m = (new[s] + new[s + 1]) / 2.0;
+            old.windows(2).position(|w| m <= w[1]).unwrap_or(old.len() - 2)
+        };
+        let mut taken = BTreeSet::new();
+        for vert in [true, false] {
+            let (along, across) = if vert { (&self.u, &self.v) } else { (&self.v, &self.u) };
+            let (lines, fields) =
+                if vert { (g.u.clone(), g.v.clone()) } else { (g.v.clone(), g.u.clone()) };
+            for k in 0..lines.len() {
+                let Some(was) = line(along, &lines, k) else { continue };
+                if vert {
+                    g.pin_u[k] |= self.pin_u[was];
+                } else {
+                    g.pin_v[k] |= self.pin_v[was];
+                }
+                for s in 0..fields.len() - 1 {
+                    let old = (vert, was, field(across, &fields, s));
+                    taken.insert(old);
+                    if self.removed.contains(&old) {
+                        g.removed.insert((vert, k, s));
+                    }
+                    if let Some(&m) = self.mullion.get(&old) {
+                        g.mullion.insert((vert, k, s), m);
+                    }
+                }
+            }
+        }
+        let all: BTreeSet<Seg> = self.removed.iter().chain(self.mullion.keys()).copied().collect();
+        (g, all.difference(&taken).count())
     }
 
     /// Edits on a wall of a new size: pinned lines stay in place (removed if outside the wall),
@@ -704,5 +787,14 @@ mod tests {
             "even after resize"
         );
         assert!(e.set_tilt(1.2).is_err() && e.set_tilt(0.2).is_ok());
+    }
+
+    #[test]
+    fn a_line_added_and_removed_leaves_the_edit_as_it_was() {
+        let e = CurtainEdit::new(vec![0.0, 2.0, 4.0], vec![0.0, 1.5, 3.0], M, M);
+        let mut f = e.clone();
+        f.add_line(true, 1.0).unwrap();
+        f.remove_line(true, 1).unwrap();
+        assert_eq!(f.was, e.was);
     }
 }

@@ -53,7 +53,7 @@
  "issues.issue.created": "Sak opprettet: {title}",
  "issues.issue.open": "Åpne",
  "issues.issue.exists": "Dette er allerede registrert som sak #{id}.",
- "issues.issue.elems_gone": "Ingen av de koblede elementene finnes i denne modellen.",
+ "issues.issue.elems_gone": "Ingen av de koblede elementene finnes i denne modellen. Kontroller at dette er riktig prosjekt.",
  "issues.bcf.import_title": "Importer BCF",
  "issues.bcf.export_title": "Eksporter BCF",
  "issues.bcf.imported": "Importerte {n} saker ({created} nye, {updated} oppdatert). Elementer funnet: {matched}, ikke funnet: {unmatched}.",

@@ -153,6 +153,7 @@ cat.rev_by	Автор
 cat.no_data	нет данных
 cat.continued	продолжение
 cat.rows_hidden	Не показано строк: {n}
+cat.warn_overlap	«{title}»: виды начерчены друг поверх друга
 cat.warn_hidden	«{title}»: не показано строк: {n}
 cat.warn_clipped	«{title}»: текст обрезан в строках: {n}
 cat.warn_revisions	Не показано старых ревизий: {n}

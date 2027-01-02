@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "גישת סוכני AI",
+ "cmd.ai.mcp_settings": "חיבור סוכן AI",
  "mcp.bar.agent": "סוכן AI {name} · {n} קבוצות",
  "mcp.bar.auto": "החל בטיוטות בלי לשאול",
  "mcp.bar.confirm": "שאל גם בטיוטות",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "כבוי",
  "mcp.set.state_on": "מאזין ב-{addr}",
  "mcp.set.state_starting": "מתחיל",
- "mcp.set.title": "גישת סוכני AI",
+ "mcp.set.title": "חיבור סוכן AI",
  "mcp.set.token": "טוקן",
  "mcp.set.token_off": "הפעל כדי לקבל טוקן",
  "mcp.set.status": "מצב",
  "mcp.set.access": "גישה",
  "mcp.set.config": "הגדרות",
- "mcp.set.policy": "החלה"
+ "mcp.set.policy": "החלה",
+ "start.connect_sub": "אפשרו ללקוח ה-AI שלכם להכין טיוטות במודל הזה"
 }

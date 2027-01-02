@@ -3,6 +3,7 @@
 //! The "Systems" window: a list of systems with status, flow and sizes by run, fixtures and their
 //! connections, check findings in plain words. Edits go only through `run_op`.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
@@ -50,8 +51,8 @@ const ISSUE_PAGE: usize = 100;
 pub fn err_text(cat: &ddc_ui::i18n::Catalog, e: &ddc_model::Error) -> String {
     match e {
         ddc_model::Error::Invalid(k) if k.starts_with("mep.err.") => cat.t(k),
-        ddc_model::Error::Geom(_) => cat.tf("mep.issue.network", &[("message", &e.to_string())]),
-        _ => e.to_string(),
+        ddc_model::Error::Geom(_) => cat.tf("mep.issue.network", &[("message", &e.in_words())]),
+        _ => crate::said(e),
     }
 }
 
@@ -134,7 +135,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if w.cache.as_ref().is_none_or(|c| c.0 != rev) {
         match app.ed.model.mep_check_all() {
             Ok(all) => w.cache = Some((rev, Arc::new(all))),
-            Err(e) => w.msg = Some(e.to_string()),
+            Err(e) => w.msg = Some(crate::said(&e)),
         }
     }
     let th = ddc_ui::theme::of(ctx);
@@ -190,12 +191,14 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 if let Ok(s) = app.ed.model.mep_run(run) {
                     app.ed.set_level(s.level);
                     app.ed.selection = vec![Sel::Mep(run)];
+                    app.run("view.zoom_sel");
                 }
             }
             Act::ShowComp(comp) => {
                 if let Ok(s) = app.ed.model.component(comp) {
                     app.ed.set_level(s.level);
                     app.ed.selection = vec![Sel::Comp(comp)];
+                    app.run("view.zoom_sel");
                 }
             }
         }
@@ -310,7 +313,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         // wide enough for the longest kind name: "Supply air" must not read "Supply a..."
         let longest = items.iter().map(|s| s.chars().count()).max().unwrap_or(0) as f32;
         let kind_w = (row * KIND_W).max(longest * 8.5 + 40.0);
-        widgets::dropdown(ui, th, "mep_new_kind", &mut w.new_kind, &items, Some(kind_w));
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || widgets::dropdown(ui, th, "mep_new_kind", &mut w.new_kind, &items, Some(kind_w)));
         let name = new_system_name(&w.new_name);
         let blocked = name.is_none();
         let r = ui
@@ -462,6 +465,11 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
                     let by_itself = ["mep.issue.rule_insulation", "mep.issue.rule_slope"];
                     if by_itself.contains(&rule) && quiet(ui, cat.t("mep.browser.repair")) {
                         acts.push(op(move |m| m.mep_repair_run(run).map(|_| ())));
+                    }
+                }
+                if let MepIssue::NoReducer { run, end } = *i {
+                    if quiet(ui, cat.t("mep.browser.reducer")) {
+                        acts.push(op(move |m| m.mep_add_reducer(run, end)));
                     }
                 }
                 if let MepIssue::OpenEnd { run, end } = *i {

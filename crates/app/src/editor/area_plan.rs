@@ -14,6 +14,15 @@ pub struct Shown {
     pub fills: Vec<(i64, [u8; 3])>,
     /// The storey's totals.
     pub totals: AreaLevel,
+    /// Courtyards and voids of the storey, in no area.
+    pub not_counted: Vec<ddc_model::NotCounted>,
+}
+
+/// The courtyards and voids of a storey, for its cards.
+pub(super) fn not_counted(m: &ddc_model::Model, level: i64) -> Vec<ddc_model::NotCounted> {
+    let mut all = m.rooms_not_counted().unwrap_or_default();
+    all.retain(|r| r.level == level);
+    all
 }
 
 pub(super) fn load(m: &ddc_model::Model, level: i64) -> Option<Shown> {
@@ -27,7 +36,7 @@ pub(super) fn load(m: &ddc_model::Model, level: i64) -> Option<Shown> {
         .ok()
         .and_then(|r| r.levels.into_iter().find(|l| l.level == level))
         .unwrap_or_default();
-    Some(Shown { fills, totals })
+    Some(Shown { fills, totals, not_counted: not_counted(m, level) })
 }
 
 impl Editor {

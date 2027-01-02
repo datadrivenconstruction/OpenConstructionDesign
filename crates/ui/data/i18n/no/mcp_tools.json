@@ -7,7 +7,7 @@
  "mcp.check.running": "Kontrollerer",
  "mcp.check.tip": "Kobler til denne serveren slik en KI-klient gjør, og sier hva som er galt og hva du bør gjøre videre.",
  "mcp.check.result": "Resultat",
- "mcp.check.ok": "Tilkoblet",
+ "mcp.check.ok": "Serveren svarer",
  "mcp.check.bad": "Ikke tilkoblet",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "FEIL",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Ingen tilgangstoken er lagret ennå. Slå på MCP-serveren her, den oppretter tokenet, og kopier deretter klientkonfigurasjonen.",
  "mcp.check.next.token_rejected": "Lagret token er ikke det som det kjørende redigeringsprogrammet bruker (fornyet, et annet program eller eldre versjon). Kopier klientkonfigurasjonen på nytt; kommandoen ddc mcp stdio leser gjeldende token selv.",
  "mcp.check.next.editor_not_taking_calls": "Serveren kjører, men redigeringsvinduet tar ikke imot kall nå: hent det frem, lukk dialogbokser, vent på pågående operasjon og kontroller igjen.",
- "mcp.check.next.broken": "Serveren svarer, men ikke som forventet: les linjene over, oppdater redigeringsprogrammet og prøv igjen."
+ "mcp.check.next.broken": "Serveren svarer, men ikke som forventet: les linjene over, oppdater redigeringsprogrammet og prøv igjen.",
+ "mcp.client.label": "AI-klient",
+ "mcp.client.other": "Annen (HTTP)",
+ "mcp.client.run": "Kjør dette i en terminal.",
+ "mcp.client.paste": "Legg dette til i {file}.",
+ "mcp.client.token": "Den kopierte teksten inneholder tilgangstokenet.",
+ "mcp.client.waiting": "Venter på det første kallet fra klienten. Start den på nytt etter at oppsettet er lagt til.",
+ "mcp.client.connected": "Tilkoblet: {name}"
 }

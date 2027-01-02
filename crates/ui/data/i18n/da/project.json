@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}“ er åben i et andet OpenConstructionDesign-vindue, så den kan ikke skrives. Luk den dér, eller vælg et andet navn.",
  "project.newer.title": "Fil fra en nyere version",
  "project.newer.body": "Dette projekt er gemt af en nyere version af OpenConstructionDesign (format {found}, denne version læser op til {supported}). Opdatér programmet for at åbne det. Filen blev ikke ændret.",
+ "project.newer.page": "Denne fil er gemt af en nyere version. Genindlæs siden for at åbne den. Filen blev ikke ændret.",
  "project.damaged.title": "Filen er beskadiget",
  "project.damaged.body": "Projektet kunne ikke læses: {detail}. Filen blev ikke ændret.",
  "project.damaged.prev": "Tidligere kopi: {name}, gemt {date}. Den åbnes skrivebeskyttet; Gem beder om et nyt navn.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Fjern de valgte versioner permanent? Valgt: {n}. Tryk på knappen igen.",
  "project.kept_review.empty": "Der er ingen gemte versioner.",
  "project.kept_review.done": "Gemte versioner fjernet: {n}. Findes stadig, fordi de er i brug eller ændret: {left}.",
- "project.values_withdrawn": "Der leveres ikke længere en værdi for: {fields}. Indtast venligst dine egne i Dimensionerende værdier."
+ "project.values_withdrawn": "Der leveres ikke længere en værdi for: {fields}. Indtast venligst dine egne i Dimensionerende værdier.",
+ "project.rooms_not_counted": "Medregnes ikke i arealer på grund af navnet: {names}, i alt {area}. Versioner til og med 2.1.5 medregnede dem. Føj et ord til navnet for at medregne et rum."
 }

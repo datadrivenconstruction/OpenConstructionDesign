@@ -4,7 +4,7 @@
  "level_ask.level.created": "\"{name}\" деңгейі жасалды",
  "level_ask.level.edited": "\"{name}\" деңгейі өзгертілді",
  "level_ask.level.edited_stale": "\"{name}\" деңгейі өзгертілді, көрініс жаңартылмады: {err}",
- "level_ask.level.last": "Соңғы деңгейді жою мүмкін емес",
+ "level_ask.level.last": "Соңғы деңгейді жою мүмкін емес. Алдымен басқа деңгей қосыңыз.",
  "level_ask.level.deleted": "Деңгей жойылды",
  "level_ask.level.has": "Бұл деңгейде {n} элемент бар ({kinds}). Ештеңе жойылмады.",
  "level_ask.level.title": "“{name}” деңгейін жою",

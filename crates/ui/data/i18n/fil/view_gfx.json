@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Kisame",
  "view_gfx.cat.stair": "Hagdan",
  "view_gfx.cat.railing": "Railing",
- "view_gfx.cat.mep_run": "MEP run",
+ "view_gfx.cat.mep_run": "Mga MEP run",
  "view_gfx.cat.comp": "Component",
  "view_gfx.cat.shaft": "Shaft",
  "view_gfx.cat.mass": "Masa",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "May kinokontrol na ilang katangian ang template: lumalabas ang mga ito bilang “(template)” at binabago sa template",
  "view_props.by_template": "{value} (template)",
  "view_props.refused": "Hindi nabago ang mga katangian ng view: {why}",
- "view_gfx.cat.group": "Mga grupo"
+ "view_gfx.cat.group": "Mga grupo",
+ "view_gfx.tpl.save_first": "I-save muna ang template: may mga pagbabagong hindi pa nase-save.",
+ "view_gfx.tpl.applied_locked": "Nailapat. Mga view na nanatili ang mga setting na naka-lock ng naka-link na template: {n}."
 }

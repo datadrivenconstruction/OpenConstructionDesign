@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Arbeidet ditt er her fortsatt",
- "web_keep.body": "Nettleseren har beholdt det ulagrede arbeidet ditt fra kl. {time}. Det ble på denne datamaskinen og er ikke sendt noe sted.",
+ "web_keep.body": "Nettleseren har beholdt arbeidet ditt fra kl. {time}. Det ble på denne datamaskinen og er ikke sendt noe sted. Har du det allerede i en fil, velger du «{discard}», og det blir ikke tilbudt igjen.",
  "web_keep.open": "Åpne",
  "web_keep.discard": "Forkast",
  "web_keep.full": "Det er ikke plass i nettleseren til en kopi av arbeidet. Lagre filen.",
  "web_keep.refused": "Nettleseren beholder ingen kopi av arbeidet (privat vindu eller blokkert lagring). Lagre filen.",
  "web_keep.damaged": "Den beholdte kopien kunne ikke åpnes.",
- "web_keep.newer": "Denne kopien er skrevet av en nyere versjon og blir beholdt. Last inn siden på nytt for å åpne den."
+ "web_keep.damaged_next": "Den beholdte kopien kunne ikke åpnes. Åpne en tidligere lagret kopi.",
+ "web_keep.newer": "Denne kopien er skrevet av en nyere versjon og blir beholdt. Last inn siden på nytt for å åpne den.",
+ "web_keep.raw": "Kopien fra {time} er skadet. Last den ned hvis du vil beholde den.",
+ "web_keep.sure": "Slette denne kopien for godt? Den kan ikke hentes tilbake.",
+ "web_keep.gone": "Nettleseren var full. For å skaffe plass ble kopier av allerede nedlastet arbeid fjernet: {time}.",
+ "web_keep.aged": "Kopien fra {time} er skrevet av en nyere versjon og er over 30 dager gammel. Last inn siden på nytt for å åpne den, eller last den ned.",
+ "web_keep.limit": "Hvis du lar den ligge her, slettes den etter 30 dager til."
 }

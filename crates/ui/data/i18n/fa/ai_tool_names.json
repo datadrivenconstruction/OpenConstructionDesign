@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "در حال آماده‌سازی تغییر قاعده",
  "ai.tool.set_value_source": "در حال تعیین منشأ مقدار",
  "ai.tool.set_view_crop": "در حال تعیین برش نما",
+ "ai.tool.list_hidden": "در حال بررسی موارد پنهان نما",
+ "ai.tool.set_view_hidden": "در حال پنهان کردن عنصرها در نما",
  "ai.tool.set_view_visibility": "در حال تعیین دیدپذیری نما",
  "ai.tool.site_context": "در حال مشاهده زمینه سایت",
  "ai.tool.size_foundations": "در حال تعیین ابعاد پی‌ها",

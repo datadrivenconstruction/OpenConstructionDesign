@@ -1129,8 +1129,12 @@ pub(super) fn draw_stamp(
             continue;
         }
         if !c.fixed.is_empty() {
-            pen.text([x, cy + (ch - s.lh) / 2.0], s.lh, 0.0, &c.fixed, STAMP);
-            x += text_w(&c.fixed, s.lh) + 1.5;
+            // fixed words stay in the cell too and leave the value up to 40 % of it
+            let all = cx + cw - 1.0 - x;
+            let kept = if value.is_empty() { 0.0 } else { (text_w(&value, vh) + 1.5).min(0.4 * all) };
+            let (h, fixed) = fit_text(&c.fixed, s.lh, s.min_h.min(0.75 * s.lh), all - kept);
+            pen.text([x, cy + (ch - h) / 2.0], h, 0.0, &fixed, STAMP);
+            x += text_w(&fixed, h) + 1.5;
         }
         let (vh, value) = fit_text(&value, vh, s.min_h, cx + cw - 1.0 - x);
         pen.text([x, cy + (ch - vh) / 2.0], vh, 0.0, &value, STAMP);
@@ -1236,4 +1240,44 @@ pub fn stamp_marks(
 pub struct OwnStamp<'a> {
     pub template: &'a StampTemplate,
     pub revisions: &'a [Revision],
+}
+
+#[cfg(test)]
+mod cell_tests {
+    use super::super::Mark;
+    use super::*;
+
+    #[test]
+    fn long_fixed_words_and_a_value_of_two_lines_stay_in_the_cell() {
+        let cell = |x: f64, fixed: &str, field: Option<&str>| CellDraw {
+            rect: [x, 0.0, 40.0, 8.0],
+            label: String::new(),
+            fixed: fixed.into(),
+            value: None,
+            field: field.map(str::to_string),
+            value_h: None,
+            logo: false,
+            rows: 0,
+        };
+        let cells = [cell(0.0, "Verantwortliche Abteilung und Ansprechpartner des Bauherrn", Some("a")), cell(40.0, "", Some("b"))];
+        let fields: BTreeMap<String, String> = [("a", "7"), ("b", "Main St 1\nTown")].map(|f| (f.0.to_string(), f.1.to_string())).into();
+        let style = StampStyle { lh: 2.5, vh: 3.5, min_h: 1.8, weight: 0.5, inner: 0.25 };
+        let mut marks = vec![];
+        let mut pen = Pen { out: &mut marks, vp: None };
+        draw_stamp(&mut pen, [0.0, 0.0], &cells, &fields, &[], None, &style, None);
+        let texts: Vec<(f64, f64, String)> = marks
+            .into_iter()
+            .filter_map(|(_, m)| match m {
+                Mark::Text { pos, h, s, .. } => Some((pos[0], h, s)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts.len(), 3, "{texts:?}");
+        for (x, h, s) in &texts {
+            let end = if *x < 40.0 { 40.0 } else { 80.0 };
+            assert!(x + text_w(s, *h) <= end + 1e-6, "{s} leaves its cell");
+        }
+        assert_eq!(texts[1].2, "7");
+        assert_eq!(texts[2].2, "Main St 1, Town");
+    }
 }

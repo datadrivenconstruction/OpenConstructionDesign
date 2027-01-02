@@ -12,5 +12,6 @@
  "area_scheme.empty": "このレベルにはまだ領域がありません。最初の領域を描いてください。",
  "hint.scheme_area.first": "領域の輪郭の最初の点",
  "hint.scheme_area.pick": "閉じた壁の内側をクリックして領域を作成",
- "tool.scheme_area": "スキームの領域"
+ "tool.scheme_area": "スキームの領域",
+ "area_scheme.not_counted": "対象外（中庭、吹き抜け）"
 }

@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Rad {row}: det finns ingen ritningsdel {part}",
  "dwg_layers.err.value": "{part}: namnet, färgen eller linjetjockleken kan inte läsas",
  "cmd.view.dwg_layers": "DWG-lager…",
- "cmd.view.dwg_layers.desc": "Anger lagernamn och linjetjocklek för varje del av en DWG-ritning."
+ "cmd.view.dwg_layers.desc": "Anger lagernamn och linjetjocklek för varje del av en DWG-ritning.",
+ "dwg_layers.by_category": "Efter kategori",
+ "dwg_layers.by_category_note": "Ett tomt namn behåller ritningsdelens lager. Grå fyllningar behåller sin nyans här.",
+ "dwg_layers.col.category": "Kategori",
+ "dwg_layers.band.cut": "{category}, i snitt",
+ "dwg_layers.band.view": "{category}, i vy",
+ "dwg_layers.presets": "Färdiga tabeller:",
+ "dwg_layers.preset.category": "Efter kategori",
+ "dwg_layers.preset.weight": "Efter linjetjocklek",
+ "dwg_layers.links_left": "Länkade modeller skrivs inte till DWG, varken som geometri eller som referenser: {names}"
 }

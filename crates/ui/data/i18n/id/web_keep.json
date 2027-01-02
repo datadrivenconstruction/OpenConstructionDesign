@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Pekerjaan Anda masih di sini",
- "web_keep.body": "Peramban ini menyimpan pekerjaan Anda yang belum disimpan dari pukul {time}. Pekerjaan itu tetap di komputer ini dan tidak dikirim ke mana pun.",
+ "web_keep.body": "Peramban ini menyimpan pekerjaan Anda dari pukul {time}. Pekerjaan itu tetap di komputer ini dan tidak dikirim ke mana pun. Jika Anda sudah memilikinya dalam berkas, pilih \"{discard}\" dan pekerjaan itu tidak akan ditawarkan lagi.",
  "web_keep.open": "Buka",
  "web_keep.discard": "Buang",
  "web_keep.full": "Tidak ada ruang di peramban untuk salinan pekerjaan Anda. Simpan berkas.",
  "web_keep.refused": "Peramban ini tidak menyimpan salinan pekerjaan Anda (jendela privat atau penyimpanan diblokir). Simpan berkas.",
  "web_keep.damaged": "Salinan yang disimpan tidak dapat dibuka.",
- "web_keep.newer": "Salinan ini ditulis oleh versi yang lebih baru dan tetap disimpan. Muat ulang halaman untuk membukanya."
+ "web_keep.damaged_next": "Salinan yang disimpan tidak dapat dibuka. Buka salinan tersimpan yang lebih lama.",
+ "web_keep.newer": "Salinan ini ditulis oleh versi yang lebih baru dan tetap disimpan. Muat ulang halaman untuk membukanya.",
+ "web_keep.raw": "Salinan dari {time} rusak. Unduh jika Anda ingin menyimpannya.",
+ "web_keep.sure": "Hapus salinan ini selamanya? Salinan tidak dapat dikembalikan.",
+ "web_keep.gone": "Peramban penuh. Untuk memberi ruang, salinan pekerjaan yang sudah Anda unduh telah dihapus: {time}.",
+ "web_keep.aged": "Salinan dari {time} ditulis oleh versi yang lebih baru dan berumur lebih dari 30 hari. Muat ulang halaman untuk membukanya, atau unduh salinannya.",
+ "web_keep.limit": "Jika dibiarkan di sini, salinan ini akan dihapus setelah 30 hari lagi."
 }

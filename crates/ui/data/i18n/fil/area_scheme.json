@@ -12,5 +12,6 @@
  "area_scheme.empty": "Wala pang lugar sa antas na ito. Iguhit ang una.",
  "hint.scheme_area.first": "Unang punto ng balangkas ng lugar",
  "hint.scheme_area.pick": "Mag-click sa loob ng saradong paligid ng pader para gawin ang lugar",
- "tool.scheme_area": "Lugar ng iskema"
+ "tool.scheme_area": "Lugar ng iskema",
+ "area_scheme.not_counted": "Hindi binibilang (patyo, bukas na puwang)"
 }

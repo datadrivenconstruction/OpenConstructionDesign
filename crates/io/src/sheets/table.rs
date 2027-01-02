@@ -281,6 +281,8 @@ pub(super) struct Layout {
     /// Columns whose every filled body cell is a number: right-aligned, the rest left.
     numeric: Vec<bool>,
     cells: Vec<Vec<Vec<String>>>,
+    /// A table in a right-to-left script: its first column stands on the right.
+    rtl: bool,
 }
 
 fn title_wrap(title: &str, th: f64, w: f64) -> Vec<String> {
@@ -388,6 +390,7 @@ impl Layout {
             header_h,
             header,
             cells,
+            rtl: std::iter::once(&t.title).chain(&t.header).find(|s| !s.is_empty()).is_some_and(|s| crate::pdf::first_strong_is_rtl(s)),
         }
     }
 
@@ -435,17 +438,49 @@ impl Layout {
             };
             Some((at[1] - floor).min(limit) - reserve)
         };
-        split_rows(&self.heights, head_h, &avail)
+        let plan = split_rows(&self.heights, head_h, &avail);
+        match plan.parts.last() {
+            Some(&(end, _)) if self.rtl && plan.parts.len() > 1 => self.from_the_right(end, plan.hidden, &avail),
+            _ => plan,
+        }
+    }
+
+    /// The same columns filled from slot `end` leftwards; one more to the right while that hides
+    /// more than `hidden` rows.
+    fn from_the_right(&self, mut end: usize, hidden: usize, avail: &dyn Fn(usize) -> Option<f64>) -> Plan {
+        loop {
+            let back = |i: usize| end.checked_sub(i).and_then(avail);
+            let mut plan = split_rows(&self.heights, self.head_h(), &back);
+            if plan.hidden > hidden && avail(end + 1).is_some() {
+                end += 1;
+                continue;
+            }
+            for part in &mut plan.parts {
+                part.0 = end - part.0;
+            }
+            return plan;
+        }
+    }
+
+    /// Left edge of column `j` from the left edge of the table.
+    fn col_x(&self, j: usize) -> f64 {
+        let before: f64 = self.w[..j].iter().sum();
+        if self.rtl {
+            self.width() - before - self.w[j]
+        } else {
+            before
+        }
     }
 
     fn draw_row(&self, pen: &mut Pen, x0: f64, y: f64, cells: &[Vec<String>], layer: usize) {
         let (h, pad) = (self.h, self.pad);
-        let mut x = x0;
         for (j, cw) in self.w.iter().enumerate() {
+            let x = x0 + self.col_x(j);
             if let Some(lines) = cells.get(j) {
                 for (i, line) in lines.iter().enumerate() {
                     // a right-to-left line starts at the right edge of its cell
-                    let right = self.numeric.get(j).copied().unwrap_or(false)
+                    let right = self.rtl
+                        || self.numeric.get(j).copied().unwrap_or(false)
                         || crate::pdf::first_strong_is_rtl(line);
                     let tx = if right {
                         x + cw - pad - text_w(line, h)
@@ -456,7 +491,6 @@ impl Layout {
                     pen.text([tx, ty], h, 0.0, line, layer);
                 }
             }
-            x += cw;
         }
     }
 
@@ -509,7 +543,7 @@ impl Layout {
             // under the text of the row
             if let Some(Swatch::Cells(fills)) = swatches.get(i) {
                 for (j, rgb) in fills.iter().filter(|f| f.0 < self.w.len()) {
-                    let x = x0 + self.w[..*j].iter().sum::<f64>();
+                    let x = x0 + self.col_x(*j);
                     let (x1, y1) = (x + self.w[*j], y - row_h);
                     pen.fill_rgb(vec![vec![[x, y1], [x1, y1], [x1, y], [x, y]]], *rgb, layer);
                 }
@@ -517,15 +551,15 @@ impl Layout {
             self.draw_row(pen, x0, y, &self.cells[i], layer);
             if let (Some(s), Some(cw)) = (swatches.get(i), self.w.first()) {
                 let m = 0.8;
-                let cell = [x0 + m, y - row_h + m, cw - 2.0 * m, row_h - 2.0 * m];
+                let cell = [x0 + self.col_x(0) + m, y - row_h + m, cw - 2.0 * m, row_h - 2.0 * m];
                 draw_swatch(pen, s, cell, layer);
             }
             y -= row_h;
             pen.line(vec![[x0, y], [x0 + tw, y]], false, 0.13, layer);
         }
-        let mut x = x0;
-        for cw in &self.w[..self.w.len().saturating_sub(1)] {
-            x += cw;
+        for j in 1..self.w.len() {
+            // the edge between column j and the one before it
+            let x = x0 + self.col_x(j) + if self.rtl { self.w[j] } else { 0.0 };
             pen.line(vec![[x, grid_top], [x, top - total]], false, 0.18, layer);
         }
         [x0, top - total, tw, total]
@@ -753,6 +787,35 @@ mod tests {
                 Mark::Fill { .. } => 0.0,
             })
             .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn a_table_in_a_right_to_left_script_starts_on_the_right() {
+        let t = Table {
+            title: "\u{627}\u{644}\u{623}\u{628}\u{648}\u{627}\u{628}".into(),
+            header: vec!["\u{631}\u{645}\u{632}".into(), "\u{639}\u{631}\u{636}".into()],
+            rows: vec![vec!["W1".into(), "900".into()]],
+            swatches: vec![],
+        };
+        let (marks, d) = drawn(&t, [30.0, 250.0], 0.0);
+        let x = |w: &str| marks.iter().find_map(|(_, m)| match m {
+            Mark::Text { s, pos, .. } if s == w => Some(pos[0]),
+            _ => None,
+        });
+        let (mark, width) = (x("W1").unwrap(), x("900").unwrap());
+        assert!(mark > width && x(&t.header[0]).unwrap() > x(&t.header[1]).unwrap(), "{mark} {width}");
+        assert!(mark < d.rect[0] + d.rect[2] && width > d.rect[0], "inside the frame");
+    }
+
+    #[test]
+    fn a_split_right_to_left_table_goes_on_to_the_left() {
+        let mut t = numbered(30);
+        t.title = "\u{627}\u{644}\u{623}\u{628}\u{648}\u{627}\u{628}".into();
+        let p = plan_columns(&t, 2.5, [30.0, 250.0], 60.0, 4.0, &ROOM);
+        assert!(p.parts.len() > 1 && p.hidden == 0, "{p:?}");
+        assert_eq!(p.parts[0].1.start, 0);
+        assert!(p.parts.windows(2).all(|w| w[1].0 < w[0].0 && w[1].1.start == w[0].1.end), "{p:?}");
+        assert_eq!(p.parts.last().map(|x| (x.0, x.1.end)), Some((0, 30)));
     }
 
     #[test]

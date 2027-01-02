@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Tường {id}: lớp {l}, đoạn {k}: {e}",
  "edit_status.diag.filler": "Vật liệu lấp mối nối: {e}",
  "edit_status.corner.pinned": "Tường #{id} đã ghim: giữ nguyên vị trí và góc bị hở",
+ "edit_status.corner.pinned_beam": "Dầm #{id} đã ghim: giữ nguyên vị trí và không còn tựa lên phần đã dời",
  "edit_status.corner.join_off": "Tường #{id} không được nối tại đây: giữ nguyên vị trí và góc bị hở",
  "edit_status.corner.no_room": "Tường #{id} sẽ cắt cấu kiện gắn trên nó hoặc biến mất: giữ nguyên vị trí và góc bị hở",
- "edit_status.corner.pinned_hosted": "Tường #{id} có cấu kiện đã ghim: giữ nguyên vị trí và góc bị hở"
+ "edit_status.corner.pinned_hosted": "Tường #{id} có cấu kiện đã ghim: giữ nguyên vị trí và góc bị hở",
+ "edit_status.corner.curved": "Tường #{id} không di chuyển theo tại tường cong: giữ nguyên vị trí và góc bị hở",
+ "edit_status.corner.off_end": "Tường #{id}: bức tường mà nó kết thúc vào không còn chạm tới nó và mối nối bị hở",
+ "cmd.edit.select_left": "Chọn các tường có mối nối hở",
+ "edit_status.opening.above_top": "Lỗ mở #{id} cao hơn đỉnh tường của nó",
+ "edit_status.corner.grouped": "Tường #{id} thuộc một nhóm: giữ nguyên vị trí và góc bị hở",
+ "edit_status.corner.grouped_beam": "Dầm #{id} thuộc một nhóm: giữ nguyên vị trí và không còn tựa lên phần đã dời"
 }

@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": o carimbo cobre-a a 1:{scale} em {paper}. Cabe na moldura com: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": o carimbo cobre-a a 1:{scale} em {paper}. Nenhuma escala ou papel da lista o comporta",
  "sheets.paper.warn_heavy": "\"{title}\": modelo grande demais para uma vista; objetos omitidos ou que não ocultam o que está atrás: {n}",
+ "sheets.paper.warn_simpler": "\"{title}\": modelo muito grande; componentes desenhados de forma simplificada: {n}",
  "sheets.paper.warn_revisions": "Revisões anteriores não apresentadas: {n}",
  "sheets.print.hint": "Campos: {number}, {name}",
  "sheets.print.progress": "{n} de {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Comece a nuvem sobre uma vista colocada na folha",
  "sheets.redline.few": "Esta anotação precisa de mais pontos",
  "sheets.redline.hint": "Anotação: clique em pontos na folha, Enter ou duplo clique coloca-a, Esc cancela",
- "sheets.redline.need_text": "Escreva primeiro o texto da anotação na janela de problemas"
+ "sheets.redline.need_text": "Escreva primeiro o texto da anotação na janela de problemas",
+ "sheets.paper.warn_overlap": "«{title}»: as vistas desenham-se umas sobre as outras"
 }

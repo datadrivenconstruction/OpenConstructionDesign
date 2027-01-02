@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Fayl yo'li",
- "dlg.imp.unsupported": ".{ext} fayllarini import qilib bo'lmaydi",
+ "dlg.imp.unsupported": ".{ext} fayllarini import qilib bo'lmaydi. Qo‘llab-quvvatlanadi: {list}. Faylni shulardan birida saqlang.",
  "dlg.imp.module_missing": "{label} fayllarini ochish uchun uning modulini o'rnating",
  "dlg.imp.module_untrusted": "{label} moduli o'rnatilgan, lekin imzosi tasdiqlanmagan",
  "dlg.imp.ready": "Tayyor",

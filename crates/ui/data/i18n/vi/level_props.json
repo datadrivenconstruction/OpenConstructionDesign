@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Đo đến {name}, cao độ bên trên.",
  "level_props.level.plan_sheet": "Tạo bản vẽ mặt bằng",
  "level_props.level.plan_sheet_tip": "Đặt mặt bằng của cao độ mới trên một tờ bản vẽ riêng. Hoàn tác một lần sẽ bỏ cả hai.",
+ "level_props.level.copy": "Sao chép những gì trên {name}",
  "level_props.sheets.pick": "Chọn ít nhất một cao độ"
 }

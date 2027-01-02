@@ -191,5 +191,7 @@
  "view_props.template_tip": "Un modello controlla alcune proprietà: appaiono come «(modello)» e si modificano nel modello",
  "view_props.by_template": "{value} (modello)",
  "view_props.refused": "Proprietà della vista non modificate: {why}",
- "view_gfx.cat.group": "Gruppi"
+ "view_gfx.cat.group": "Gruppi",
+ "view_gfx.tpl.save_first": "Salvare prima il modello: ha modifiche non salvate.",
+ "view_gfx.tpl.applied_locked": "Applicato. Viste che hanno mantenuto impostazioni bloccate da un modello collegato: {n}."
 }

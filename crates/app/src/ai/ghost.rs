@@ -196,7 +196,7 @@ pub fn read_before(ctx: &egui::Context, has_preview: bool) -> bool {
     before_wanted(HoldState {
         b_down,
         no_modifiers,
-        text_focus: ctx.wants_keyboard_input(),
+        text_focus: crate::shell::pane_focus::keys_taken(ctx),
         canvas_owns: crate::ui_kit::canvas_owns_keys(ctx),
         has_preview,
     })

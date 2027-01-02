@@ -185,8 +185,13 @@ pub fn wall_kind(ed: &Editor) -> Option<Mode> {
     }
 }
 
+/// While a session is at its input, its own or that of a 3D view, the armed tool tells the kind.
 pub fn kind(ed: &Editor) -> Option<Arch> {
-    ed.ix.get::<ArchSession>().map(|s| s.k)
+    match ed.ix.get::<ArchSession>() {
+        Some(s) => Some(s.k),
+        None if ed.ix.at_input() => live(ed).map(|l| l.0),
+        None => None,
+    }
 }
 
 pub fn stop(ed: &mut Editor) {

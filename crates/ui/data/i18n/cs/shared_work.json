@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Pracovat ve vlastní kopii…",
+ "cmd.file.own_copy.desc": "Uloží otevřený projekt jako vaši vlastní kopii, abyste mohli pracovat, když sdílený soubor používají jiní.",
+ "cmd.file.bring_changes": "Přenést mé změny do sdíleného souboru…",
+ "cmd.file.bring_changes.desc": "Otevře sdílený soubor a sloučí s ním tuto kopii. Nejdříve uvidíte náhled.",
+ "project.own_copy.hint": "Ve vlastní kopii můžete pracovat hned a změny přenést do sdíleného souboru později.",
+ "project.changed.title": "Soubor změnil někdo jiný",
+ "project.changed.body": "Soubor „{name}“ se změnil poté, co jste jej otevřeli. Slučte onu verzi se svou, uložte pod jiným názvem, nebo uložte svou a druhou ponechte vedle ní.",
+ "project.changed.merge": "Sloučit druhou verzi…",
+ "project.changed.beside": "Uložit mou, druhou ponechat vedle",
+ "project.bring.no_copy": "Nejdříve uložte projekt do vlastního souboru.",
+ "project.bring.pick": "Vybrat sdílený soubor"
+}

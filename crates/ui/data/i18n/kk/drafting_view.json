@@ -22,7 +22,7 @@
  "drafting_view.deleted": "«{name}» сызу көрінісі жойылды",
  "drafting_view.err": "Сызу көрінісі: {e}",
  "drafting_view.name_taken": "«{name}» аты бар сызу көрінісі бар",
- "drafting_view.name_empty": "Аты бос болмауы керек",
+ "drafting_view.name_empty": "Аты бос болмауы керек. Атау енгізіңіз.",
  "drafting_view.stale": "Орындалды, бірақ көрініс жаңартылмады: {e}",
  "drafting_view.delete_ask": "«{name}» көрінісін және оның {n} аннотациясын жою керек пе?",
  "drafting_view.delete_yes": "Жою",

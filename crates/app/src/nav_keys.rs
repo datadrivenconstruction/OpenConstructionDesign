@@ -94,11 +94,11 @@ pub fn take(ctx: &egui::Context, resp: &egui::Response) -> Option<(f32, bool)> {
     })
 }
 
-/// The canvas the keys mean: under the pointer, else the last one it was over, else the first.
+/// The canvas the keys mean: the one with the focus, else under the pointer, else the last one it was over, else the first.
 fn target(ctx: &egui::Context) -> Option<Id> {
     let c = ctx.data(|d| d.get_temp::<Canvases>(canvases_id()))?;
     let by = |f: &dyn Fn(&(Id, bool)) -> bool| c.drawn.iter().find(|x| f(x)).map(|x| x.0);
-    by(&|x| x.1).or_else(|| by(&|x| Some(x.0) == c.last)).or_else(|| by(&|_| true))
+    by(&|x| crate::shell::pane_focus::focus_in(ctx, x.0)).or_else(|| by(&|x| x.1)).or_else(|| by(&|x| Some(x.0) == c.last)).or_else(|| by(&|_| true))
 }
 
 /// The arrow keys move the selection of a plan in this pass: the 3D view beside it leaves them.
@@ -114,7 +114,7 @@ fn nudges(ctx: &egui::Context) -> bool {
 
 /// No field, handle or button outside `canvas` has the keyboard, and no window is in front.
 pub(crate) fn keyboard_free(ctx: &egui::Context, canvas: Option<Id>) -> bool {
-    crate::ui_kit::canvas_owns_keys(ctx) && ctx.memory(|m| m.focused().is_none_or(|f| Some(f) == canvas))
+    crate::ui_kit::canvas_owns_keys(ctx) && crate::shell::pane_focus::focused(ctx).is_none_or(|f| Some(f) == canvas)
 }
 
 /// Signs typed by a zoom key, with and without Alt (a Mac types other signs with it).
@@ -187,7 +187,7 @@ fn typing(app: &EditorApp) -> bool {
         || (app.view3d && app.view.e3.reads_keys(&app.ed))
         || app.ed.joint_view.takes_keys()
         || app.ed.is_busy()
-        || app.sview.level_tool
+        || app.typed_view().takes_value()
         || (plan_shown && (app.plan.b.active() || app.plan.drawings.grip_held()))
 }
 
@@ -283,7 +283,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
 /// a drag in points and whether it is a move. `on`: the keys were taken in an earlier frame.
 pub fn arrows(ui: &egui::Ui, resp: &egui::Response, on: &mut bool) -> Option<(egui::Vec2, bool)> {
     let ctx = ui.ctx();
-    let here = resp.hovered() || resp.has_focus();
+    let here = resp.hovered() || resp.has_focus() || crate::shell::pane_focus::canvas_focused(resp);
+    let here = here && !crate::shell::pane_focus::focus_on_another(resp);
     let free = here && keyboard_free(ctx, Some(resp.id)) && !nudges(ctx);
     if resp.has_focus() {
         let lock = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() };

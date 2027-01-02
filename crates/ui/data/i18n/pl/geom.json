@@ -50,6 +50,7 @@
  "geom.top_reset": "Ustawiono wysokość: pochyły wierzch stał się płaski · Ctrl+Z przywraca",
  "geom.mesh_not_prism": "Wysokość nie jest edytowalna: rozciąganie tego kształtu by go zniekształciło. Uczyń go edytowalnym lub użyj narzędzi siatki.",
  "geom.make_editable": "Uczyń edytowalnym",
+ "geom.from_shape": "Ten element to gotowy kształt bez wymiarów typu i warstw. Aby zmienić wymiary, wybierz „{cmd}”.",
  "geom.make_editable_tip": "Dodaje natywny element, gdy siatka zostanie rozpoznana z pewnością; siatka pozostaje, chyba że w oknie konwersji wybrano Zastąp siatki. Ctrl+Z cofa.",
  "geom.converted": "Przekonwertowano na element edytowalny · Ctrl+Z cofa",
  "geom.no_fit": "Brak pewnego dopasowania do natywnego elementu: nic nie zmieniono. Sprawdź w oknie konwersji.",

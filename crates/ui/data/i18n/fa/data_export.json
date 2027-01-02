@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "نام CRS",
  "data_export.info.crs_vertical": "داتوم قائم",
  "data_export.web.saved": "بارگیری شد: {file}",
- "data_export.web.desktop": "هنوز در مرورگر در دسترس نیست: از برنامه‌ی دسکتاپ استفاده کنید"
+ "data_export.web.desktop": "هنوز در مرورگر در دسترس نیست: از برنامه‌ی دسکتاپ استفاده کنید",
+ "data_export.links_left": "مدل‌های پیوندی در فایل نیستند: {names}",
+ "data_export.left.items": "نوشته نشد: {what}",
+ "data_export.left.rebar": "مجموعه‌های آرماتور نوشته‌نشده: {n}",
+ "data_export.left.cut": "برش نوشته نشد: {what}",
+ "data_export.left.open": "حجم بسته نیست: {what}"
 }
