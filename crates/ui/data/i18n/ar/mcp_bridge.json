@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "وصول وكلاء الذكاء",
+ "cmd.ai.mcp_settings": "ربط وكيل الذكاء الاصطناعي",
  "mcp.bar.agent": "وكيل الذكاء {name} · {n} دفعات",
  "mcp.bar.auto": "التطبيق في المسودات دون سؤال",
  "mcp.bar.confirm": "اسأل حتى في المسودات",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "متوقف",
  "mcp.set.state_on": "يستمع على {addr}",
  "mcp.set.state_starting": "جارٍ البدء",
- "mcp.set.title": "وصول وكلاء الذكاء",
+ "mcp.set.title": "ربط وكيل الذكاء الاصطناعي",
  "mcp.set.token": "الرمز",
  "mcp.set.token_off": "شغّله للحصول على رمز",
  "mcp.set.status": "الحالة",
  "mcp.set.access": "الوصول",
  "mcp.set.config": "الإعداد",
- "mcp.set.policy": "التطبيق"
+ "mcp.set.policy": "التطبيق",
+ "start.connect_sub": "دع وكيل الذكاء الاصطناعي يعدّ مسودات في هذا النموذج"
 }

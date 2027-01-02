@@ -18,7 +18,7 @@
  "joint.note.cases": "Tényező nélküli teheresetek: még nincs határállapoti kombináció.",
  "joint.note.suspect": "A keretszámítás kétséges: ellenőrizze a terheket és a támaszokat.",
  "joint.note.welds": "A varratok nincsenek ellenőrizve.",
- "joint.note.unmet": "Ezek a csavarok vagy varratok ebben az elrendezésben nem bírják a nyomatékot.",
+ "joint.note.unmet": "Ezek a csavarok vagy varratok ebben az elrendezésben nem bírják a nyomatékot. Módosítsa a csavarokat, a varratokat vagy az elrendezést.",
  "joint.basis": "Előzetes, nem a terv igazolása. Rugalmas eloszlás a csavarokon és a varraton; a lemezhajlítás, a feszítőhatás és a csoportos kiszakadás nincs ellenőrizve. Lásd EN 1993-1-8, 3.6.1, 3.12 és 4.5.3.3. A kapcsolatot szakképzett mérnök ellenőrzi.",
  "joint.err.kind": "Ehhez a kapcsolattípushoz még nincs szilárdsági ellenőrzés.",
  "joint.err.no_loads": "Nincsenek terhek: először adjon meg egy teheresetet.",

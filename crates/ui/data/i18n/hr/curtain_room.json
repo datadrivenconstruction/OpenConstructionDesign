@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Paneli ovješene fasade bez mjesta",
- "warn.panel_no_room": "Panel u stupcu {col}, retku {row} nema mjesta uz rubni stupić, pa se ne gradi i ne broji. Ostaje spremljen; proširite polje da se vrati."
+ "warn.panel_no_room": "Panel u stupcu {col}, retku {row} nema mjesta uz rubni stupić, pa se ne gradi i ne broji. Ostaje spremljen; proširite polje da se vrati.",
+ "warn.roof_open": "Tijelo ovog krova nije zatvoreno kod {x}, {y}: obujam i izvoz mogu biti pogrešni. Malo promijenite nagib ili mjeru."
 }

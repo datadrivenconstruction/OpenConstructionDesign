@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Murs copiés sans attache à un toit, un plancher ou un niveau, hauteur conservée : {n}",
+ "modify_ops.loose_group": "La copie du groupe {name} est faite d'éléments libres, pas d'un groupe : une partie qui appartient aussi à des éléments non copiés, comme une moulure sur d'autres murs, n'a pas été copiée",
  "modify_ops.op.done": "{op} : terminé",
+ "modify_ops.loose_copies": "Groupe {name} : les nouvelles portes et fenêtres sont des éléments isolés. Modifiez le groupe pour les ajouter",
  "modify_ops.op.failed": "Opération non appliquée : {why}",
  "modify_ops.op.select_first": "Sélectionnez d'abord des éléments",
  "modify_ops.op.nothing_selected": "Rien de sélectionné",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Sélectionnez un mur-rideau",
  "modify_ops.con.refused": "Modification annulée : {why}. Supprimez le verrou (cliquez sur son badge) ou changez la valeur",
  "modify_ops.con.breaks": "la modification interrompt les contraintes",
+ "modify_ops.con.needs_straight": "« {rule} » exige une ligne droite, mais {line} deviendrait un arc",
+ "modify_ops.con.would_collapse": "{line} n'aurait plus de longueur",
  "modify_ops.con.added": "{title} : ajouté",
  "modify_ops.con.removed": "Contrainte supprimée",
  "modify_ops.con.lock_length": "Verrouillage de longueur",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "La coupe est à une extrémité : choisissez un point sur la ligne",
  "modify_ops.line.bend": "La coupe est à un coude ou sur une partie verticale",
  "modify_ops.line.mep_joined": "Cette extrémité est reliée au tracé {what} : détachez-la d'abord",
- "modify_ops.line.mep_tap": "Le tracé {what} part de la partie qui serait supprimée"
+ "modify_ops.line.mep_tap": "Le tracé {what} part de la partie qui serait supprimée",
+ "modify_ops.line.unite_line": "{what} n'est pas sur la même ligne ou le même cercle que le premier morceau",
+ "modify_ops.line.unite_overlap": "{what} chevauche les autres ou se trouve entre eux",
+ "modify_ops.line.unite_circle": "Ensemble, les morceaux fermeraient le cercle",
+ "modify_ops.line.unite_type": "{what} a un autre type de mur",
+ "modify_ops.line.unite_height": "{what} a un autre niveau, une autre base ou une autre hauteur",
+ "modify_ops.line.unite_side": "{what} a une autre ligne de référence ou inclinaison, ou ses couches sont inversées",
+ "modify_ops.line.unite_top": "Le haut ou l'élévation de {what} a une autre forme ou une autre attache",
+ "modify_ops.line.unite_state": "{what} appartient à une autre phase, variante ou un autre groupe",
+ "modify_ops.line.unite_carries": "{what} a d'autres armatures, charges, semelles ou moulures",
+ "modify_ops.level_ended": "La commande s’est terminée, car un autre niveau est maintenant actif"
 }

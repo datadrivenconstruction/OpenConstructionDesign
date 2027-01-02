@@ -584,7 +584,7 @@ pub fn again() {
 fn open(file: &Path, units: Units) -> Result<Editor, String> {
     let bytes = std::fs::read(file).map_err(|e| e.to_string())?;
     let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
-    ed.model = Model::from_bytes(&bytes).map_err(|e| e.to_string())?;
+    ed.model = Model::project_from_bytes(&bytes).map_err(|e| e.to_string())?;
     ed.tool.units = units;
     ed.reload().map_err(|e| e.to_string())?;
     if let Some(l) = ed.levels().first() {

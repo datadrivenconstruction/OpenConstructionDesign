@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "天井",
  "sch.cat.stairs": "階段",
  "sch.cat.railings": "手すり",
- "sch.cat.mep_runs": "MEP 配管・ダクト",
+ "sch.cat.mep_runs": "MEP 経路",
  "sch.cat.components": "部品",
  "sch.cat.rebar": "鉄筋",
  "sch.cat.ramps": "スロープ",
@@ -185,5 +185,7 @@
  "sch.partial_total": "{total} ({n}/{m}行)",
  "sch.partial_tip": "部分合計: {m}行中{n}行のみ値があります。値なし: {rows}",
  "sch.group_fold": "グループを折りたたむ",
- "sch.group_unfold": "グループを展開する"
+ "sch.group_unfold": "グループを展開する",
+ "sch.f.empty_zero": "ゼロとして計算、値がない列: {cols}",
+ "sch.f.empty_note": "空の値をゼロとして計算したセル: {n}"
 }

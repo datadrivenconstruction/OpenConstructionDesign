@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Move o rascunho para a pasta _archive junto ao projeto. Nada é eliminado.",
  "ai.kept.discarded": "O rascunho guardado foi movido para a pasta _archive junto ao projeto.",
  "ai.kept.merge_opened": "O rascunho guardado está aberto na janela de fusão: verifique-o aí e aplique-o num só passo de anulação.",
- "ai.kept.not_applied": "Não foi aplicado antes de o projeto ser fechado.",
+ "ai.kept.not_applied": "Não foi aplicado antes de o projeto ser fechado. Pergunte novamente.",
  "ai.kept.request": "Pedido: {text}",
  "ai.kept.stopped": "O seu turno parou em {what}.",
  "ai.kept.title": "Um rascunho de uma sessão anterior foi guardado com o projeto: {items} itens, {elements} alterações. {why}",

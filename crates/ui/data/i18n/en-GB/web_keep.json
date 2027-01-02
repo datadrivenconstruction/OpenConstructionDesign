@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Your work is still here",
- "web_keep.body": "This browser kept your unsaved work of {time}. It stayed on this computer and was sent nowhere.",
+ "web_keep.body": "This browser kept your work of {time}. It stayed on this computer and was sent nowhere. If you already have it in a file, choose \"{discard}\" and it will not be offered again.",
  "web_keep.open": "Open",
  "web_keep.discard": "Discard",
  "web_keep.full": "No room in the browser for a copy of your work. Save the file.",
  "web_keep.refused": "This browser keeps no copy of your work (private window or blocked storage). Save the file.",
  "web_keep.damaged": "The kept copy could not be opened.",
- "web_keep.newer": "This copy was written by a newer version. It is kept. Reload the page to open it."
+ "web_keep.damaged_next": "The kept copy could not be opened. Open an earlier saved copy.",
+ "web_keep.newer": "This copy was written by a newer version. It is kept. Reload the page to open it.",
+ "web_keep.raw": "The copy of {time} is damaged. Download it if you want to keep it.",
+ "web_keep.sure": "Delete this copy for good? It cannot be brought back.",
+ "web_keep.gone": "The browser was full. To make room, copies of work you had already downloaded were removed: {time}.",
+ "web_keep.aged": "The copy of {time} was written by a newer version and is more than 30 days old. Reload the page to open it, or download it.",
+ "web_keep.limit": "If you leave it here, it will be deleted after 30 more days."
 }

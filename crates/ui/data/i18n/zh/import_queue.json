@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "排队等待正在运行的任务：{n}",
- "import_queue.queue_full": "队列已满，{n} 个文件未添加",
+ "import_queue.queue_full": "队列已满，{n} 个文件未添加。这些导入完成后再添加其余文件。",
  "import_queue.changed": "{name} 在创建此项目后已被更新。已打开上一个项目。",
  "import_queue.import_again": "重新导入",
  "import_queue.kept": "已保留完成的导入",

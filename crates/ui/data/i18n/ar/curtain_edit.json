@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "تباعد متساوٍ",
  "curtain_edit.cwe.line_v": "إضافة خط رأسي",
  "curtain_edit.cwe.line_h": "إضافة خط أفقي",
+ "curtain_edit.cwe.locked": "الخط مقفل، افتح القفل لتحريكه",
  "curtain_edit.cwe.line_hint": "انقر لوحًا لإضافة خط، وانقر خطًا لحذفه",
  "curtain_edit.cwe.segment": "القطعة: {dir} الخط {line} · {idx}",
  "curtain_edit.cwe.dir.v": "رأسي",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "لا توجد قطعة {seg}",
  "curtain_edit.cwe.grid_line": "خط الشبكة عند {at} خارج الجدار أو يكرر خطاً آخر",
  "curtain_edit.cwe.line_border": "الخط {line} حدّي أو غير موجود",
- "curtain_edit.cwe.line_move": "لا يمكن نقل الخط {line} إلى {at}",
+ "curtain_edit.cwe.line_move": "لا يمكن نقل الخط {line} إلى {at}. اختر موضعاً بين الخطين المجاورين.",
  "curtain_edit.cwe.tilt": "يجب أن يكون الميل ضمن ±60°",
- "curtain_edit.cwe.border_remove": "لا يمكن حذف قطع الحافة",
+ "curtain_edit.cwe.border_remove": "لا يمكن حذف قطع الحافة. اختر مقطعاً داخلياً.",
  "curtain_edit.cwe.segment_present": "القطعة {seg} موجودة بالفعل",
  "curtain_edit.cwe.no_line": "لا يوجد خط {line}",
  "curtain_edit.cwe.not_adjacent": "الخلايا غير متجاورة",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "يجب أن يصل لوح الباب إلى أسفل الجدار",
  "curtain_edit.cw.frame_material": "مادة الإطار",
  "curtain_edit.cw.frame_default": "الافتراضي (ألومنيوم)",
- "curtain_edit.cw.frame_material_hint": "مادة القوائم والإطار؛ الافتراضي ألومنيوم"
+ "curtain_edit.cw.frame_material_hint": "مادة القوائم والإطار؛ الافتراضي ألومنيوم",
+ "curtain_edit.cw.regrid": "استُبدلت خطوط الشبكة المعدلة يدويًا ({what})؛ التعديلات اليدوية المحذوفة: {n}"
 }

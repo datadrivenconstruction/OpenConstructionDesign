@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI-agenttilgang",
+ "cmd.ai.mcp_settings": "Koble til AI-agent",
  "mcp.bar.agent": "AI-agent {name} · {n} batcher",
  "mcp.bar.auto": "Bruk i utkast uten å spørre",
  "mcp.bar.confirm": "Spør også i utkast",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Av",
  "mcp.set.state_on": "Lytter på {addr}",
  "mcp.set.state_starting": "Starter",
- "mcp.set.title": "AI-agenttilgang",
+ "mcp.set.title": "Koble til AI-agent",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Slå på for å få et token",
  "mcp.set.status": "Status",
  "mcp.set.access": "Tilgang",
  "mcp.set.config": "Oppsett",
- "mcp.set.policy": "Bruk"
+ "mcp.set.policy": "Bruk",
+ "start.connect_sub": "La AI-agenten din lage utkast i denne modellen"
 }

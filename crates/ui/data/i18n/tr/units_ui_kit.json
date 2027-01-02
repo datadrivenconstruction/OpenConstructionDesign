@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Uzunluk değil: eski değer korundu. İsteğe bağlı birimle sayı girin, örneğin 2500 veya 8'-2\"",
+ "units.err.tiny": "{v} çok küçük. İstediğiniz buysa sayıdan sonra birimi yazın ({a} veya {b})",
+ "units.err.two_readings": "İki türlü okunabilir: nokta {a} veya uzunluk {b}. Koordinatların arasına ; yazın",
  "ui.scale.set": "Arayüz ölçeği: {pct}%",
  "cmd.ui.scale_up": "Arayüz ölçeğini büyüt",
  "cmd.ui.scale_down": "Arayüz ölçeğini küçült"

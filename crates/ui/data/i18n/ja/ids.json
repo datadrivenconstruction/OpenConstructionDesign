@@ -120,6 +120,10 @@
  "ids.unknown": "未チェック（不明なファセット）: {what}",
  "ids.unnamed": "名前のない仕様",
  "ids.why.missing": "欠落: {facet}",
+ "ids.why.on_parts": "{facet}: 要素の部品にのみ記載 ({found})",
+ "ids.why.unread": "{facet}: 未確認。この要素を IFC に書き出せませんでした",
+ "ids.unread": "数量は未確認です。次の部分を IFC に書き出せませんでした: {what}",
+ "ids.page_waits": "この処理の間はページが止まり、その後自動で再開します。",
  "ids.why.prohibited": "許可されていません: {facet}（検出値: {found}）",
  "ids.why.wrong": "{facet} が必要、検出値: {found}"
 }

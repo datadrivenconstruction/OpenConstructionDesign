@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Ezek a módosítások régebbiek a fájlnál: azt utánuk mentették. Visszaállításkor külön másolatként nyílnak meg, a fájl változatlan marad.",
  "recover.untitled_note": "Ez a projekt soha nem lett mentve",
- "recover.file_missing": "A projektfájl nem található",
+ "recover.file_missing": "A projektfájl nem található. Válasszon másik másolatot, vagy nyissa meg a fájlt a lemezről.",
  "recover.banner": "Egy korábbi munkamenetből mentetlen munka maradt: {name}",
  "recover.banner_review": "Áttekintés",
  "recover.later_archived": "Halasztva {n} alkalommal: a pillanatképek az archívumba kerültek"

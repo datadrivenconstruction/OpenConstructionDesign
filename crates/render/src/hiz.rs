@@ -32,6 +32,8 @@ pub struct Key {
     pub cats: [[f32; 4]; 4],
     pub style: f32,
     pub scene: u64,
+    /// Tag of the marked set or the timeline (`AnimState::tag`): what turns pale stops hiding.
+    pub reveal: u32,
 }
 
 pub struct HizCapture {
@@ -294,6 +296,7 @@ mod tests {
             cats: [[1.0; 4]; 4],
             style: 0.0,
             scene: 1,
+            reveal: 0,
         };
         let next = Key { scene: 2, ..k };
         assert!(!may_capture(None, &k), "first frame has no previous depth");
@@ -305,6 +308,8 @@ mod tests {
         let mut hidden = k;
         hidden.cats[0][1] = 0.0;
         assert!(!may_capture(Some(&k), &hidden), "a hidden category too");
+        let marked = Key { reveal: 1 << 24, ..k };
+        assert!(!may_capture(Some(&k), &marked), "a wall that turned pale too");
     }
 
     #[test]

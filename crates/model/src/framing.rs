@@ -554,7 +554,7 @@ pub(crate) fn mpart(
     let mut p = Part::new(kind, id, level, role, mat);
     p.part = k;
     p.length = q.length;
-    p.volume = q.volume;
+    p.volume = q.volume * ddc_geom::steel::rolled::fillet_factor(&m.shape);
     p.area = q.surface;
     p.size = [q.length, w, h];
     p.prisms.extend(bar_prism(m, &mesh, &plan));
@@ -922,6 +922,13 @@ impl Model {
             }
         }
         Ok(best.map(|b| b.1))
+    }
+
+    /// World ends of the axis of the member `a` is on: a column from bottom to top.
+    pub fn anchor_axis(&self, a: &Anchor) -> Result<Option<(V3, V3)>, Error> {
+        let built = self.struct_build()?;
+        let host = built.members.iter().find(|b| b.kind == a.host.text() && b.id == a.id);
+        Ok(host.and_then(|b| b.m.axis_ends()))
     }
 
     pub fn add_truss(&mut self, s: &TrussSpec) -> Result<i64, Error> {

@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Dosya yolu",
- "dlg.imp.unsupported": ".{ext} dosyaları içe aktarılamaz",
+ "dlg.imp.unsupported": ".{ext} dosyaları içe aktarılamaz. Desteklenenler: {list}. Dosyayı bunlardan biriyle kaydedin.",
  "dlg.imp.module_missing": "{label} dosyalarını açmak için modülünü yükleyin",
  "dlg.imp.module_untrusted": "{label} modülü yüklü, ancak imzası doğrulanmadı",
  "dlg.imp.ready": "Hazır",

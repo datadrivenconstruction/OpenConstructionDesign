@@ -179,6 +179,8 @@ pub(super) struct Bodies {
     spline_axes: HashMap<i64, FootAxis>,
     /// The exact row of every brace as `DDC_Member` fields.
     braces: HashMap<i64, Vec<(&'static str, String)>>,
+    /// Outline of every raft, and its thickness where that is constant.
+    rafts: HashMap<i64, (Vec<ddc_geom::V3>, Option<f64>)>,
 }
 
 pub(super) fn load(model: &Model) -> Result<Bodies, String> {
@@ -197,6 +199,12 @@ pub(super) fn load(model: &Model) -> Result<Bodies, String> {
                 let row = vec![("Kind", field("brace")), ("Type", field(name)), ("Shape", field(&shape.text())), ("Material", field(mat)), ("Spec", field(&spec))];
                 b.braces.insert(p.id, row);
             }
+        }
+        if p.kind == "raft" {
+            let sp = model.raft(p.id).map_err(|e| e.to_string())?;
+            let ring: Vec<ddc_geom::V3> = sp.ring.iter().map(|q| ddc_geom::v3(q.0, q.1, 0.0)).collect();
+            let thickened = sp.edge_width > 0.0 && sp.edge_depth > 0.0;
+            b.rafts.insert(p.id, (ring, (!thickened).then_some(sp.thickness)));
         }
         if p.kind == "strip_footing" && !b.axes.contains_key(&p.id) && !b.spline_of.contains_key(&p.id) {
             match model.strip_footing_axis(p.id).map_err(|e| e.to_string())? {
@@ -404,8 +412,14 @@ pub(super) fn export(
                     q.push(("CrossSectionArea", 1, wid * hgt));
                 }
                 "raft" => {
-                    if hgt > 0.0 {
-                        q.push(("Depth", 0, hgt));
+                    let (ring, thickness) = bodies.rafts.get(&id).map_or((&[][..], None), |r| (&r.0[..], r.1));
+                    let sides = super::rect_sides(ring);
+                    if let (None, Some(near)) = (sides, super::near_rect(ring)) {
+                        c.near_rects.insert(("raft".to_string(), id), near);
+                    }
+                    q.extend(thickness.map(|t| ("Width", 0, t)));
+                    if let Some((long, short)) = sides {
+                        q.extend([("Length", 0, long), ("Depth", 0, short)]);
                     }
                     q.push(("Perimeter", 0, p.length));
                     q.push(("GrossArea", 1, p.area));
@@ -607,6 +621,167 @@ mod tests {
         // stepped footing volume 1.8²·0.3 + 1.0²·0.3
         let v = format!("{:?}", 1.8 * 1.8 * 0.3 + 0.3);
         assert!(t.contains(&v[..5]), "{v}");
+    }
+
+    const PLATE: [(f64, f64); 4] = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    const ANGLE: [(f64, f64); 6] = [(0.0, 0.0), (6.0, 0.0), (6.0, 2.0), (2.0, 2.0), (2.0, 4.0), (0.0, 4.0)];
+
+    /// A raft 0.3 m thick, `edge` more under its rim, turned in plan.
+    fn raft_file(ring: &[(f64, f64)], degrees: f64, edge: f64) -> String {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let (s, c) = degrees.to_radians().sin_cos();
+        m.add_raft(&RaftSpec {
+            level,
+            ring: ring.iter().map(|&(x, y)| (x * c - y * s, x * s + y * c)).collect(),
+            thickness: 0.3,
+            edge_width: if edge > 0.0 { 0.5 } else { 0.0 },
+            edge_depth: edge,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+        let t = export_ifc(&m).unwrap();
+        check_step(&t).unwrap();
+        t
+    }
+
+    fn slab_set(t: &str) -> Vec<&str> {
+        t.lines().filter(|l| l.contains("'Qto_SlabBaseQuantities'")).collect()
+    }
+
+    /// Instance ids listed at the end of a quantity set.
+    fn listed(set: &str) -> Vec<&str> {
+        let from = set.rfind("(#").expect("a list") + 1;
+        set[from..].trim_end_matches([')', ';', '\r']).split(',').collect()
+    }
+
+    /// Width, Length and Depth in the slab quantities of the file.
+    fn sizes(t: &str) -> [Option<f64>; 3] {
+        let mut out = [None; 3];
+        for id in slab_set(t).into_iter().flat_map(listed) {
+            let a = args(t, id);
+            if let Some(k) = ["'Width'", "'Length'", "'Depth'"].iter().position(|n| *n == a[0]) {
+                assert!(out[k].is_none(), "{} is written twice", a[0]);
+                out[k] = Some(a[3].parse().unwrap());
+            }
+        }
+        out
+    }
+
+    fn near(got: [Option<f64>; 3], want: [Option<f64>; 3], what: &str) {
+        let same = got.iter().zip(&want).all(|(g, w)| match (g, w) {
+            (Some(g), Some(w)) => (g - w).abs() < 1e-6,
+            (g, w) => g.is_none() && w.is_none(),
+        });
+        assert!(same, "{what}: {got:?} against {want:?}");
+    }
+
+    /// In the slab quantities Width is the constant thickness, Length and Depth are the sides of
+    /// a rectangle, however the raft is turned.
+    #[test]
+    fn a_raft_states_its_thickness_as_width_and_its_sides_as_length_and_depth() {
+        for degrees in [0.0, 30.0, 90.0] {
+            for (ring, edge, want) in [
+                (&PLATE[..], 0.0, [Some(0.3), Some(6.0), Some(4.0)]),
+                (&PLATE[..], 0.2, [None, Some(6.0), Some(4.0)]),
+                (&ANGLE[..], 0.0, [Some(0.3), None, None]),
+                (&ANGLE[..], 0.2, [None, None, None]),
+            ] {
+                let what = format!("{} points, edge {edge}, at {degrees}", ring.len());
+                near(sizes(&raft_file(ring, degrees, edge)), want, &what);
+            }
+        }
+    }
+
+    /// The same file as an earlier version wrote it: the full thickness as Depth, no other size.
+    fn earlier(now: &str, full: f64) -> String {
+        let set = slab_set(now)[0];
+        let of = |id: &str| args(now, id);
+        let sized = |id: &str| matches!(of(id)[0].as_str(), "'Width'" | "'Length'" | "'Depth'");
+        let (gone, kept): (Vec<&str>, Vec<&str>) = listed(set).into_iter().partition(|id| sized(id));
+        let unit = of(kept.iter().find(|id| of(id)[0] == "'Perimeter'").expect("the perimeter"))[2].clone();
+        let old = format!("{}(#9999999,{}));", &set[..set.rfind("(#").unwrap()], kept.join(","));
+        let mut out = vec![];
+        for l in now.lines() {
+            if l == set {
+                out.push(format!("#9999999=IFCQUANTITYLENGTH('Depth',$,{unit},{full:?},$);"));
+                out.push(old.clone());
+            } else if !gone.iter().any(|id| l.starts_with(&format!("{id}="))) {
+                out.push(l.to_string());
+            }
+        }
+        out.join("\n") + "\n"
+    }
+
+    /// Read before and after a new export, a file with the thickness as Depth is no conflict; the
+    /// thickness comes back as Width where it is constant and never again as Depth.
+    #[test]
+    fn a_raft_of_an_earlier_file_is_no_conflict() {
+        use crate::ifc::import::import_ifc;
+        for (ring, edge) in [(&PLATE[..], 0.0), (&PLATE[..], 0.2), (&ANGLE[..], 0.0), (&ANGLE[..], 0.2)] {
+            let now = raft_file(ring, 30.0, edge);
+            let full = 0.3 + edge;
+            let before = earlier(&now, full);
+            near(sizes(&before), [None, None, Some(full)], "the earlier file");
+            let width = (edge == 0.0).then_some(0.3);
+            let mut d = Model::open(":memory:").unwrap();
+            for (t, new) in [(&before, false), (&now, true), (&before, false)] {
+                let what = format!("{} points, edge {edge}, new {new}", ring.len());
+                let r = import_ifc(&mut d, t.as_bytes()).unwrap();
+                assert_eq!(r.conflicts, 0, "{what}: {r:?}");
+                let got = sizes(&export_ifc(&d).unwrap());
+                if new {
+                    near(got, sizes(&now), &what);
+                }
+                near([got[0], None, None], [width, None, None], &what);
+                assert!(got[2].is_none_or(|x| (x - 4.0).abs() < 1e-6), "{what}: {got:?}");
+            }
+        }
+    }
+
+    /// The thickness another program states as Depth is not lost: rounded values that still give
+    /// the volume make it the Width, and one that does not fit the volume stays as it was said.
+    /// Only on a raft of our own is it the depth of a thickened edge, and only on an IfcSlab a
+    /// thickness.
+    #[test]
+    fn a_rounded_thickness_of_another_program_is_not_lost() {
+        let ours = earlier(&raft_file(&ANGLE, 30.0, 0.2), 0.5);
+        let line = |t: &str, has: &str| t.lines().find(|l| l.contains(has)).expect("the line").to_string();
+        let raft = args(&ours, line(&ours, "=IFCSLAB(").split('=').next().unwrap())[2].clone();
+        assert!(raft.starts_with("'Raft "), "{raft}");
+        let file = |name: &str, class: &str, depth: &str| {
+            let mut t = ours.clone();
+            let slab = line(&t, "=IFCSLAB(");
+            let mut said = slab.replace(&raft, name);
+            if class != "IFCSLAB" {
+                said = said.replace("=IFCSLAB(", &format!("={class}(")).replace(".BASESLAB.", ".NOTDEFINED.");
+            }
+            t = t.replace(&slab, &said);
+            for (q, v) in [("'Depth'", depth), ("'GrossArea'", "23.457"), ("'GrossVolume'", "5.864"), ("'NetVolume'", "5.864")] {
+                let l = line(&t, &format!("({q}"));
+                let mut a: Vec<&str> = l.split(',').collect();
+                a[3] = v;
+                t = t.replace(&l, &a.join(","));
+            }
+            t
+        };
+        for (name, class, depth, want) in [
+            ("'Slab A'", "IFCSLAB", "0.25", [Some(0.25), None, None]),
+            ("'Slab A'", "IFCSLAB", "0.3", [None, None, Some(0.3)]),
+            ("'Slab A'", "IFCSLAB", "0.2", [None, None, Some(0.2)]),
+            (raft.as_str(), "IFCSLAB", "0.3", [None, None, None]),
+            ("'Plate A'", "IFCPLATE", "0.25", [None, None, Some(0.25)]),
+        ] {
+            let mut d = Model::open(":memory:").unwrap();
+            crate::ifc::import::import_ifc(&mut d, file(name, class, depth).as_bytes()).unwrap();
+            near(sizes(&export_ifc(&d).unwrap()), want, &format!("{name} {class} {depth}"));
+        }
+        // the name alone does not make it ours
+        let foreign = file(&raft, "IFCSLAB", "0.3").replace(crate::ifc::step::SOFTWARE, "Another program");
+        let mut d = Model::open(":memory:").unwrap();
+        crate::ifc::import::import_ifc(&mut d, foreign.as_bytes()).unwrap();
+        near(sizes(&export_ifc(&d).unwrap()), [None, None, Some(0.3)], "a raft of another program");
     }
 
     #[test]

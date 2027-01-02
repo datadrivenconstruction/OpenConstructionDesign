@@ -19,5 +19,7 @@
  "requant.recalc": "Ponovno izračunaj",
  "requant.moved": "Pomaknuti elementi: {n}",
  "requant.old.curtain": "Zavjesni zidovi već prikazuju nove vrijednosti; „Ponovno izračunaj“ pokazuje što se promijenilo.",
+ "requant.old.steel": "Čelični elementi već prikazuju težine iz tablica profila.",
+ "requant.old.steel_kept": "Težine čelika nisu ponovno izračunate i još su iz starije verzije.",
  "requant.totals": "Zbrojevi prije i poslije"
 }

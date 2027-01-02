@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Nicht verschoben, eine Öffnung oder eine gezeichnete Oberkante würde nicht passen: {walls}",
  "boundary_link.follow.columns": "Mit der Decke verschobene Stützen: {n}",
  "boundary_link.follow.columns_kept": "Nicht verschoben, es bliebe keine Stützenhöhe: {columns}",
- "boundary_link.follow.blocked": "Decke {slab} kann Wand {wall} nicht folgen: der Umriss wäre ungültig"
+ "boundary_link.follow.blocked": "Decke {slab} kann Wand {wall} nicht folgen: der Umriss wäre ungültig",
+ "boundary_link.follow.grouped": "Nicht verschoben, Teil einer Gruppe: {items}"
 }

@@ -196,6 +196,23 @@ impl Issue {
         }
     }
 
+    /// What to issue to, kept for the next issue.
+    pub(super) fn target(&self, project: u64) -> (u64, u8, Option<i64>) {
+        (project, self.scope, self.set)
+    }
+
+    /// [`Issue::new`] aimed as the last time: a second issue goes where the first one did.
+    pub(super) fn opened(ed: &Editor, active: Option<i64>, last: Option<(u64, u8, Option<i64>)>) -> Self {
+        let mut i = Issue::new(ed, active);
+        // a target of another project would issue onto whatever has its set id here
+        let last = last.filter(|l| l.0 == ed.project_id() && (l.1 != 0 || active.is_some()));
+        if let Some((_, scope, set)) = last {
+            let sets = ed.model.sheet_sets().unwrap_or_default();
+            (i.scope, i.set) = (scope, set.filter(|id| sets.iter().any(|s| s.0 == *id)));
+        }
+        i
+    }
+
     fn ids(&self, ed: &Editor) -> Vec<i64> {
         match self.scope {
             0 => active().into_iter().collect(),
@@ -280,7 +297,7 @@ pub(super) fn issue_window(
             i.scope = scopes[at].0;
         }
         if i.scope == 2 {
-            if i.set.is_none() {
+            if !sets.iter().any(|s| Some(s.0) == i.set) {
                 i.set = sets.first().map(|s| s.0);
             }
             let names: Vec<&str> = sets.iter().map(|s| s.1.as_str()).collect();
@@ -405,6 +422,29 @@ mod tests {
         assert!(revs(&ed, c).is_empty());
         ed.undo();
         assert!(revs(&ed, a).is_empty() && revs(&ed, b).is_empty());
+    }
+
+    #[test]
+    fn a_second_issue_is_aimed_as_the_first() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let a = ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap();
+        let mut i = Issue::new(&ed, Some(a));
+        let here = ed.project_id();
+        assert_eq!(i.target(here), (here, 0, None));
+        i.scope = 1;
+        assert_eq!(Issue::opened(&ed, Some(a), Some(i.target(here))).scope, 1);
+        assert_eq!(Issue::opened(&ed, None, Some((here, 0, None))).scope, 1, "no sheet is open");
+    }
+
+    #[test]
+    fn an_issue_target_that_is_gone_is_not_kept() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let a = ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap();
+        let here = ed.project_id();
+        let gone = Issue::opened(&ed, Some(a), Some((here, 2, Some(999))));
+        assert_eq!((gone.scope, gone.set), (2, None));
+        let other = Issue::opened(&ed, Some(a), Some((here + 1, 1, None)));
+        assert_eq!((other.scope, other.set), (0, None));
     }
 
     #[test]

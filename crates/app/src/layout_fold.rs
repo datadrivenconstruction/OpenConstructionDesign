@@ -287,6 +287,37 @@ fn each_surface_folds(lang: Lang) {
     }
 }
 
+/// The clean screen is the model alone: no tabs, no view bar; the way out goes while the pointer
+/// rests and is back when it moves.
+#[test]
+fn the_clean_screen_shows_the_model_alone() {
+    let mut a = open_app(Lang::En);
+    a.view3d = true;
+    let mut r = Run::new(SCREENS[1]);
+    let p = r.settle(&mut a);
+    let tab = a.sh.cat.t("tabs.view3d");
+    let has = |p: &Probe, label: &str| p.controls.iter().any(|c| c.label == label);
+    assert!(has(&p, &tab), "no tab {tab:?} to begin with");
+    let bar = a.sh.cat.t("v3d.views");
+    assert!(has(&p, &bar), "no view bar to begin with");
+    assert!(a.run(fold::CMD_CLEAN));
+    let p = r.settle(&mut a);
+    let exit = a.sh.cat.t("layout_fold.clean.exit");
+    assert!(has_button(&p, &exit) && !has(&p, &tab), "the tabs stayed");
+    assert!(!has(&p, &bar), "the view bar stayed");
+    let (view, all) = (a.view.frame_rect().expect("a 3D view"), r.rect());
+    assert!((view.min - all.min).length() < 1.0 && (view.max - all.max).length() < 1.0, "{view:?}");
+    a.chrome.fold.clean_moved = Some(-100.0);
+    let p = r.frame(&mut a, vec![]);
+    assert!(!has_button(&p, &exit), "the way out stays over the model");
+    r.frame(&mut a, vec![egui::Event::PointerMoved(all.center())]);
+    let p = r.frame(&mut a, vec![]);
+    assert!(has_button(&p, &exit), "no way back for the mouse");
+    assert!(a.run(fold::CMD_CLEAN));
+    let p = r.settle(&mut a);
+    assert!(has(&p, &tab) && has(&p, &bar));
+}
+
 #[test]
 fn each_surface_folds_en() {
     each_surface_folds(Lang::En);
@@ -318,6 +349,28 @@ fn the_default_layout_of_a_new_profile_on_a_laptop_screen() {
             let v = canvas(&a);
             let share = v.width() * v.height() / (sr.width() * sr.height());
             assert!(share > 0.55, "{tag}: canvas {share:.3} {v:?}");
+        }
+    }
+}
+
+/// Half of a laptop screen, and the whole of one at 150 %: both docks are rails, nothing leaves the
+/// window and the drawing keeps its place.
+#[test]
+fn a_laptop_screen_in_half_and_enlarged_keeps_every_control() {
+    for lang in [Lang::En, Lang::De] {
+        for screen in [(683.0, 688.0), (911.0, 432.0)] {
+            let mut r = Run::new(screen);
+            let sr = r.rect();
+            let mut a = app_in(lang);
+            a.sh.theme.reduced_motion = true;
+            r.frame(&mut a, vec![]);
+            r.frame(&mut a, vec![]);
+            let p = r.frame(&mut a, vec![]);
+            let tag = format!("{lang:?} {screen:?}");
+            assert_whole(&tag, &a, &p, sr);
+            let v = canvas(&a);
+            let share = v.width() * v.height() / (sr.width() * sr.height());
+            assert!(share > 0.3, "{tag}: canvas {share:.3} {v:?}");
         }
     }
 }

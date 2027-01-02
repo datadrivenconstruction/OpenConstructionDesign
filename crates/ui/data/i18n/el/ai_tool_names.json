@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Προετοιμασία αλλαγής κανόνα",
  "ai.tool.set_value_source": "Ορισμός πηγής τιμής",
  "ai.tool.set_view_crop": "Ορισμός περικοπής προβολής",
+ "ai.tool.list_hidden": "Έλεγχος του τι αποκρύπτει η προβολή",
+ "ai.tool.set_view_hidden": "Απόκρυψη στοιχείων σε προβολή",
  "ai.tool.set_view_visibility": "Ορισμός ορατότητας προβολής",
  "ai.tool.site_context": "Εξέταση του περιβάλλοντος οικοπέδου",
  "ai.tool.size_foundations": "Διαστασιολόγηση των θεμελίων",

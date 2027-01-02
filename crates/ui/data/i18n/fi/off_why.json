@@ -26,5 +26,7 @@
  "off_why.in_use": "Se on käytössä",
  "off_why.unsaved": "Tallenna ensin",
  "off_why.read_end": "Lue teksti ensin loppuun",
- "off_why.read_width": "Levennä ikkunaa nähdäksesi koko tekstin"
+ "off_why.read_width": "Levennä ikkunaa nähdäksesi koko tekstin",
+ "off_why.no_sheet": "Avaa ensin arkki",
+ "off_why.no_set": "Arkkisarjaa ei vielä ole"
 }

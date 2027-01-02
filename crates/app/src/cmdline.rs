@@ -225,7 +225,8 @@ pub fn feed(ed: &mut Editor, f: &Feed) {
             ed.handle(Event::Click(p));
         }
         Feed::Typed(s) => {
-            ed.wall_draft_mut().input.clear();
+            ed.drop_side();
+            ed.wall_draft_mut().clear_typed();
             for c in s.chars() {
                 ed.handle(Event::Char(c));
             }

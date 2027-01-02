@@ -12,7 +12,7 @@ use crate::isolate::Vis;
 use crate::selection::{self, CATEGORIES};
 use ddc_geom::V2;
 use egui::{self, RichText};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -88,6 +88,8 @@ type HoverKey = (
 
 thread_local! {
     static HOVER: RefCell<Option<(HoverKey, Option<Sel>)>> = const { RefCell::new(None) };
+    /// The wall of a lower level the last click named, with the level the plan showed.
+    static NAMED: Cell<Option<(i64, i64)>> = const { Cell::new(None) };
 }
 
 /// [`hover_at`] for a frame loop: recomputed when the cursor, the model, the view's
@@ -127,15 +129,61 @@ pub fn hover_cached(ed: &Editor, vis: &Vis, p: V2) -> Option<Sel> {
     s
 }
 
-/// A plan click that sees the view's visibility, as hover does.
-pub fn click(ed: &mut Editor, vis: &Vis, p: V2) {
+/// A plan click that sees the view's visibility, as hover does. Only a click without modifier
+/// keys (`plain`) names or opens the level of a wall from below.
+pub fn click(ed: &mut Editor, vis: &Vis, p: V2, plain: bool) {
     ed.pick_filter.vis = vis.any().then(|| Arc::new(vis.clone()));
     let skipped = skipped_at(ed, p);
+    let below = if plain { lower_wall_at(ed, p) } else { None };
     ed.handle(crate::wall_tool::Event::Click(p));
     ed.pick_filter.vis = None;
+    let named = NAMED.take();
+    if let Some((wall, level, name)) = below.filter(|_| ed.selection.iter().all(|s| by_area(selection::category(ed, *s)))) {
+        if ed.mark_double {
+            // a double click edits what lies there: the level opens with a click of its own
+            NAMED.set(named);
+        } else if named == Some((wall, ed.level)) {
+            ed.set_level(level);
+            if ed.level == level {
+                ed.selection = vec![Sel::Wall(wall)];
+            }
+        } else {
+            NAMED.set(Some((wall, ed.level)));
+            ed.say(crate::status::Severity::Info, crate::tr("cmd_noeffect.wall_of_level", &[("level", &name)]));
+        }
+        return;
+    }
     if let Some(key) = skipped.filter(|_| ed.selection.is_empty()) {
         ed.say(crate::status::Severity::Refusal, crate::tr(key, &[]));
     }
+}
+
+/// Picked by area: a click on empty floor inside them means nothing.
+fn by_area(cat: &str) -> bool {
+    matches!(cat, "floor" | "room" | "roof")
+}
+
+/// The wall of a lower level drawn at `p` as the plan's cut goes through it, with the id and the
+/// name of its level; None while a tool takes the click.
+fn lower_wall_at(ed: &Editor, p: V2) -> Option<(i64, i64, String)> {
+    let busy = ed.tool_armed() || ed.opening_mode || ed.sketch.is_some() || crate::interact::sessions::owns_selection(ed);
+    if busy || ed.wall_mode() != crate::wall_tool::Mode::Select {
+        return None;
+    }
+    let cut = ed.model.plan_view_range(ed.level).cut;
+    let wall = ed.model.walls_through(ed.level, cut).ok()?.into_iter().find_map(|pr| match pr {
+        ddc_model::ViewPrim::Cut { wall, ring, .. } => {
+            let ring: Vec<V2> = ring.into_iter().map(|q| ddc_geom::v2(q.0, q.1)).collect();
+            crate::mass_tools::inside_rings(&[ring], p).then_some(wall)
+        }
+        _ => None,
+    })?;
+    if !ed.pick_filter.allows(ed, Sel::Wall(wall)) {
+        return None;
+    }
+    let sql = "SELECT l.id, l.name FROM wall w JOIN level l ON l.id=w.level WHERE w.id=?1";
+    let (level, name) = ed.model.sql().query_row(sql, [wall], |r| Ok((r.get(0)?, r.get(1)?))).ok()?;
+    Some((wall, level, name))
 }
 
 /// Why a select click at `p` passes over the visible element under it: the status bar filter.
@@ -150,12 +198,16 @@ fn skipped_at(ed: &Editor, p: V2) -> Option<&'static str> {
         return None;
     }
     let s = ed.pick_at(p, &|s| f.vis.as_ref().is_none_or(|v| v.visible(ed, s)))?;
+    why_skipped(ed, s)
+}
+
+/// The words for a click the filter or the pin switch passed over `s`; none for areas.
+pub(crate) fn why_skipped(ed: &Editor, s: Sel) -> Option<&'static str> {
     let cat = selection::category(ed, s);
-    // picked by area: a click on empty floor inside them means nothing
-    if matches!(cat, "floor" | "room" | "roof") {
+    if by_area(cat) {
         return None;
     }
-    Some(if f.off.contains(cat) {
+    Some(if ed.pick_filter.off.contains(cat) {
         "cmd_noeffect.filtered"
     } else {
         "cmd_noeffect.skip_pinned"
@@ -203,6 +255,79 @@ pub fn items_here(ed: &Editor, vis: &Vis, p: V2, r: f64) -> Vec<Here> {
         }
     }
     v.into_iter().map(|s| here_of(ed, s)).collect()
+}
+
+/// The runs that continue what lies under the cursor, for Tab: joined walls, drawn lines joined
+/// end to end, a connected run of services. The unbranched chain comes before the whole set.
+pub fn chains(ed: &Editor, vis: &Vis, under: &[Sel]) -> Vec<Vec<Sel>> {
+    use crate::quick::chain;
+    let ok = |s: Sel| vis.visible(ed, s) && ed.pick_filter.allows(ed, s);
+    let mut out: Vec<Vec<Sel>> = vec![];
+    let mut push = |ids: Vec<i64>, of: fn(i64) -> Sel| {
+        let g: Vec<Sel> = ids.into_iter().map(of).filter(|&s| ok(s)).collect();
+        if g.len() > 1 && out.last().is_none_or(|p| p.len() != g.len() || p[0] != g[0]) {
+            out.push(g);
+        }
+    };
+    if let Some(id) = under.iter().find_map(|s| match s {
+        Sel::Wall(id) => Some(*id),
+        _ => None,
+    }) {
+        let segs = chain::segs(ed);
+        let ix = chain::Index::new(&segs, chain::TOL);
+        push(ix.run(id), Sel::Wall);
+        push(ix.connected(id), Sel::Wall);
+    }
+    if under.iter().any(|s| matches!(s, Sel::Anno(_))) {
+        let segs: Vec<chain::Seg> = ed
+            .model
+            .annos(crate::annot_text::tool_view(ed))
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|a| match a.shape {
+                ddc_model::AnnoShape::Line { pts, closed: false } => {
+                    let (p, q) = (*pts.first()?, *pts.last()?);
+                    let (a_, b) = (ddc_geom::v2(p.0, p.1), ddc_geom::v2(q.0, q.1));
+                    Some(chain::Seg { id: a.id, a: a_, b, half: 0.0, bulge: 0.0 })
+                }
+                _ => None,
+            })
+            .collect();
+        let line = under.iter().find_map(|s| match s {
+            Sel::Anno(id) if segs.iter().any(|g| g.id == *id) => Some(*id),
+            _ => None,
+        });
+        if let Some(id) = line {
+            let ix = chain::Index::new(&segs, chain::TOL);
+            push(ix.run(id), Sel::Anno);
+            push(ix.connected(id), Sel::Anno);
+        }
+    }
+    let run = under.iter().find_map(|s| match s {
+        Sel::Mep(id) => Some(*id),
+        _ => None,
+    });
+    // the network of the run's own system is built only when a run is under the cursor
+    let system = run.and_then(|id| ed.model.mep_run(id).ok()).map(|r| r.system);
+    if let Some((id, net)) = run.zip(system.and_then(|s| ed.model.mep_network(Some(s)).ok())) {
+        let mut got = vec![id];
+        let mut k = 0;
+        while k < got.len() {
+            let at = got[k];
+            for node in net.nodes.iter().filter(|n| n.arms.iter().any(|a| a.0 == at)) {
+                for &(other, _) in &node.arms {
+                    if !got.contains(&other) {
+                        got.push(other);
+                    }
+                }
+            }
+            k += 1;
+        }
+        // a riser leads on to other levels: only the runs of this one are taken
+        got.retain(|&r| ed.model.mep_run(r).is_ok_and(|r| r.level == ed.level));
+        push(got, Sel::Mep);
+    }
+    out
 }
 
 /// Length of a linear item, m; `None` for areas and points.
@@ -318,6 +443,41 @@ pub fn filter_menu(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tab_run_of_a_riser_stays_on_its_level() {
+        use ddc_model::{PipeMaterial, RunSpec, SystemKind};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (l1, z) = (ed.level, ed.elevation);
+        let l2 = ed.model.add_level("Up", z + 3.0).unwrap();
+        let sys = ed.model.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+        let mut run = |level: i64, pts: Vec<(f64, f64, f64)>| {
+            let spec = RunSpec::pipe(sys, level, PipeMaterial::Copper, 15, pts).unwrap();
+            ed.model.add_mep_run(&spec).unwrap()
+        };
+        let a = run(l1, vec![(0.0, 0.0, z + 1.0), (2.0, 0.0, z + 1.0)]);
+        let riser = run(l1, vec![(2.0, 0.0, z + 1.0), (2.0, 0.0, z + 4.0)]);
+        run(l2, vec![(2.0, 0.0, z + 4.0), (4.0, 0.0, z + 4.0)]);
+        ed.reload().unwrap();
+        let got = chains(&ed, &Vis::default(), &[Sel::Mep(a)]);
+        assert_eq!(got, vec![vec![Sel::Mep(a), Sel::Mep(riser)]]);
+    }
+
+    #[test]
+    fn tab_offers_drawn_lines_that_continue_one_another() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let view = ddc_model::AnnoView::Plan(ed.level);
+        let mut line = |a: (f64, f64), b: (f64, f64)| {
+            let shape = ddc_model::AnnoShape::Line { pts: vec![a, b], closed: false };
+            ed.model.add_anno(view, &shape, None, None).unwrap()
+        };
+        let a = line((0.0, 0.0), (2.0, 0.0));
+        let b = line((2.0, 0.0), (2.0, 2.0));
+        let lone = line((5.0, 0.0), (6.0, 0.0));
+        let got = chains(&ed, &Vis::default(), &[Sel::Anno(a)]);
+        assert_eq!(got, vec![vec![Sel::Anno(a), Sel::Anno(b)]]);
+        assert!(chains(&ed, &Vis::default(), &[Sel::Anno(lone)]).is_empty());
+    }
     use crate::edit3d::pick::Cat;
     use crate::modify_tools::tests::walls;
     use crate::wall_tool::{Event, Mode};
@@ -330,7 +490,7 @@ mod tests {
         walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
         ed.set_mode(Mode::Select);
         ed.pick_filter.off.insert("wall");
-        click(&mut ed, &Vis::default(), v2(2.0, 0.0));
+        click(&mut ed, &Vis::default(), v2(2.0, 0.0), true);
         assert_eq!(ed.status.as_deref(), Some(crate::tr("cmd_noeffect.filtered", &[]).as_str()));
     }
 
@@ -356,7 +516,7 @@ mod tests {
 
     fn click_at(ed: &mut Editor, p: V2) -> Option<Sel> {
         ed.selection.clear();
-        click(ed, &Vis::default(), p);
+        click(ed, &Vis::default(), p, true);
         ed.selection.first().copied()
     }
 
@@ -381,7 +541,7 @@ mod tests {
         let p = v2(2.0, 3.0);
         assert_eq!(hover_at(&ed, &vis, p), None);
         ed.selection.clear();
-        click(&mut ed, &vis, p);
+        click(&mut ed, &vis, p, true);
         assert!(ed.selection.is_empty());
         assert!(ed.pick_filter.vis.is_none(), "view visibility lasts one click");
         // pinned with "select pinned" off: skipped by hover and click alike
@@ -393,6 +553,39 @@ mod tests {
         assert_eq!(click_at(&mut ed, p), None);
         ed.pick_filter.skip_pinned = false;
         assert_eq!(click_at(&mut ed, p), Some(Sel::Wall(a)));
+    }
+
+    /// Walls a (y = 0) and b (y = 3) of the scene, a raised to 6 m so the plan at 3.0 cuts it.
+    #[test]
+    fn a_wall_from_below_names_its_level_and_a_second_click_opens_it() {
+        let (mut ed, a, _, _) = scene();
+        let low = ed.level;
+        ed.model.sql().execute("UPDATE wall SET height=6 WHERE id=?1", [a]).unwrap();
+        let up = ed.model.add_level("Upper", 3.0).unwrap();
+        let name: String = ed.model.sql().query_row("SELECT name FROM level WHERE id=?1", [low], |r| r.get(0)).unwrap();
+        ed.reload().unwrap();
+        let said = crate::tr("cmd_noeffect.wall_of_level", &[("level", &name)]);
+        let (on, off) = (v2(3.0, 0.02), v2(3.0, 1.5));
+        ed.set_level(up);
+        assert!(ed.walls.is_empty());
+        assert_eq!((click_at(&mut ed, on), ed.level), (None, up));
+        assert_eq!(ed.status.as_deref(), Some(said.as_str()));
+        // a click elsewhere forgets it: the next one on the wall only names the level again
+        assert_eq!(click_at(&mut ed, off), None);
+        assert_eq!((click_at(&mut ed, on), ed.level), (None, up));
+        assert_eq!((click_at(&mut ed, on), ed.level), (Some(Sel::Wall(a)), low));
+        // the wall of 3 m does not reach the upper plan, a skipped category is not named
+        ed.set_level(up);
+        ed.status = None;
+        assert_eq!((click_at(&mut ed, v2(3.0, 3.0)), ed.status.clone()), (None, None));
+        ed.pick_filter.off.insert("wall");
+        assert_eq!((click_at(&mut ed, on), ed.status.clone()), (None, None));
+        // a wall of the plan itself in the same place is what a click takes
+        ed.pick_filter.off.clear();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        ed.set_mode(Mode::Select);
+        let own = Some(Sel::Wall(ed.walls[0].id));
+        assert_eq!((click_at(&mut ed, on), ed.level), (own, up));
     }
 
     #[test]

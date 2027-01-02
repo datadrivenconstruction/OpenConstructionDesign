@@ -7,5 +7,15 @@
  "sheets.dup.none": "Apri una tavola per duplicarla",
  "sheets.dup.copy": "copia",
  "cmd.view.sheet_duplicate.short": "Duplica con viste",
- "cmd.view.sheet_duplicate_title.short": "Duplica cartiglio"
+ "cmd.view.sheet_duplicate_title.short": "Duplica cartiglio",
+ "sheets.move.to": "Sposta su tavola",
+ "sheets.move.done": "Spostato sulla tavola {number}",
+ "sheets.overlap": "Tavola {number}: non c’è spazio libero, si sovrappone a ciò che c’è",
+ "sheets.split.sheets": "Su nuove tavole",
+ "sheets.rev.also": "Altre tavole con questa revisione, rinominate anch’esse: {n}",
+ "sheets.rev.renamed": "Revisione rinominata su {n} tavole. Annulla se è già stata inviata.",
+ "sheets.rev.left": "Invariate, vi segue una revisione successiva: {sheets}.",
+ "sheets.rev.shared": "Una nuvola su una vista condivisa con {sheets} mantiene la sigla: quella tavola ha con essa una propria revisione.",
+ "sheets.print.markups": "Note aperte",
+ "sheets.print.levels_missing": "Nessuna tavola ha la pianta di: {levels}"
 }

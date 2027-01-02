@@ -68,7 +68,9 @@ pub fn grey_parts_by(def: &str, look: &dyn Fn(&str) -> Result<bool, String>) -> 
 
 fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let name = a["name"].as_str().ok_or("name must be text")?;
-    let text = project_def(&c.ed.model, name)
+    let open = c.unloaded_text(name).is_some();
+    let text = c
+        .current_text(name)
         .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
         .ok_or_else(|| match c.forgotten(name) {
             Some(why) => CmdError::wire(ErrorCode::NotFound, why),
@@ -76,6 +78,9 @@ fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         })?;
     let mut o = Out::new(c.max_chars);
     o.put("name", &json!(name));
+    if open {
+        o.put("open_in_editor_not_loaded", &json!(true));
+    }
     if let Ok(f) = ddc_geom::component::Family::parse(&text) {
         let levels: Vec<J> = f
             .parts_by_level()
@@ -133,14 +138,27 @@ fn family_validate(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     Ok(o.finish().into())
 }
 
+/// The sizes a draft starts with, so the answer can name those the request did not give.
+pub(super) fn sizes_told(text: &str) -> J {
+    const TOLD: usize = 12;
+    let Ok(f) = ddc_geom::component::Family::parse(text) else { return J::Null };
+    json!(super::fam_find::numbers(&f).into_iter().take(TOLD).map(|p| super::fam_find::param_row(&f, p)).collect::<Vec<_>>())
+}
+
 /// The draft goes to the family editor by name; the project changes only on the person's load.
 pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     // refusals of a text come back as the repair loop's report: excerpts, bounded rounds
     let mut book = std::mem::take(&mut c.fam_repair);
     let repair = book.state(cx.actor, web_time::Instant::now());
+    let mut a = match c.patch_base(a, repair.has_text(a["base_family"].as_str())) {
+        Ok(a) => a,
+        Err(why) => {
+            c.fam_repair = book;
+            return Err(why);
+        }
+    };
     let before = (repair.rounds, repair.tokens);
     // the project's precise mode decides, not the caller
-    let mut a = a.clone();
     a["precise"] = json!(c.ed.model.precise_sources());
     let d = repair.draft(&a, &|n| project_def(&c.ed.model, n));
     let (rounds, tokens) = if d.is_ok() { before } else { (repair.rounds, repair.tokens) };
@@ -162,9 +180,18 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         .put("status", &json!(if c.fam_from_agent { "pending_user" } else { "draft" }))
         .put("in_project", &json!(false))
         .put("report", &d.report)
+        .put("sizes", &sizes_told(&d.text))
         .put("repair", &json!({ "rounds_used": rounds, "tokens": tokens }));
     Ok(o.finish().into())
 }
+
+#[cfg(test)]
+#[path = "fam_words_tests.rs"]
+mod words_tests;
+
+#[cfg(test)]
+#[path = "fam_edit_tests.rs"]
+mod edit_tests;
 
 #[cfg(test)]
 mod tests {

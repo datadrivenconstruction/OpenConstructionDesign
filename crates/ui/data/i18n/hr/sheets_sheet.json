@@ -7,5 +7,15 @@
  "sheets.dup.none": "Otvorite list za dupliciranje",
  "sheets.dup.copy": "kopija",
  "cmd.view.sheet_duplicate.short": "Dupliciraj s pogledima",
- "cmd.view.sheet_duplicate_title.short": "Dupliciraj naslovni okvir"
+ "cmd.view.sheet_duplicate_title.short": "Dupliciraj naslovni okvir",
+ "sheets.move.to": "Premjesti na list",
+ "sheets.move.done": "Premješteno na list {number}",
+ "sheets.overlap": "List {number}: nema slobodnog mjesta, preklapa se s postojećim",
+ "sheets.split.sheets": "Na nove listove",
+ "sheets.rev.also": "Ostali listovi s ovom revizijom koji se također preimenuju: {n}",
+ "sheets.rev.renamed": "Revizija preimenovana na {n} listova. Poništite ako je već poslana.",
+ "sheets.rev.left": "Nepromijenjeno, ondje slijedi kasnija revizija: {sheets}.",
+ "sheets.rev.shared": "Oblačić na pogledu zajedničkom s {sheets} zadržava oznaku: taj list pod njom ima vlastitu reviziju.",
+ "sheets.print.markups": "Otvorene napomene",
+ "sheets.print.levels_missing": "Nijedan list nema tlocrt: {levels}"
 }

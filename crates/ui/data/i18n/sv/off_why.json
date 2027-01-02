@@ -26,5 +26,7 @@
  "off_why.in_use": "Den används",
  "off_why.unsaved": "Spara först",
  "off_why.read_end": "Läs först texten till slutet",
- "off_why.read_width": "Gör fönstret bredare för att se hela texten"
+ "off_why.read_width": "Gör fönstret bredare för att se hela texten",
+ "off_why.no_sheet": "Öppna först ett ritningsblad",
+ "off_why.no_set": "Det finns ingen bladuppsättning ännu"
 }

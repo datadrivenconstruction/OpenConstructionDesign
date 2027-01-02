@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::post::{add_pset, Emit, Put};
+use super::post::{add_pset, add_pset_in, Emit, Put};
 use super::schema_guard;
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::schema_spec::IfcSchema;
@@ -366,8 +366,8 @@ pub(super) fn owner_history(e: &mut Emit) -> u32 {
     let person = e.add(
         "IFCPERSON",
         &[
-            text("ddc"),
-            text("ddc"),
+            text(crate::ifc::step::SOFTWARE),
+            text(crate::ifc::step::SOFTWARE),
             NONE.into(),
             NONE.into(),
             NONE.into(),
@@ -380,7 +380,7 @@ pub(super) fn owner_history(e: &mut Emit) -> u32 {
         "IFCORGANIZATION",
         &[
             NONE.into(),
-            text("ddc"),
+            text(crate::ifc::step::SOFTWARE),
             NONE.into(),
             NONE.into(),
             NONE.into(),
@@ -458,19 +458,21 @@ const RIGID: f64 = -1.0;
 /// states a stiffness.
 fn stiffness(a: &mut [Value]) {
     for v in a.iter_mut().skip(1) {
-        let fixed = match v {
+        *v = match v {
             Value::Typed(t, x) if t == "IFCBOOLEAN" => {
-                matches!(x.first(), Some(Value::Enum(c)) if c == "T")
+                let fixed = matches!(x.first(), Some(Value::Enum(c)) if c == "T");
+                Value::Real(if fixed { RIGID } else { 0.0 })
             }
+            // a spring: IFC2X3 takes the bare number
+            Value::Typed(t, x) if t.ends_with("STIFFNESSMEASURE") && !x.is_empty() => x.remove(0),
             _ => continue,
         };
-        *v = Value::Real(if fixed { RIGID } else { 0.0 });
     }
 }
 
 const STIFFNESS_NOTE: &str =
     "IFC2X3 boundary conditions are stiffness numbers: fixed is written as -1 (infinite \
-     stiffness) and free as 0, as IfcBoundaryNodeCondition defines";
+     stiffness) and free as 0, as IfcBoundaryNodeCondition defines; a spring is its stiffness number";
 const AXIS_NOTE: &str =
     "IFC2X3 structural curve members have no axis: it is written to DDC_StructuralMember";
 
@@ -859,7 +861,9 @@ fn georef_psets(f: &StepFile, e: &mut Emit, oh: u32) {
     props.push(("Scale", format!("IFCREAL({})", real(num(7).unwrap_or(1.0)))));
     let Some(Value::Str(guid)) = f.args(site).first() else { return };
     let own = format!("#{oh}");
-    add_pset(e, &own, &format!("pset:ePSet_MapConversion:{guid}"), "ePSet_MapConversion", &props, site);
+    // the numbers are in the map unit, also in a file of another project unit
+    let map_unit = m.get(1).and_then(Value::as_ref).and_then(|c| f.args(c).get(6).and_then(Value::as_ref));
+    add_pset_in(e, &own, &format!("pset:ePSet_MapConversion:{guid}"), "ePSet_MapConversion", &props, map_unit, site);
     if let Some(crs) = m.get(1).and_then(Value::as_ref) {
         let c = f.args(crs);
         let txt = |i: usize| match c.get(i) {

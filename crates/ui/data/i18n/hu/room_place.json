@@ -4,5 +4,13 @@
  "room_place.placed": "Elhelyezett helyiségek: {n}. Olyan területek, amelyekben már volt helyiség: {m}. Kihagyott nyitott hurkok: {k}",
  "room_place.all_had": "Nincs elhelyezés: mind a(z) {m} zárt terület már tartalmaz helyiséget. Kihagyott nyitott hurkok: {k}",
  "room_place.none": "Nincs elhelyezés: a szinten nincsenek zárt falterületek",
- "room_place.none_open": "Nincs elhelyezés: a szinten nincsenek zárt falterületek. Kihagyott nyitott hurkok: {k}"
+ "room_place.none_open": "Nincs elhelyezés: a szinten nincsenek zárt falterületek. Kihagyott nyitott hurkok: {k}",
+ "room_number.along": "Számozás útvonal mentén",
+ "room_number.hint": "Kattintson sorban a helyiségekre, majd nyomjon Entert",
+ "room_number.done": "Megszámozott helyiségek: {n}",
+ "room_number.none": "Az útvonal egyetlen helyiségbe sem lép be",
+ "room_number.first": "Az első számnak számjegyekre kell végződnie, pl. A-01.",
+ "room_number.per_level": "Szintenként egyedi",
+ "room.close_gap": "Rés bezárása",
+ "room.close_gap_tip": "Helyiségelválasztó vonalat húz ide"
 }

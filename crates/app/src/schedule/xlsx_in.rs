@@ -22,6 +22,9 @@ const HEAD_SCAN: usize = 16;
 /// Rows of the hidden key sheet before its Id header (file format keys).
 const KEY_PROJECT: &str = "project";
 const KEY_HEAD: &str = "head";
+/// Marks a key that notes which element held each number ([`KEY_GEN`] rows after the data).
+const KEY_GENS: &str = "gens";
+const KEY_GEN: &str = "gen";
 
 static EMPTY: SheetCell = SheetCell::Empty;
 
@@ -35,10 +38,38 @@ pub fn key_grid(model: &ddc_model::Model, headers: &[String], data: &[Vec<TableC
             TableCell::Text(uid.map(|u| u.to_string()).unwrap_or_default()),
         ],
         vec![TableCell::Text(KEY_HEAD.into()), TableCell::Num(model.change_head() as f64)],
+        vec![TableCell::Text(KEY_GENS.into()), TableCell::Num(1.0)],
         headers.iter().cloned().map(TableCell::Text).collect(),
     ];
     g.extend(data.iter().cloned());
+    for ((table, id), gen) in id_gens(model) {
+        g.push(vec![
+            TableCell::Text(KEY_GEN.into()),
+            TableCell::Text(format!("{table}:{id}")),
+            TableCell::Num(gen as f64),
+        ]);
+    }
     g
+}
+
+/// The numbers that have gone to a later element, with their generation.
+fn id_gens(model: &ddc_model::Model) -> Vec<((String, i64), i64)> {
+    let read = || -> rusqlite::Result<Vec<((String, i64), i64)>> {
+        let mut st = model.sql().prepare("SELECT tbl, id, gen FROM gid_gen WHERE gen>0 ORDER BY tbl, id")?;
+        let rows = st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))?;
+        rows.collect()
+    };
+    read().unwrap_or_default()
+}
+
+/// The table whose numbers the ids of a category are.
+fn gen_table(cat: Cat) -> Option<&'static str> {
+    match cat {
+        Cat::Panels => Some("curtain_wall"),
+        Cat::Zones => Some("zone"),
+        Cat::Grids => Some("grid"),
+        c => c.table(),
+    }
 }
 
 /// What a keyed export wrote: the base of the three-way import (book then, book now, model now).
@@ -51,6 +82,8 @@ pub struct Key {
     rows: HashMap<(i64, u32), Vec<SheetCell>>,
     /// Cells this session wrote from the same book after the export ([`Applied`]).
     applied: Applied,
+    /// Generations at export; None for a book of an older version.
+    gens: Option<HashMap<(String, i64), i64>>,
 }
 
 /// Book cells written by Apply, per (element, lower-case header), newest last. The key sheet
@@ -119,6 +152,7 @@ impl Key {
             match (r.first().map(shown).as_deref(), r.get(1)) {
                 (Some(KEY_PROJECT), Some(v)) => k.project = shown(v).parse().ok(),
                 (Some(KEY_HEAD), Some(SheetCell::Num(x))) => k.head = Some(*x as u64),
+                (Some(KEY_GENS), _) => k.gens = Some(HashMap::new()),
                 _ => {}
             }
         }
@@ -130,11 +164,31 @@ impl Key {
             .map(|(j, c)| (shown(c).to_lowercase(), j))
             .collect();
         for r in &grid[hr + 1..] {
+            if r.first().map(shown).as_deref() == Some(KEY_GEN) {
+                if let (Some(gens), Some(at), Some(SheetCell::Num(g))) = (k.gens.as_mut(), r.get(1), r.get(2)) {
+                    if let Some((table, id)) = shown(at).split_once(':') {
+                        if let Ok(id) = id.parse() {
+                            gens.insert((table.to_string(), id), *g as i64);
+                        }
+                    }
+                }
+                continue;
+            }
             if let Some(id) = r.first().and_then(parse_id) {
                 k.rows.insert(id, r.clone());
             }
         }
         Some(k)
+    }
+
+    /// The number went to another element since the export. An older book cannot tell which holder
+    /// it means once the number has had more than one.
+    fn retaken(&self, table: &str, id: i64, now: i64) -> bool {
+        match &self.gens {
+            _ if now < 0 => false,
+            Some(g) => g.get(&(table.to_string(), id)).copied().unwrap_or(0) != now,
+            None => now > 0,
+        }
     }
 
     /// Exported cell of element `id` under header `label` (lower case); None: not exported.
@@ -634,6 +688,15 @@ fn plan_in(
             p.refusals.push(refuse(Why::UnknownId));
             continue;
         };
+        // a row of a deleted element is not written into the one that has its number now
+        let id_now = tb.rows[i].id;
+        if let (Some(k), Some(table)) = (key, gen_table(tb.cat)) {
+            if k.retaken(table, id_now, ed.model.id_generation(table, id_now).unwrap_or(0)) {
+                p.unknown_ids += 1;
+                p.refusals.push(refuse(Why::UnknownId));
+                continue;
+            }
+        }
         if !seen.insert(i) {
             p.repeated_ids += 1;
             p.refusals.push(refuse(Why::RepeatedId));
@@ -1464,7 +1527,7 @@ mod tests {
         let tb = build(&e, Cat::Walls);
         let by = [tb.cols.iter().position(|c| c.kind == Kind::Text).unwrap()];
         let mut ord = order(&tb, &[], None, Units::Metric);
-        group::sort(&tb, &mut ord, &by);
+        group::sort(&tb, &mut ord, &by, Units::Metric);
         let lines = group::lines(&tb, &ord, &by, true, Units::Metric);
         assert!(lines.iter().any(|l| matches!(l, group::Line::Head { .. })));
         let cols: Vec<usize> = (0..tb.cols.len()).collect();
@@ -1501,6 +1564,51 @@ mod tests {
     fn set_uid(e: &Editor, uid: i64) {
         e.model.sql().execute("DELETE FROM meta WHERE key='project_uid'", []).unwrap();
         e.model.sql().execute("INSERT INTO meta(key, value) VALUES('project_uid', ?1)", [uid]).unwrap();
+    }
+
+    #[test]
+    fn a_row_of_a_deleted_element_is_not_written_into_the_one_with_its_number() {
+        let mut e = walls();
+        set_uid(&e, 4109);
+        let (tb, p, sheet, mut grid) = exported(&e, "twin");
+        let last = tb.rows.iter().map(|r| r.id).max().unwrap();
+        let spec = e
+            .model
+            .sql()
+            .query_row(
+                "SELECT ax, ay, bx, by, level, base_offset, height, wtype FROM wall WHERE id=?1",
+                [last],
+                |r| {
+                    Ok(ddc_model::WallSpec {
+                        a: (r.get(0)?, r.get(1)?),
+                        b: (r.get(2)?, r.get(3)?),
+                        level: r.get(4)?,
+                        base_offset: r.get(5)?,
+                        height: r.get(6)?,
+                        wall_type: r.get(7)?,
+                        offset0: None,
+                    })
+                },
+            )
+            .unwrap();
+        e.model.delete_wall(last).unwrap();
+        assert_eq!(e.model.add_wall(&spec).unwrap(), last, "the number is given out again");
+        e.reload().unwrap();
+        let (row, jh) = (row_of(&grid, last), col_of(&grid, &tb, "h"));
+        grid[row][jh] = SheetCell::Num(3500.0);
+        let tb = build(&e, Cat::Walls);
+        let key = Key::read(&p);
+        let pl = plan_keyed(&e, &tb, Units::Metric, &sheet, &grid, key.as_ref()).unwrap();
+        assert_eq!((pl.changed(), pl.unknown_ids), (0, 1), "{:?} {:?}", pl.cells, pl.refusals);
+        // a book written after the new wall was drawn reads into it
+        let (tb, q, sheet, mut grid) = exported(&e, "twin_after");
+        let (row, jh) = (row_of(&grid, last), col_of(&grid, &tb, "h"));
+        grid[row][jh] = SheetCell::Num(3500.0);
+        let key = Key::read(&q);
+        let pl = plan_keyed(&e, &tb, Units::Metric, &sheet, &grid, key.as_ref()).unwrap();
+        assert_eq!((pl.changed(), pl.unknown_ids), (1, 0), "{:?}", pl.refusals);
+        let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(&q);
     }
 
     #[test]

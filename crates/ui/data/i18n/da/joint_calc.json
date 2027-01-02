@@ -18,7 +18,7 @@
  "joint.note.cases": "Lasttilfælde uden faktorer: der er endnu ingen kombination for en grænsetilstand.",
  "joint.note.suspect": "Rammeberegningen er tvivlsom: kontrollér laster og understøtninger.",
  "joint.note.welds": "Svejsningerne er ikke kontrolleret.",
- "joint.note.unmet": "Disse bolte eller svejsninger kan ikke optage momentet i denne placering.",
+ "joint.note.unmet": "Disse bolte eller svejsninger kan ikke optage momentet i denne placering. Skift boltene, svejsningerne eller opstillingen.",
  "joint.basis": "Foreløbigt, ikke en eftervisning. Elastisk fordeling på bolte og svejsning; pladebøjning, løftestangskræfter og blokbrud er ikke kontrolleret. Sammenlign EN 1993-1-8, 3.6.1, 3.12 og 4.5.3.3. En kvalificeret ingeniør kontrollerer samlingen.",
  "joint.err.kind": "Denne type samling har endnu ingen styrkekontrol.",
  "joint.err.no_loads": "Der er ingen laster: tilføj først et lasttilfælde.",

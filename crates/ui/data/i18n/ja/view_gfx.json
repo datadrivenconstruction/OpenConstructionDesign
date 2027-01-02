@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "天井",
  "view_gfx.cat.stair": "階段",
  "view_gfx.cat.railing": "手すり",
- "view_gfx.cat.mep_run": "MEP 配管・ダクト",
+ "view_gfx.cat.mep_run": "MEP 経路",
  "view_gfx.cat.comp": "部品",
  "view_gfx.cat.shaft": "シャフト",
  "view_gfx.cat.mass": "マス",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "テンプレートは一部のプロパティを制御: 「(テンプレート)」と表示され、テンプレートで変更",
  "view_props.by_template": "{value} (テンプレート)",
  "view_props.refused": "ビューのプロパティは変更されていません: {why}",
- "view_gfx.cat.group": "グループ"
+ "view_gfx.cat.group": "グループ",
+ "view_gfx.tpl.save_first": "先にテンプレートを保存してください。未保存の変更があります。",
+ "view_gfx.tpl.applied_locked": "適用しました。リンクされたテンプレートでロックされた設定が残ったビュー: {n}。"
 }

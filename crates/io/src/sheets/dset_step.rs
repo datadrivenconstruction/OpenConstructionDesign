@@ -58,10 +58,15 @@ impl Future for Yield {
 }
 
 /// Between two independent pieces: gives the frame back if its time is up.
-pub(super) async fn pause() {
+pub(crate) async fn pause() {
     if over(0) {
         Yield(false).await;
     }
+}
+
+/// Gives the frame back in any case: before a long piece, so that its name is on screen first.
+pub(crate) async fn next_frame() {
+    Yield(false).await;
 }
 
 /// A stage run again until it gets through; what it measured before is kept by its items.

@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Rapport exporteren…",
  "req.exported": "Rapport opgeslagen",
- "req.failed": "De controle kon niet worden uitgevoerd.",
+ "req.failed": "De controle kon niet worden uitgevoerd. Probeer opnieuw; gebeurt het weer, meld het dan via Help.",
  "req.fix": "Conceptcorrectie maken ({n})",
  "req.fix_prompt": "{n} waarden voldoen niet aan de informatie-eisen en hebben een automatische correctie. Voer check_requirements uit, stel apply_fix op voor de corrigeerbare bevindingen en zet de rest op de lijst voor handmatig werk. Elementen: {els}",
  "req.fix_tip": "De AI-assistent stelt de automatische correcties op; er verandert niets tot u de kaart toepast",

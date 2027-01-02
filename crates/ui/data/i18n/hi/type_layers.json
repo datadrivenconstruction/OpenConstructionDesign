@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "रूपरेखाएँ नई परतें दिखाती हैं। बदलाव की पुष्टि होने पर जोड़, कमरे और मात्राएँ अद्यतन होंगी।",
+ "type_layers.draft_limit": "पूर्वावलोकन: {of} में से {n} तत्व",
  "type_layers.layer.insert": "नीचे परत जोड़ें",
  "type_layers.layer.delete": "परत हटाएँ",
  "type_layers.layer.delete_last": "टाइप में कम से कम एक परत चाहिए",

@@ -9,7 +9,7 @@ on:
   # a new workflow cannot be dispatched before it is on main: run on pushes of the packaging files
   push:
     paths: ['packaging/**', '.github/workflows/installers-test.yml']
-    branches-ignore: ['fix/install-path-214', 'fix/installer-215']   # run by hand
+    branches-ignore: ['ci/**', 'fix/install-path-214', 'fix/installer-215']   # run by hand
 permissions:
   contents: read
 jobs:
@@ -125,6 +125,24 @@ jobs:
             'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1D2B7A-3C4E-4B8A-9D52-0DC0F5E1A7C3}_is1') | Where-Object { Test-Path $_ }
           if ($left) { $left | ForEach-Object { "LEFT $_" }; exit 1 }
           'uninstall ok'
+      - name: the published version to update from
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # pinned: a release with the PATH task of its own would add the folder before the update does
+        run: gh release download v2.1.4 --repo "$GITHUB_REPOSITORY" --dir previous -p '*-windows-x64-setup.exe'
+      - name: what the installer does to PATH
+        shell: pwsh
+        run: ./packaging/windows/check_path.ps1 -Setup (Get-ChildItem out -Filter *-setup.exe).FullName -Previous (Get-ChildItem previous -Filter *-setup.exe).FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: path-check, path: path-check}
+      - name: what the installer does with the update check
+        shell: pwsh
+        run: ./packaging/windows/check_updates.ps1 -Setup (Get-ChildItem out -Filter *-setup.exe).FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: updates-check, path: updates-check}
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: install-log, path: install.log, if-no-files-found: ignore}

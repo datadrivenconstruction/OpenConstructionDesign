@@ -19,6 +19,8 @@ the page's memory.
 Left out in the browser, because a web page cannot do them or should not:
 
 - Lua scripts (they answer "desktop only"); recipes that ship as data still work
+- a folder for My library: families a person keeps lie in this browser's own storage under
+  `ddc.library`, written by that click only; clearing the site data removes them
 - operating system file dialogs, file associations and the autosave folder
 - the update check and the title bar
 - the local AI keys and the MCP server; AI requests go through the host page instead, so keys
@@ -42,10 +44,17 @@ A page without a host (the demo) keeps the copy itself, also in IndexedDB (`crat
 about 20 seconds after the last copy, in a quiet moment, and at once when the page is hidden. Two
 copies stay, in parts of 1 MiB whose head is written last, so a copy cut short does not count. The
 next page offers the newest ("Open" / "Discard") unless the page that wrote it is still open; saving
-the file drops them, and so do 30 days. Over plain http a page cannot ask which tabs are open: there
-each page stamps the time in local storage, and work of a tab that fell silent without being closed
-is offered after 3 minutes, but not deleted for a day. Nothing is sent anywhere. The browser asks before such a page
-is closed with edits no copy holds yet, and the editor says when the storage is full or refused.
+into a file the person picked drops them, and so do 30 days; after a download they stay, because the
+page cannot tell whether the file arrived. A copy that cannot be opened is asked about once (download,
+later, delete) and stays listed in the autosave window; it goes 30 days after the answer. A copy of a
+newer version is announced, asked about in the same way once it is 30 days old, and goes 30 days
+after that answer. All these times are looked at only when the editor is opened. When the storage is
+full, copies of downloaded work go first, the oldest at the start, and the editor says which; the
+newest copy of work that was not downloaded stays, and so does all work of another open tab. Over
+plain http a page cannot ask which tabs are open: there each page stamps the time in local storage,
+and work of a tab that fell silent without being closed is offered after 3 minutes, but not deleted
+for a day. Nothing is sent anywhere. The browser asks before such a page is closed with edits no copy
+holds yet, and the editor says when the storage is full or refused.
 If the editor stops on an internal error, the page says so over the picture and offers a reload.
 `tools/web/stop_test.py PKG` checks all of this, and that edits past the autosave interval do not
 stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.

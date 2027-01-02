@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Ruta de un archivo",
- "dlg.imp.unsupported": "Los archivos .{ext} no se pueden importar",
+ "dlg.imp.unsupported": "Los archivos .{ext} no se pueden importar. Admitidos: {list}. Guarde el archivo en uno de ellos.",
  "dlg.imp.module_missing": "Para abrir archivos {label}, instale su módulo",
  "dlg.imp.module_untrusted": "El módulo {label} está instalado, pero su firma no está confirmada",
  "dlg.imp.ready": "Listo",

@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Ipinapakita ng mga balangkas ang mga bagong layer. Susunod ang mga dugtungan, silid at dami kapag nakumpirma ang pagbabago.",
+ "type_layers.draft_limit": "Preview: {n} sa {of} elemento",
  "type_layers.layer.insert": "Maglagay ng layer sa ibaba",
  "type_layers.layer.delete": "Burahin ang layer",
  "type_layers.layer.delete_last": "Kailangan ng type ng kahit isang layer",

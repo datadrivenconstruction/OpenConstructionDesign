@@ -83,8 +83,8 @@
  "erp_panel.settings_on": "दिखाएँ",
  "erp_panel.show": "दिखाएँ",
  "erp_panel.show_them": "जो तैयार नहीं है वह दिखाएँ",
- "erp_panel.show_them_tip": "जो तत्व तैयार नहीं हैं उन्हें चुनता है और दृश्य में लाता है",
- "erp_panel.show_tip": "तत्व चुनता है और उसे दृश्य में लाता है",
+ "erp_panel.show_them_tip": "जो तत्व तैयार नहीं हैं उन्हें चुनता है और व्यू में लाता है",
+ "erp_panel.show_tip": "तत्व चुनता है और उसे व्यू में लाता है",
  "erp_panel.stale": "जाँच के बाद मॉडल बदल गया है।",
  "erp_panel.stops": {
   "one": "# error stops the send",

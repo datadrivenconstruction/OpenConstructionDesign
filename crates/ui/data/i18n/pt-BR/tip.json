@@ -15,7 +15,7 @@
  "seq.unknown": "{code} não é um código de atalho. Prima Espaço para pesquisar todos os comandos.",
  "seq.unknown_near": "{code} não é um código de atalho. Códigos que começam por {first}: {list}. Prima Espaço para pesquisar todos os comandos.",
  "status.keys": "Teclas",
- "empty.sheets.action": "Nova folha",
+ "empty.sheets.action": "Nova prancha",
  "help.ref.title": "Comandos e teclas",
  "help.ref.search": "Pesquisar um comando ou uma tecla (WA, Ctrl+Z)",
  "help.ref.empty": "Nada corresponde. Experimente o nome do comando ou menos letras.",

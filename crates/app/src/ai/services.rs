@@ -499,7 +499,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         let openings = |kind: &str| {
             let q = format!(
                 "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2, o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall \
-                 WHERE o.kind='{kind}' AND w.level=?1"
+                 WHERE o.kind='{kind}' AND w.level=?1 ORDER BY o.id"
             );
             rows(m, &q, id, |r| {
                 let (a, b): (P, P) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?));

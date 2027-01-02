@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "CRS-naam",
  "data_export.info.crs_vertical": "Verticale datum",
  "data_export.web.saved": "Gedownload: {file}",
- "data_export.web.desktop": "Nog niet beschikbaar in de browser: gebruik het desktopprogramma"
+ "data_export.web.desktop": "Nog niet beschikbaar in de browser: gebruik het desktopprogramma",
+ "data_export.links_left": "Gekoppelde modellen staan niet in het bestand: {names}",
+ "data_export.left.items": "Niet geschreven: {what}",
+ "data_export.left.rebar": "Niet geschreven wapeningssets: {n}",
+ "data_export.left.cut": "Uitsparing niet geschreven: {what}",
+ "data_export.left.open": "Lichaam niet gesloten: {what}"
 }

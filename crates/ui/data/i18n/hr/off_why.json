@@ -26,5 +26,7 @@
  "off_why.in_use": "U upotrebi je",
  "off_why.unsaved": "Najprije spremite",
  "off_why.read_end": "Najprije pročitajte tekst do kraja",
- "off_why.read_width": "Proširite prozor da biste vidjeli cijeli tekst"
+ "off_why.read_width": "Proširite prozor da biste vidjeli cijeli tekst",
+ "off_why.no_sheet": "Najprije otvorite list",
+ "off_why.no_set": "Još nema skupa listova"
 }

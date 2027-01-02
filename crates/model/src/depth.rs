@@ -264,6 +264,28 @@ fn old_row(db: &Connection, tbl: &str, id: i64) -> Result<Option<(i64, String)>,
         .optional()?)
 }
 
+/// Depths of rows that are gone: the next element with the number starts without one.
+pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if !table_exists(db, TABLE)? {
+        return Ok(inv);
+    }
+    let tables: Vec<String> = db
+        .prepare_cached("SELECT DISTINCT tbl FROM elem_depth")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for t in tables {
+        if Discipline::of_table(&t).is_none() || !table_exists(db, &t)? {
+            continue;
+        }
+        let cond = format!("tbl=?1 AND id NOT IN (SELECT id FROM \"{t}\")");
+        let args = [Value::Text(t)];
+        inv = inv.restore_where(db, TABLE, &cond, &args)?;
+        db.execute(&format!("DELETE FROM elem_depth WHERE {cond}"), rusqlite::params_from_iter(args.iter()))?;
+    }
+    Ok(inv)
+}
+
 /// Writes one element's depth and returns the inverse that puts the old state back.
 fn put(db: &Connection, tbl: &str, id: i64, e: ElemDepth, inv: Inv) -> Result<Inv, Error> {
     let inv = match old_row(db, tbl, id)? {

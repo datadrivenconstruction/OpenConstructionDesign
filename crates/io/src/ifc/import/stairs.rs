@@ -21,8 +21,8 @@ pub struct PStair {
     pub level: usize,
     /// `level` and `top_level` are filled at commit.
     pub spec: StairSpec,
-    /// Name of the top level (None: the stair's own level).
-    pub top: Option<String>,
+    /// Top level in the plan (None: the stair's own level).
+    pub top: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -38,7 +38,7 @@ pub struct PRamp {
     pub level: usize,
     /// `level` and `top_level` are filled at commit.
     pub spec: RampSpec,
-    pub top: Option<String>,
+    pub top: Option<usize>,
 }
 
 /// What the plan has read about the file's relations.
@@ -60,15 +60,21 @@ fn nums(kv: &Kv, key: &str, n: usize, bad: Why) -> Result<Vec<Option<f64>>, Why>
     }
 }
 
-fn level_z(pl: &Plan, level: usize, top: Option<&str>) -> (f64, f64) {
+/// Level the data names as the top: by its GlobalId, for two may share a name; files without it
+/// give the name only.
+pub(super) fn top_of(pl: &Plan, kv: &Kv) -> Option<usize> {
+    let by_id = kv.get("TopStorey").and_then(|g| pl.elems.iter().find(|e| e.kind == "level" && e.guid == *g));
+    let name = kv.get("TopLevel").filter(|t| !t.is_empty())?;
+    by_id.map(|e| e.index).or_else(|| pl.levels.iter().position(|l| l.name == *name))
+}
+
+fn level_z(pl: &Plan, level: usize, top: Option<usize>) -> (f64, f64) {
     let base = pl.levels[level].elevation;
-    let up = top
-        .and_then(|n| pl.levels.iter().find(|l| l.name == n))
-        .map_or(base, |l| l.elevation);
+    let up = top.map_or(base, |i| pl.levels[i].elevation);
     (base, up)
 }
 
-fn def_of(pl: &Plan, level: usize, s: &StairSpec, top: Option<&str>) -> StairDef {
+fn def_of(pl: &Plan, level: usize, s: &StairSpec, top: Option<usize>) -> StairDef {
     let (base, up) = level_z(pl, level, top);
     let z0 = base + s.base_offset;
     StairDef {
@@ -129,8 +135,8 @@ fn exact_stair(pl: &mut Plan, storey: Option<usize>, kv: &Kv) -> Result<PStair, 
         post: kv.get("Post").map(String::as_str) == Some("1"),
     };
     let level = level_for(pl, storey, 0.0);
-    let top = kv.get("TopLevel").filter(|t| !t.is_empty()).cloned();
-    def_of(pl, level, &spec, top.as_deref())
+    let top = top_of(pl, kv);
+    def_of(pl, level, &spec, top)
         .layout()
         .map_err(|_| bad)?;
     Ok(PStair { level, spec, top })
@@ -313,7 +319,7 @@ fn seg_dist(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
 /// the top nosing of that edge. Spacings and sections keep the defaults.
 fn fit_railing(pl: &Plan, ix: usize, m: &tess::Tri) -> Result<PRailing, Why> {
     let st = &pl.stairs[ix];
-    let lay = def_of(pl, st.level, &st.spec, st.top.as_deref())
+    let lay = def_of(pl, st.level, &st.spec, st.top)
         .layout()
         .map_err(|_| "host stair has no layout")?;
     let paths = lay.edge_paths();
@@ -441,10 +447,10 @@ fn exact_ramp(pl: &mut Plan, storey: Option<usize>, kv: &Kv) -> Result<PRamp, Wh
     spec.max_run = req(6)?;
     spec.material = kv.get("Material").cloned().unwrap_or_default();
     let level = level_for(pl, storey, 0.0);
-    let top = kv.get("TopLevel").filter(|t| !t.is_empty()).cloned();
-    let (base, up) = level_z(pl, level, top.as_deref());
+    let top = top_of(pl, kv);
+    let (base, up) = level_z(pl, level, top);
     let z0 = base + spec.base_offset;
-    let z1 = match &top {
+    let z1 = match top {
         Some(_) => up + spec.top_offset,
         None => z0 + spec.top_offset,
     };
@@ -546,7 +552,7 @@ pub(super) fn read(
         };
         let Some(se) = f.get(src) else { continue };
         let hint = Rd::arg(se, 8).as_f64();
-        let riser_height = Rd::arg(se, 10).as_f64();
+        let riser_height = Rd::arg(se, 10).as_f64().map(|h| h * rd.scale);
         let tread = Rd::arg(se, 11).as_f64().map(|t| t * rd.scale).filter(|t| *t > 0.0);
         let fit = product_mesh(rd, se)
             .and_then(|(m, _)| fit_stair(pl, storey_of(id), &m, own, hint, riser_height, tread));

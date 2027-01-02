@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Tulangan mengikuti induknya: pindahkan atau salin induknya saja",
  "elem.no.axis_host": "Sumbu analitis mengikuti batang induknya: ubah induknya, atau geser ujungnya di panel",
  "elem.axis.nothing_to_delete": "Sumbu ini sudah mengikuti induknya, tidak ada yang dihapus",
- "elem.axis.no_adjust": "Batang ini tidak dapat disesuaikan",
+ "elem.axis.no_adjust": "Batang ini tidak dapat disesuaikan. Pilih elemen lain.",
  "elem.axis.adjust": "Penyesuaian sumbu",
  "elem.axis.state": "Keadaan",
  "elem.axis.adjusted": "Disesuaikan",

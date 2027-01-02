@@ -429,10 +429,14 @@ pub(super) fn openings_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error>
             m.delete_opening(o)?;
         }
         for (oid, o) in &changed {
-            m.update_opening(*oid, o).map_err(|e| Error::Invalid(format!("opening {oid}: {e}")))?;
+            m.opening_under_top(id, Some(*oid), o)
+                .and_then(|()| m.update_opening(*oid, o))
+                .map_err(|e| Error::Invalid(format!("opening {oid}: {e}")))?;
         }
         for (i, o) in new.iter().enumerate() {
-            m.add_opening(id, o).map_err(|e| Error::Invalid(format!("new opening {}: {e}", i + 1)))?;
+            m.opening_under_top(id, None, o)
+                .and_then(|()| m.add_opening(id, o))
+                .map_err(|e| Error::Invalid(format!("new opening {}: {e}", i + 1)))?;
         }
         Ok(())
     })

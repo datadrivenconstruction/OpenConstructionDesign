@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "נתיב לקובץ",
- "dlg.imp.unsupported": "לא ניתן לייבא קבצי .{ext}",
+ "dlg.imp.unsupported": "לא ניתן לייבא קבצי .{ext}. נתמכים: {list}. שמרו את הקובץ באחד מהם.",
  "dlg.imp.module_missing": "כדי לפתוח קבצי {label}, התקן את המודול שלהם",
  "dlg.imp.module_untrusted": "מודול {label} מותקן, אך החתימה שלו אינה מאושרת",
  "dlg.imp.ready": "מוכן",

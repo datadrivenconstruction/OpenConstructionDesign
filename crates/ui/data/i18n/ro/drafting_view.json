@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Vederea de desenare „{name}” a fost ștearsă",
  "drafting_view.err": "Vedere de desenare: {e}",
  "drafting_view.name_taken": "Există deja o vedere de desenare cu numele „{name}”",
- "drafting_view.name_empty": "Numele nu poate fi gol",
+ "drafting_view.name_empty": "Numele nu poate fi gol. Introduceți un nume.",
  "drafting_view.stale": "Gata, dar vederea nu a fost actualizată: {e}",
  "drafting_view.delete_ask": "Ștergeți „{name}” și cele {n} adnotări ale sale?",
  "drafting_view.delete_yes": "Șterge",

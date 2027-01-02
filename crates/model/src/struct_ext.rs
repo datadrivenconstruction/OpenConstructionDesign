@@ -321,9 +321,25 @@ pub(crate) fn regenerate(db: &Connection, members: Vec<Built>) -> Result<Inv, Er
     Ok(inv)
 }
 
-/// Material density, kg/m3, by name (Russian/English); None if unknown.
+/// Density a weight is worked out with ([`Model::mass_density`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MassDensity {
+    pub kg_m3: f64,
+    /// The material has no density of its own: this one is guessed from its name.
+    pub guessed: bool,
+}
+
+/// Mass of an element, kg.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mass {
+    pub kg: f64,
+    /// Some of it by a density guessed from the name of the material.
+    pub guessed: bool,
+}
+
+/// Guessed density, kg/m3, by name (Russian/English); None if unknown.
 /// Lightweight and admixture concretes ("steel-fibre concrete") are checked before steel.
-pub fn density(material: &str) -> Option<f64> {
+pub(crate) fn density(material: &str) -> Option<f64> {
     let m = material.to_lowercase();
     let has = |keys: &[&str]| keys.iter().any(|k| m.contains(k));
     Some(
@@ -372,6 +388,8 @@ pub struct StructQty {
     pub material: String,
     /// Mass, kg (volume x density); None if the material density is unknown.
     pub weight: Option<f64>,
+    /// `weight` rests on a density guessed from the name of a material.
+    pub guessed: bool,
 }
 
 /// A structure schedule row.
@@ -383,9 +401,29 @@ pub struct TakeoffRow {
     pub length: f64,
     pub volume: f64,
     pub weight: Option<f64>,
+    /// `weight` rests on a density guessed from the name of the material.
+    pub guessed: bool,
 }
 
 impl Model {
+    /// The one density every weight is worked out with: the material's in this project; the guess
+    /// from its name only where it has none.
+    pub fn mass_density(&self, material: &str) -> Result<Option<MassDensity>, Error> {
+        Ok(match self.own_density(material)? {
+            Some(kg_m3) => Some(MassDensity { kg_m3, guessed: false }),
+            None => density(material).map(|kg_m3| MassDensity { kg_m3, guessed: true }),
+        })
+    }
+
+    fn own_density(&self, material: &str) -> Result<Option<f64>, Error> {
+        Ok(self.material(material)?.spec.density.filter(|d| d.is_finite() && *d > 0.0))
+    }
+
+    /// Mass of `volume` m3 of a material; None if its density is unknown.
+    pub fn mass_of(&self, material: &str, volume: f64) -> Result<Option<Mass>, Error> {
+        Ok(self.mass_density(material)?.map(|d| Mass { kg: d.kg_m3 * volume, guessed: d.guessed }))
+    }
+
     /// Quantities of a footing, brace, truss or system (`kind` is from `STRUCT_KINDS`).
     pub fn struct_quantities(&self, kind: &str, id: i64) -> Result<StructQty, Error> {
         let (parts, length, volume, area, material): (i64, f64, f64, f64, Option<String>) =
@@ -398,33 +436,33 @@ impl Model {
         if parts == 0 {
             return Err(Error::Invalid(format!("no quantities for {kind} {id}")));
         }
-        let weight = self.part_weight(kind, id)?;
+        let mass = self.part_mass(kind, id)?;
         Ok(StructQty {
             parts: parts as usize,
             length,
             volume,
             area,
             material: material.unwrap_or_default(),
-            weight,
+            weight: mass.map(|m| m.kg),
+            guessed: mass.is_some_and(|m| m.guessed),
         })
     }
 
     /// Mass by parts (part materials may differ: truss chords and web).
-    fn part_weight(&self, kind: &str, id: i64) -> Result<Option<f64>, Error> {
+    fn part_mass(&self, kind: &str, id: i64) -> Result<Option<Mass>, Error> {
         let mut st = self.db.prepare(
             "SELECT material, total(volume) FROM struct_qty WHERE kind=?1 AND ref=?2 GROUP BY material",
         )?;
         let rows: Vec<(String, f64)> = st
             .query_map(params![kind, id], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
-        let mut w = 0.0;
+        let mut sum = Mass { kg: 0.0, guessed: false };
         for (m, v) in rows {
-            match density(&m) {
-                Some(d) => w += d * v,
-                None => return Ok(None),
-            }
+            let Some(part) = self.mass_of(&m, v)? else { return Ok(None) };
+            sum.kg += part.kg;
+            sum.guessed |= part.guessed;
         }
-        Ok(Some(w))
+        Ok(Some(sum))
     }
 
     /// Element parts: (role, length, volume) in build order.
@@ -438,12 +476,17 @@ impl Model {
 
     /// Mass of a column or beam (`kind` column|beam), kg; None if the density is unknown.
     pub fn member_weight(&self, kind: &str, id: i64) -> Result<Option<f64>, Error> {
+        Ok(self.member_mass(kind, id)?.map(|m| m.kg))
+    }
+
+    /// [`Self::member_weight`] with whether it rests on a guess.
+    pub fn member_mass(&self, kind: &str, id: i64) -> Result<Option<Mass>, Error> {
         let q = if kind == "column" {
             self.column_quantities(id)?
         } else {
             self.beam_quantities(id)?
         };
-        Ok(density(&q.material).map(|d| d * q.volume))
+        self.mass_of(&q.material, q.volume)
     }
 
     /// Structure schedule: columns, beams, then schema 26 elements (by material).
@@ -459,10 +502,12 @@ impl Model {
                 .query_map([kind], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
                 .collect::<Result<_, _>>()?;
             for (id, material, length, volume) in rows {
+                let mass = self.mass_of(&material, volume)?;
                 out.push(TakeoffRow {
                     kind: kind.into(),
                     id,
-                    weight: density(&material).map(|d| d * volume),
+                    weight: mass.map(|m| m.kg),
+                    guessed: mass.is_some_and(|m| m.guessed),
                     material,
                     length,
                     volume,
@@ -479,10 +524,12 @@ impl Model {
             })?
             .collect::<Result<_, _>>()?;
         for (kind, id, material, length, volume) in rows {
+            let mass = self.mass_of(&material, volume)?;
             out.push(TakeoffRow {
                 kind,
                 id,
-                weight: density(&material).map(|d| d * volume),
+                weight: mass.map(|m| m.kg),
+                guessed: mass.is_some_and(|m| m.guessed),
                 material,
                 length,
                 volume,
@@ -523,10 +570,17 @@ impl Model {
         }
     }
 
-    /// Schema 26 element parts of a level (or all) with bodies, for exchange (IFC).
+    /// Schema 26 element parts of a level (or all) with bodies, for exchange (IFC). Their weight
+    /// is never a guess: the exchanged quantity has no place to say so.
     pub fn struct_part_bodies(&self, level: Option<i64>) -> Result<Vec<StructBody>, Error> {
-        Ok(self
-            .struct_build()?
+        let built = self.struct_build()?;
+        let mut own = std::collections::HashMap::new();
+        for p in &built.parts {
+            if !own.contains_key(&p.material) {
+                own.insert(p.material.clone(), self.own_density(&p.material)?);
+            }
+        }
+        Ok(built
             .parts
             .iter()
             .filter(|p| level.is_none_or(|l| l == p.level))
@@ -542,7 +596,7 @@ impl Model {
                 volume: p.volume,
                 area: p.area,
                 size: p.size,
-                weight: density(&p.material).map(|d| d * p.volume),
+                weight: own.get(&p.material).copied().flatten().map(|d| d * p.volume),
             })
             .collect())
     }
@@ -710,6 +764,7 @@ pub(crate) fn issues(db: &Connection) -> Result<Vec<crate::Issue>, Error> {
 mod tests {
     use super::{density, hull};
     use crate::footings::FootingSpec;
+    use crate::{Mass, MassDensity};
     use ddc_geom::footing::Step;
     use crate::Model;
     use ddc_geom::v2;
@@ -790,6 +845,19 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(dump(&m), before);
         assert!(m.footing(f).is_ok());
+    }
+
+    #[test]
+    fn weights_take_the_density_of_the_material_and_mark_a_guess() {
+        let mut m = Model::open(":memory:").unwrap();
+        let steel = |d: Option<f64>| crate::MaterialSpec { density: d, ..crate::material_defaults("Steel") };
+        assert_eq!(m.mass_density("Steel").unwrap(), Some(MassDensity { kg_m3: 7850.0, guessed: false }), "no row yet");
+        m.add_material(&steel(Some(8000.0))).unwrap();
+        assert_eq!(m.mass_of("Steel", 2.0).unwrap(), Some(Mass { kg: 16000.0, guessed: false }));
+        m.set_material("Steel", &steel(None)).unwrap();
+        assert_eq!(m.mass_of("Steel", 2.0).unwrap(), Some(Mass { kg: 15700.0, guessed: true }));
+        assert_eq!(m.mass_density("Unobtainium").unwrap(), None);
+        assert_eq!(m.mass_density("").unwrap(), None);
     }
 
     #[test]

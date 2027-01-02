@@ -55,7 +55,7 @@
  "dwg_add.scale": "Ölçek",
  "dwg_add.scale_tip": "Çizim ölçeği: katmanda zaten metin yoksa yeni metin bu ölçekte kâğıtta 2,5 mm yüksekliğinde olur",
  "dwg_add.add_text": "Noktada metin ekle",
- "dwg_add.radius": "Yarıçap, m",
+ "dwg_add.radius": "Yarıçap",
  "dwg_add.radius_hint": "tıklayın",
  "dwg_add.radius_tip": "Yazılan yarıçap: merkeze bir tıklama daireyi oluşturur. Boşsa: merkeze, sonra çember üzerinde bir noktaya tıklayın",
  "dwg_add.add_circle": "Noktada daire ekle",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "{layer} katmanına metin eklendi",
  "dwg_add.st.circle_added": "{layer} katmanına daire eklendi",
  "dwg_add.st.arc_added": "{layer} katmanına yay eklendi",
- "dwg_add.length": "Uzunluk, m",
+ "dwg_add.length": "Uzunluk",
  "dwg_add.length_hint": "tıklayın",
  "dwg_add.length_tip": "Yazılan uzunluk: her tıklama yönü belirler ve sonraki nokta son noktadan tam bu uzaklıkta olur. Boşsa nokta tıkladığınız yerdir."
 }

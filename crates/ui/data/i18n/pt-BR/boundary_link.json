@@ -1,7 +1,7 @@
 {
- "cmd.sketch.link_loop": "Escolher o laço inteiro de paredes",
+ "cmd.sketch.link_loop": "Escolher laço de paredes",
  "cmd.sketch.link_unlink": "Desvincular a borda da parede",
- "cmd.sketch.link_repick": "Escolher novamente a parede da borda",
+ "cmd.sketch.link_repick": "Trocar parede da borda",
  "cmd.ctx.floor.link_unlink": "Desvincular bordas das paredes",
  "cmd.ctx.floor.link_accept": "Aceitar bordas de paredes excluídas",
  "boundary_link.hint.loop": "Clique em uma parede: o trecho fechado de paredes torna-se bordas vinculadas",

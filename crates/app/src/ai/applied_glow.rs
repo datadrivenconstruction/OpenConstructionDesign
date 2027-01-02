@@ -112,8 +112,9 @@ pub fn tick(ctx: &egui::Context) -> f32 {
     })
 }
 
-/// Boxes of the glowing elements, looked up in the scene until they are found.
-fn boxes(app: &EditorApp) -> Vec<ddc_render::Aabb> {
+/// Boxes of the glowing elements, looked up in the scene until they are found. In the world: the
+/// level shown may change while they glow.
+pub(crate) fn boxes(app: &EditorApp) -> Vec<ddc_render::Aabb> {
     GLOW.with(|g| {
         let mut g = g.borrow_mut();
         let Some(glow) = g.as_mut() else {
@@ -126,6 +127,7 @@ fn boxes(app: &EditorApp) -> Vec<ddc_render::Aabb> {
                 .filter_map(|k| crate::ai::preview::hide_of(k).0)
                 .filter_map(|s| app.ed.element_range(s))
                 .filter_map(|r| app.scene.bounds_of(r))
+                .map(|b| app.ed.scene_origin().box_to_world(&b))
                 .collect();
         }
         glow.boxes.clone()
@@ -150,16 +152,16 @@ pub fn paint_3d(app: &EditorApp, ctx: &egui::Context) {
     let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.ai.applied_glow"));
     ddc_ui::z::canvas(ctx, layer);
     let p = Painter::new(ctx.clone(), layer, rect);
-    let dz = app.ed.elevation as f32;
+    let o = app.ed.scene_origin();
     for b in boxes(app) {
         crate::ai::preview::draw_box(
             &p,
             &app.view,
             &b,
-            dz,
+            o,
             Stroke::new(HALO_PX, accent(ctx, k * HALO_ALPHA)),
         );
-        crate::ai::preview::draw_box(&p, &app.view, &b, dz, Stroke::new(LINE_PX, accent(ctx, k)));
+        crate::ai::preview::draw_box(&p, &app.view, &b, o, Stroke::new(LINE_PX, accent(ctx, k)));
     }
 }
 

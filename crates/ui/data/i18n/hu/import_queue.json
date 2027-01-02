@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "A futó feladat mögött sorban áll: {n}",
- "import_queue.queue_full": "A sor megtelt, {n} fájl nem került hozzáadásra",
+ "import_queue.queue_full": "A sor megtelt, {n} fájl nem került hozzáadásra. A többit ezek importálása után adja hozzá.",
  "import_queue.changed": "A(z) {name} a projekt készítése után frissült. Az előző projekt nyílt meg.",
  "import_queue.import_again": "Újraimportálás",
  "import_queue.kept": "A befejezett importálás megmarad",

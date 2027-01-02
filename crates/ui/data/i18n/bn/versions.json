@@ -13,7 +13,7 @@
  "versions.list_failed": "সংস্করণগুলো পড়া যায়নি: {e}",
  "versions.newest": "{time} (সর্বশেষ)",
  "versions.no_elements": "কোনো উপাদান নেই",
- "versions.not_found": "সংস্করণটি আর রাখা নেই",
+ "versions.not_found": "সংস্করণটি আর রাখা নেই। অন্য একটি সংস্করণ বেছে নিন।",
  "versions.pair": "{older}-এর সাথে তুলনা করা {newer}",
  "versions.reading": "রাখা সংস্করণগুলো পড়া হচ্ছে…",
  "versions.restore": "পুনরুদ্ধার",

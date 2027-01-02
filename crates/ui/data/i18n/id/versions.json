@@ -13,7 +13,7 @@
  "versions.list_failed": "Versi tidak dapat dibaca: {e}",
  "versions.newest": "{time} (terbaru)",
  "versions.no_elements": "tidak ada elemen",
- "versions.not_found": "Versi itu tidak lagi disimpan",
+ "versions.not_found": "Versi itu tidak lagi disimpan. Pilih versi lain.",
  "versions.pair": "{newer} dibandingkan dengan {older}",
  "versions.reading": "Membaca versi yang disimpan…",
  "versions.restore": "Pulihkan",

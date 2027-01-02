@@ -2060,6 +2060,10 @@ impl Conversation {
                 Err(ProviderError::Network(_)) if attempts < retries && !acc.any => {
                     self.backoff * (attempts + 1)
                 }
+                // part of the answer is here: the address was reached, the answer broke off
+                Err(ProviderError::Network(m)) if acc.any && !m.contains("stream ended early") => {
+                    return Err(ProviderError::Network(format!("stream ended early: {m}")));
+                }
                 Err(e) => return Err(e),
             };
             attempts += 1;
@@ -3996,7 +4000,7 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
         let mut c = fast_retries(&p);
         assert!(matches!(
             turn(&mut c, Mode::ReadOnly, &mut Host::default()).0,
-            Err(ProviderError::Network(_))
+            Err(ProviderError::Network(m)) if m.starts_with("stream ended early")
         ));
         assert_eq!(p.requests().len(), 1);
     }

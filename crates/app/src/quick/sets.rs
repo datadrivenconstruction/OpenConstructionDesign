@@ -12,6 +12,8 @@ pub struct Set {
     pub name: String,
     pub level: i64,
     pub items: Vec<Sel>,
+    /// Which holder of its number each item was; empty for a set saved without it.
+    pub born: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -62,6 +64,18 @@ pub fn sel_of(k: &str, id: i64, n: u32) -> Option<Sel> {
     })
 }
 
+/// Which holder of its number `s` is now: the number of a deleted element goes to a new one.
+fn born(ed: &Editor, s: &Sel) -> i64 {
+    let (k, id, _) = sel_key(s);
+    let table = match k.as_str() {
+        "curtain" | "panel" => "curtain_wall",
+        "mep" => "mep_run",
+        "ext.footing" => "iso_footing",
+        k => k.strip_prefix("ext.").unwrap_or(k),
+    };
+    ed.model.id_generation(table, id).unwrap_or(0)
+}
+
 impl Sets {
     /// Save the selection of level `level` as "<base> N" (new number); the oldest is dropped after
     /// [`MAX`].
@@ -73,11 +87,22 @@ impl Sets {
             name: format!("{base} {n}"),
             level,
             items: sel.to_vec(),
+            born: vec![],
         });
         if self.list.len() > MAX {
             self.list.remove(0);
         }
         self.list.len() - 1
+    }
+    /// Notes which elements set `i` holds, so that a later holder of a number is not taken for one.
+    pub fn stamp(&mut self, i: usize, ed: &Editor) {
+        if let Some(s) = self.list.get_mut(i) {
+            s.born = s.items.iter().map(|x| born(ed, x)).collect();
+        }
+    }
+    /// How many elements of set `i` are not among the `found` ones recalled.
+    pub fn left_out(&self, i: usize, found: usize) -> usize {
+        self.list.get(i).map_or(0, |s| s.items.len().saturating_sub(found))
     }
     /// Set elements that still exist in the view (the level is already current).
     pub fn recall(&self, i: usize, ed: &Editor) -> Vec<Sel> {
@@ -87,8 +112,9 @@ impl Sets {
             .map(|s| {
                 s.items
                     .iter()
-                    .copied()
-                    .filter(|x| all.contains(x))
+                    .enumerate()
+                    .filter(|(k, x)| all.contains(x) && born(ed, x) == s.born.get(*k).copied().unwrap_or(0))
+                    .map(|(_, x)| *x)
                     .collect()
             })
             .unwrap_or_default()
@@ -105,6 +131,7 @@ impl Sets {
                 name: s.name.clone(),
                 level: s.level,
                 items: s.items.iter().map(sel_key).collect(),
+                born: s.born.clone(),
             })
             .collect()
     }
@@ -112,14 +139,20 @@ impl Sets {
         Sets {
             list: v
                 .iter()
-                .map(|s| Set {
-                    name: s.name.clone(),
-                    level: s.level,
-                    items: s
+                .map(|s| {
+                    // an item of a kind this build does not know goes with its note
+                    let (items, born): (Vec<Sel>, Vec<i64>) = s
                         .items
                         .iter()
-                        .filter_map(|(k, i, n)| sel_of(k, *i, *n))
-                        .collect(),
+                        .enumerate()
+                        .filter_map(|(k, (kind, i, n))| Some((sel_of(kind, *i, *n)?, s.born.get(k).copied().unwrap_or(0))))
+                        .unzip();
+                    Set {
+                        name: s.name.clone(),
+                        level: s.level,
+                        items,
+                        born: if s.born.is_empty() { vec![] } else { born },
+                    }
                 })
                 .collect(),
         }
@@ -147,6 +180,31 @@ mod tests {
             s.save("S", 1, &[]);
         }
         assert_eq!(s.list.len(), MAX);
+    }
+
+    #[test]
+    fn a_set_does_not_take_the_element_that_got_a_deleted_number() {
+        use crate::wall_tool::{Event, Mode};
+        use ddc_geom::v2;
+        let mut ed = Editor::new_in_memory().unwrap();
+        let rect = |ed: &mut Editor, x: f64| {
+            ed.set_mode(Mode::Rect);
+            ed.handle(Event::Press(v2(x, 0.0)));
+            ed.handle(Event::Release(v2(x + 4.0, 3.0)));
+            ed.set_mode(Mode::Select);
+        };
+        rect(&mut ed, 0.0);
+        let last = ed.walls.iter().map(|w| w.id).max().unwrap();
+        let mut s = Sets::default();
+        let i = s.save("Set", ed.level, &[Sel::Wall(last)]);
+        s.stamp(i, &ed);
+        assert_eq!(s.recall(i, &ed), vec![Sel::Wall(last)]);
+        ed.selection = vec![Sel::Wall(last)];
+        ed.delete_selection();
+        rect(&mut ed, 10.0);
+        assert!(ed.walls.iter().any(|w| w.id == last), "the number is given out again");
+        assert!(s.recall(i, &ed).is_empty());
+        assert_eq!(s.left_out(i, 0), 1);
     }
 
     #[test]

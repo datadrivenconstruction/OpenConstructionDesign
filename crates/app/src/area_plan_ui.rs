@@ -65,6 +65,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     let mut give: Option<Option<Din277>> = None;
     let mut draw = false;
     let mut choice = None;
+    let mut show = None;
     let shown = egui::Area::new(id)
         .order(ddc_ui::z::Z::Canvas.order())
         .fixed_pos(at)
@@ -126,6 +127,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                         });
                     });
                 }
+                show = not_counted(ui, &a.not_counted, &area);
                 if l.guessed > 0 {
                     let n = l.guessed.to_string();
                     ui.label(egui::RichText::new(crate::tr("area_plan.guessed", &[("n", &n)])).color(t.text_dim).small());
@@ -138,14 +140,35 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
         crate::area_scheme_ui::choose(ed, c);
         return;
     }
+    if let Some(room) = show {
+        ed.selection = vec![crate::editor::Sel::Room(room)];
+    }
     if draw {
         crate::tools::arm(ed, crate::tools::Kind::RoomSep, ddc_ui::i18n::current());
     }
     if let Some(cat) = give {
         if let Err(e) = ed.set_area_category(cat) {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
         }
     }
+}
+
+/// "Not counted: N, x m²" and the rooms, each a button; returns the one pressed.
+pub(crate) fn not_counted(ui: &mut egui::Ui, rooms: &[ddc_model::NotCounted], area: &dyn Fn(f64) -> String) -> Option<i64> {
+    if rooms.is_empty() {
+        return None;
+    }
+    let th = ddc_ui::theme::of(ui.ctx());
+    let total = area(rooms.iter().map(|r| r.area).sum());
+    crate::ui_kit::warn_note(ui, format!("{}: {}, {total}", crate::tr("area_scheme.not_counted", &[]), rooms.len()));
+    let mut hit = None;
+    for r in rooms {
+        let label = format!("{} {}: {}", r.number, r.name, area(r.area));
+        if ddc_ui::widgets::Button::quiet(label.trim()).small().show(ui, &th).clicked() {
+            hit = Some(r.room);
+        }
+    }
+    hit
 }
 
 /// A row's name in the room the area leaves, wrapped onto a second line when longer.
@@ -185,7 +208,7 @@ pub fn room_category(ui: &mut egui::Ui, ed: &mut Editor, room: i64) {
         let cat = sel.checked_sub(1).and_then(|i| Din277::ALL.get(i).copied());
         if cat != cur {
             if let Err(e) = ed.set_rooms_category(&[room], cat) {
-                ed.status = Some(e.to_string());
+                ed.status = Some(crate::said(&e));
             }
         }
     }

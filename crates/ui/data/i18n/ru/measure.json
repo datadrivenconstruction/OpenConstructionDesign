@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Цепочка точек",
  "measure.orphan": "Опора потеряна",
  "measure.not_planar": "Грани не параллельны",
- "measure.unsupported": "Это не измеряется",
+ "measure.unsupported": "Это не измеряется. Выберите другой элемент.",
  "cmd.ann.measure_distance": "Измерить расстояние",
  "cmd.ann.measure_gap": "Измерить просвет между гранями",
  "cmd.ann.measure_angle": "Измерить угол",

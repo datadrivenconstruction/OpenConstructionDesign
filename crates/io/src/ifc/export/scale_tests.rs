@@ -181,6 +181,13 @@ fn global_ids_are_normalised_and_other_text_is_kept() {
 /// The writer as the header named it when the hashes were taken: a release changes only this name.
 const PINNED_WRITER: &str = "DDC OpenConstructionDesign 2.0.8";
 
+/// The origin strings as the header's owner history had them when the hashes were taken.
+const PINNED_ORIGIN: [(&str, &str); 3] = [
+    ("IFCPERSON('OpenConstructionDesign','OpenConstructionDesign',", "IFCPERSON('ddc','ddc',"),
+    ("IFCORGANIZATION($,'OpenConstructionDesign',", "IFCORGANIZATION($,'ddc',"),
+    ("'OpenConstructionDesign','OpenConstructionDesign')", "'DDC OpenConstructionDesign','DDC OpenConstructionDesign')"),
+];
+
 /// Lines, bytes, hash of the normalised lines in order, and an order-free hash.
 type Sums = (u64, u64, String, u64);
 
@@ -202,7 +209,14 @@ fn digest_of(text: impl std::io::BufRead, mut bytes: u64) -> Sums {
         let l = l.unwrap();
         let named = l.matches(writer.as_str()).count() as u64;
         bytes = bytes + named * PINNED_WRITER.len() as u64 - named * writer.len() as u64;
-        let l = normalise(&l.replace(&writer, PINNED_WRITER));
+        let mut l = l.replace(&writer, PINNED_WRITER);
+        for (now, then) in PINNED_ORIGIN {
+            if l.contains(now) {
+                bytes = bytes + then.len() as u64 - now.len() as u64;
+                l = l.replace(now, then);
+            }
+        }
+        let l = normalise(&l);
         ordered.update(l.as_bytes());
         ordered.update(b"\n");
         let h = Sha256::digest(l.as_bytes());
@@ -220,13 +234,15 @@ fn digest_of(text: impl std::io::BufRead, mut bytes: u64) -> Sums {
 /// changes these numbers: update them in the same commit and say why.
 /// 2.1.1 adds one line: the IfcSIUnit of mass in the unit assignment; later ids move up by one.
 /// 2.1.2 leaves Axis and RefDirection out together and writes member weights from the model quantities.
+/// 2.1.6 adds TopStorey to the record of each of the 378 columns and Depth to the quantities of each
+/// of the 6 rectangular slabs.
 #[test]
 fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
     let m = office(1_500, 8, 6);
     let (lines, bytes, ordered, multiset) = digest(&m, 1_500);
     assert_eq!(
         (lines, bytes, ordered.as_str(), multiset),
-        (69_223, 4_396_610, "b03c7660c5990f5c", 7_942_767_534_396_386_633),
+        (69_607, 4_422_026, "9ae95bbf603e882a", 2_910_967_482_357_712_475),
     );
 }
 
@@ -265,7 +281,7 @@ fn the_mass_unit_is_all_that_changed_in_the_sample_export() {
     let (lines, bytes, ordered, multiset) = digest_of(old.as_bytes(), old.len() as u64);
     assert_eq!(
         (lines, bytes, ordered.as_str(), multiset),
-        (69_222, 4_396_557, "9882b2a56c69ef8b", 15_334_709_238_838_528_338),
+        (69_606, 4_421_973, "7445839b6cef4f4d", 4_118_157_170_665_754_502),
     );
 }
 

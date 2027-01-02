@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Erro",
- "ai.check.failed": "Não foi possível executar as verificações",
+ "ai.check.failed": "Não foi possível executar as verificações. Tente novamente; se repetir, comunique pela Ajuda.",
  "ai.check.fix_prompt": "Proponha uma correção para esta anomalia: {what}. Elementos: {els}.",
  "ai.check.hint": "Execute as verificações: as anomalias aparecem aqui.",
  "ai.check.info": "Nota",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Aguarde o fim da resposta ou pare-a.",
  "ai.err.needs_confirm": "Esta alteração precisa da sua confirmação",
  "ai.err.needs_confirm.hint": "Abra o cartão do plano e aplique-o você mesmo.",
+ "ai.err.cut": "A resposta parou a meio",
+ "ai.err.cut.hint": "Nada foi aplicado ao modelo. Os passos já concluídos aguardam no cartão do plano: verifique-os ou pergunte de novo.",
  "ai.err.context": "O pedido é longo demais para o modelo de IA",
  "ai.err.context.hint": "Reduza a seleção ou inicie uma nova conversa.",
  "ai.err.disk": "Sem espaço em disco",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Chave",
  "ai.settings.key_hint": "Cole a chave: ela vai para o cofre seguro do sistema",
  "ai.settings.key_remove": "Remover a chave",
- "ai.settings.key_store_failed": "Não foi possível guardar a chave no cofre seguro do sistema",
+ "ai.settings.key_store_failed": "Não foi possível guardar a chave no cofre seguro do sistema. Tente novamente; se repetir, comunique pela Ajuda.",
  "ai.settings.key_delete_failed": "Não foi possível eliminar a chave do cofre seguro do sistema e ela continua neste computador. A ligação permanece na lista: tente novamente",
  "ai.settings.key_held": "Esta chave estava no endereço do serviço e o cofre seguro não a aceitou. Fica guardada apenas até a aplicação fechar e foi removida do ficheiro no disco: após um reinício, introduza-a novamente. Guardar volta a tentar o cofre",
  "ai.settings.profiles_archived": "Não foi possível ler o ficheiro de ligações guardadas. Foi movido para {path} com o texto semelhante a chaves ocultado; pode ainda conter uma chave, por isso elimine-o quando já não for necessário. As ligações começam vazias: adicione-as novamente",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "A compor as plantas",
  "ai.tool.place_underlay": "Digitalização sob a planta",
  "ai.settings.preset.vendor_sub": "O endereço está preenchido. Cole a sua chave; a lista de modelos vem do fornecedor.",
- "ai.tool.underlay_on_sheets": "Fundos de referência nas folhas"
+ "ai.tool.underlay_on_sheets": "Fundos de referência nas folhas",
+ "ai.tool.list_unused": "A procurar elementos não usados",
+ "ai.tool.purge_unused": "A preparar a remoção dos não usados"
 }

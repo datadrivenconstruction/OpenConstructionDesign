@@ -19,5 +19,7 @@
  "requant.recalc": "Recalculează",
  "requant.moved": "Elemente mutate: {n}",
  "requant.old.curtain": "Pereții cortină arată deja valorile noi; „Recalculează” arată ce s-a schimbat.",
+ "requant.old.steel": "Elementele din oțel arată deja greutățile din tabelele de profile.",
+ "requant.old.steel_kept": "Greutățile oțelului nu au fost recalculate și sunt încă cele din versiunea mai veche.",
  "requant.totals": "Totaluri înainte și după"
 }

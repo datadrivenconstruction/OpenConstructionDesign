@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Най-добър компромис",
  "ai.cmp.show": "Покажи",
  "ai.cmp.apply": "Приложи",
- "ai.cmp.apply_unavailable": "Този вариант още не може да се приложи",
+ "ai.cmp.apply_unavailable": "Този вариант още не може да се приложи. Поискайте нов вариант.",
  "ai.tab.options": "Варианти",
  "ai.cmp.discard": "Отхвърли",
  "ai.cmp.rejected": "Отхвърлен",

@@ -55,7 +55,7 @@
  "dwg_add.scale": "Scale",
  "dwg_add.scale_tip": "Drawing scale: a new text is 2.5 mm tall on paper at this scale, unless the layer already has texts",
  "dwg_add.add_text": "Add text at the point",
- "dwg_add.radius": "Radius, m",
+ "dwg_add.radius": "Radius",
  "dwg_add.radius_hint": "click",
  "dwg_add.radius_tip": "Typed radius: one click on the center makes the circle. Empty: click the center, then a point on the circle",
  "dwg_add.add_circle": "Add circle at the point",

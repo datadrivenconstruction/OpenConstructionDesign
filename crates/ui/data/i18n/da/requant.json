@@ -18,5 +18,7 @@
  "requant.recalc": "Genberegn",
  "requant.moved": "Flyttede elementer: {n}",
  "requant.old.curtain": "Gardinvægge viser allerede de nye tal; „Genberegn“ viser, hvad der er ændret.",
+ "requant.old.steel": "Stålelementer viser allerede vægtene fra profiltabellerne.",
+ "requant.old.steel_kept": "Stålvægtene er ikke genberegnet og er stadig dem fra den ældre version.",
  "requant.totals": "Summer før og efter"
 }

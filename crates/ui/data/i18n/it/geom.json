@@ -50,6 +50,7 @@
  "geom.top_reset": "Altezza impostata: la sommità inclinata è diventata piana · Ctrl+Z la ripristina",
  "geom.mesh_not_prism": "L'altezza non è modificabile: allungare questa forma la deformerebbe. Rendila modificabile oppure usa gli strumenti mesh.",
  "geom.make_editable": "Rendi modificabile",
+ "geom.from_shape": "Questo elemento è una forma finita senza misure di tipo o di strati. Per cambiarne le misure scegli «{cmd}».",
  "geom.make_editable_tip": "Aggiunge un elemento nativo quando la mesh è riconosciuta con sicurezza; la mesh resta, salvo che nella finestra di conversione sia stata scelta Sostituisci mesh. Ctrl+Z annulla.",
  "geom.converted": "Convertito in elemento modificabile · Ctrl+Z annulla",
  "geom.no_fit": "Nessuna corrispondenza sicura con un elemento nativo: nulla è cambiato. Verificalo nella finestra di conversione.",

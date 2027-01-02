@@ -27,7 +27,7 @@
  "ai.settings.plan_confirm": "এর চেয়ে বেশি স্পর্শ করে এমন পরিকল্পনার আগে জিজ্ঞাসা করুন",
  "ai.settings.unit_items": "উপাদান",
  "ai.settings.spent": "এই প্রকল্পে এ পর্যন্ত খরচ: {n}",
- "ai.settings.discard": "বাতিল",
+ "ai.settings.discard": "বাদ দিন",
  "ai.settings.spent_reset": "রিসেট",
  "ai.settings.consent_grant": "এই প্রকল্পকে {host} এ পাঠানোর অনুমতি দিন",
  "cmd.ai.limits.unlimited": "এআই: পর্বে কোনো সীমা নেই",

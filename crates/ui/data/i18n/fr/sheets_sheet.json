@@ -7,5 +7,15 @@
  "sheets.dup.none": "Ouvrez une feuille pour la dupliquer",
  "sheets.dup.copy": "copie",
  "cmd.view.sheet_duplicate.short": "Dupliquer avec les vues",
- "cmd.view.sheet_duplicate_title.short": "Dupliquer le cartouche"
+ "cmd.view.sheet_duplicate_title.short": "Dupliquer le cartouche",
+ "sheets.move.to": "Déplacer vers une feuille",
+ "sheets.move.done": "Déplacé vers la feuille {number}",
+ "sheets.overlap": "Feuille {number} : pas de place libre, il recouvre ce qui s’y trouve",
+ "sheets.split.sheets": "Vers de nouvelles feuilles",
+ "sheets.rev.also": "Autres feuilles avec cet indice, renommées aussi : {n}",
+ "sheets.rev.renamed": "Indice renommé sur {n} feuilles. Annulez s’il a déjà été diffusé.",
+ "sheets.rev.left": "Inchangées, un indice ultérieur y suit : {sheets}.",
+ "sheets.rev.shared": "Un nuage sur une vue partagée avec {sheets} garde son indice : cette feuille y a sa propre révision.",
+ "sheets.print.markups": "Annotations ouvertes",
+ "sheets.print.levels_missing": "Aucune feuille ne montre le plan de : {levels}"
 }

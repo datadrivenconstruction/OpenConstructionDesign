@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Sti til en fil",
- "dlg.imp.unsupported": "Filer av typen .{ext} kan ikke importeres",
+ "dlg.imp.unsupported": "Filer av typen .{ext} kan ikke importeres. Støttet: {list}. Lagre filen i ett av disse formatene.",
  "dlg.imp.module_missing": "For å åpne {label}-filer, installer modulen deres",
  "dlg.imp.module_untrusted": "{label}-modulen er installert, men signaturen er ikke bekreftet",
  "dlg.imp.ready": "Klar",

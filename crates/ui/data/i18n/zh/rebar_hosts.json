@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "楼板",
  "rebar_hosts.kind.footing": "独立基础",
  "rebar_hosts.kind.raft": "基础底板",
+ "rebar_hosts.kind.strip_footing": "条形基础",
  "rebar_hosts.n.column": {
   "other": "# 根柱",
   "one": "# 根柱"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "other": "# 块基础底板",
   "one": "# 块基础底板"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "other": "# 个条形基础",
+  "one": "# 个条形基础"
  },
  "rebar_hosts.mixed_note": "柱和梁使用纵筋与箍筋；墙、楼板和基础使用网片。请选择同一类别后再添加钢筋。",
  "rebar_hosts.why.mixed": "所选内容同时包含柱或梁以及墙、楼板或基础。请选择同一类别。",

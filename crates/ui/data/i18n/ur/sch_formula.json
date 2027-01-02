@@ -185,5 +185,7 @@
  "sch.group_fold": "گروپ سمیٹیں",
  "sch.group_unfold": "گروپ کھولیں",
  "sch.partial_tip": "جزوی مجموعہ: {m} میں سے صرف {n} قطاروں میں قدر ہے۔ قدر نہیں: {rows}",
- "sch.partial_total": "{total} ({m} میں سے {n})"
+ "sch.partial_total": "{total} ({m} میں سے {n})",
+ "sch.f.empty_zero": "صفر شمار کیا گیا، قدر موجود نہیں: {cols}",
+ "sch.f.empty_note": "خالی قدر کو صفر شمار کرنے والے خانے: {n}"
 }

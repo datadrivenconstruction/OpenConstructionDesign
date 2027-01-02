@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Bruk dem, eller forkast dem?",
  "draw_quality.halftone": "{category} halvtone",
  "draw_quality.styles.name": "Linjetyper",
- "draw_quality.styles.other_level": "Ikke-lagrede linjetypeendringer for etasje {level}: bruk eller tilbakestill dem for å redigere denne etasjen."
+ "draw_quality.styles.other_level": "Ikke-lagrede linjetypeendringer for etasje {level}: bruk eller tilbakestill dem for å redigere denne etasjen.",
+ "draw_quality.range.other_level": "Ulagret visningsområde for nivå {level}: bruk eller tilbakestill det for å redigere dette nivået."
 }

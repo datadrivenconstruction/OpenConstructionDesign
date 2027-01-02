@@ -625,6 +625,8 @@ fn is_numeric(s: &str) -> bool {
 
 /// Column alignment as drawn: an explicit marker wins, otherwise a column of numbers is right-aligned.
 pub fn column_align(align: &[ColAlign], rows: &[Vec<Vec<Span>>], col: usize) -> ColAlign {
+    #[cfg(test)]
+    tests::ALIGNED.with(|n| n.set(n.get() + 1));
     match align.get(col).copied().unwrap_or(ColAlign::Auto) {
         ColAlign::Auto => {
             let cells: Vec<String> = rows
@@ -965,6 +967,8 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
                 });
         }
         MdBlock::Table { head, align, rows } => {
+            // once per draw: each column reads every row
+            let aligns: Vec<ColAlign> = (0..head.len()).map(|c| column_align(align, rows, c)).collect();
             egui::ScrollArea::horizontal()
                 .id_salt(("ai.md.tbl", id))
                 .auto_shrink([false, true])
@@ -974,14 +978,12 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
                         .spacing(Vec2::new(space::MD, space::XS))
                         .show_sided(ui, ("ai.md.grid", id), |ui| {
                             for (col, h) in head.iter().enumerate() {
-                                let al = column_align(align, rows, col);
-                                cell(ui, cx, h, al, Role::BodyStrong);
+                                cell(ui, cx, h, aligns[col], Role::BodyStrong);
                             }
                             ui.end_row();
                             for r in rows {
-                                for (col, c) in r.iter().enumerate() {
-                                    let al = column_align(align, rows, col);
-                                    cell(ui, cx, c, al, Role::Body);
+                                for (c, al) in r.iter().zip(&aligns) {
+                                    cell(ui, cx, c, *al, Role::Body);
                                 }
                                 ui.end_row();
                             }
@@ -1221,6 +1223,32 @@ mod tests {
         };
         assert_eq!(column_align(align, rows, 0), ColAlign::Left);
         assert_eq!(column_align(align, rows, 1), ColAlign::Right);
+    }
+
+    thread_local! {
+        pub static ALIGNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn a_long_table_reads_each_column_once_per_draw() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let text = format!("| a | b |\n|---|---|\n{}", "| x | 1 |\n".repeat(60));
+        let _ = ctx.run(Default::default(), |ctx| {
+            let _ = th.apply(ctx);
+            let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+            ALIGNED.with(|n| n.set(0));
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let b = &md_blocks(&text)[0];
+                ui.scope(|ui| block(ui, &cx, b, (0, 0)));
+            });
+        });
+        // a pass egui asks to run again may double it, the rows must not multiply it
+        assert!((2..=6).contains(&ALIGNED.with(std::cell::Cell::get)));
     }
 
     #[test]

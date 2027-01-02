@@ -3,6 +3,7 @@
 //! Saved measurements on a plan or section: the same records the 3D tool writes, drawn as the
 //! dimension primitives are (line between the measured points, value at its middle).
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use ddc_geom::V2;
 use ddc_ui::widgets::field::{dropdown_shown, dropdown_want};
@@ -40,6 +41,8 @@ pub struct DriveEdit {
     /// Where the field sits, metres on the view.
     pub at: V2,
     fresh: bool,
+    /// The text the field opened with.
+    pub shown: String,
 }
 
 #[derive(Debug)]
@@ -76,11 +79,13 @@ impl MeasureTool {
             return MeasureOut::Nothing;
         }
         if self.picks.is_empty() {
-            MeasureOut::Exit
-        } else {
-            self.picks.clear();
-            MeasureOut::Nothing
+            return MeasureOut::Exit;
         }
+        self.picks.anchors.pop();
+        if self.picks.anchors.is_empty() {
+            self.picks.clear();
+        }
+        MeasureOut::Nothing
     }
 
     /// The cursor moved: the plan's object snaps there.
@@ -165,6 +170,13 @@ impl MeasureTool {
         true
     }
 
+    /// Backspace: the selected measurement goes; else the last pick is taken back.
+    pub fn back(&mut self, ed: &mut Editor) {
+        if !self.delete_selected(ed) && !self.picks.is_empty() {
+            let _ = self.escape();
+        }
+    }
+
     /// The text Ctrl+C copies.
     pub fn selected_text(&self, ed: &Editor) -> Option<String> {
         ed.model.measure_info(self.selected?).ok().map(|i| info_text(ed, &i))
@@ -207,11 +219,14 @@ impl MeasureTool {
 
     fn pick(&mut self, ed: &mut Editor, view: ViewKey, a: Anchor) -> MeasureOut {
         let Some(spec) = self.picks.click(&ed.model, self.mode, view, a) else {
+            if self.picks.is_empty() {
+                return MeasureOut::Refused(crate::tr("measure.no_face", &[]));
+            }
             return MeasureOut::Nothing;
         };
         match save(ed, vec![spec]) {
             Ok(()) => MeasureOut::Done,
-            Err(e) => MeasureOut::Error(e.to_string()),
+            Err(e) => MeasureOut::Error(e.in_words()),
         }
     }
 
@@ -236,12 +251,14 @@ impl MeasureTool {
             })
             .min_by(|x, y| x.0.total_cmp(&y.0));
         let Some((_, id, v, at)) = best else { return false };
-        self.edit = Some(DriveEdit { id, text: crate::units::format_length(v, ed.tool.units), at, fresh: true });
+        let text = crate::units::format_length(v, ed.tool.units);
+        self.edit = Some(DriveEdit { id, shown: text.clone(), text, at, fresh: true });
         true
     }
 
     /// The field itself: Enter drives (Shift moves the first support instead of the second),
-    /// Esc closes it. The outcome of a drive is returned for the caller to report.
+    /// Esc closes it; a refused number stays in the field to be put right. The outcome of a drive
+    /// is returned for the caller to report.
     pub fn edit_ui(&mut self, ui: &mut egui::Ui, ed: &mut Editor, to_s: &dyn Fn(V2) -> Pos2) -> MeasureOut {
         let Some(e) = &mut self.edit else { return MeasureOut::Nothing };
         let (mut enter, mut esc, mut first_side) = (false, false, false);
@@ -269,9 +286,19 @@ impl MeasureTool {
         if !enter {
             return MeasureOut::Nothing;
         }
-        let Some(e) = self.edit.take() else { return MeasureOut::Nothing };
+        // Enter over the shown (rounded) value moves nothing
+        if e.text.trim() == e.shown {
+            self.edit = None;
+            return MeasureOut::Nothing;
+        }
         let side = if first_side { ddc_model::MeasureSide::A } else { ddc_model::MeasureSide::B };
-        drive_text(ed, e.id, &e.text, side)
+        let out = drive_text(ed, e.id, &e.text, side);
+        if matches!(out, MeasureOut::Refused(_) | MeasureOut::Error(_)) {
+            e.fresh = true;
+        } else {
+            self.edit = None;
+        }
+        out
     }
 
     /// The quick value under the cursor, computed and never written.
@@ -389,8 +416,10 @@ pub fn drive_text(ed: &mut Editor, id: i64, text: &str, side: ddc_model::Measure
         m.drive_measure(id, value, side).map(|_| 1)
     })) {
         Ok(()) => MeasureOut::Done,
-        Err(ddc_model::Error::Invalid(m)) if m.starts_with("unsupported") => MeasureOut::Refused(m),
-        Err(e) => MeasureOut::Error(e.to_string()),
+        Err(e) => match &e {
+            ddc_model::Error::Invalid(m) if m.starts_with("unsupported") => MeasureOut::Refused(e.in_words()),
+            _ => MeasureOut::Error(e.in_words()),
+        },
     }
 }
 
@@ -417,7 +446,7 @@ pub fn delete(ed: &mut Editor, ids: Vec<i64>) {
         m.delete_measures(&ids).map(|_| 1)
     }));
     if let Err(e) = r {
-        ed.say(crate::status::Severity::Error, e.to_string());
+        ed.say(crate::status::Severity::Error, e.in_words());
     }
 }
 
@@ -481,7 +510,7 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     // the frame and chevron take a few points more than `dropdown_want` counts
                     let w = dropdown_want(ui, &th, &names, MODE_W) + 2.0 * ddc_ui::theme::space::SM;
                     let salted = ("measure_mode", salt);
-                    if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("cmd.e3d.measure", &[]), || dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current))).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));
                     }
                     if keep && Button::secondary(&crate::tr("measure.keep", &[])).show(ui, &th).clicked() {
@@ -1060,6 +1089,49 @@ mod tests {
         assert_eq!(tool.edit.as_ref().map(|e| e.id), Some(id));
         assert!(matches!(tool.escape(), MeasureOut::Nothing));
         assert!(tool.edit.is_none(), "the first Esc closes the field, the tool stays");
+    }
+
+    /// Esc takes back one point of an angle, not all of them.
+    #[test]
+    fn esc_takes_back_the_last_point_only() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let view = ViewKey::Plan(ed.level);
+        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
+        for p in [[1.0, 0.0, 0.0], [0.0, 0.0, 0.0]] {
+            let _ = tool.click_point(&mut ed, view, p);
+        }
+        assert!(matches!(tool.escape(), MeasureOut::Nothing));
+        assert_eq!(tool.picks.anchors.len(), 1);
+        assert!(matches!(tool.escape(), MeasureOut::Nothing));
+        assert!(matches!(tool.escape(), MeasureOut::Exit));
+    }
+
+    /// A number that is not taken stays in the field with what was typed.
+    #[test]
+    fn a_refused_number_keeps_the_field_open() {
+        let (mut ed, _, w) = room();
+        let id = clear(&mut ed, &w);
+        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Clear);
+        tool.cursor = at_label(&ed, id);
+        assert!(tool.open_edit(&ed, 0.25));
+        tool.edit.as_mut().unwrap().text = "abc".into();
+        let mut raw = egui::RawInput::default();
+        raw.events.push(egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        let mut out = MeasureOut::Nothing;
+        let to_s = |p: V2| Pos2::new(p.x as f32 * 50.0, p.y as f32 * 50.0);
+        let _ = egui::Context::default().run(raw, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                out = tool.edit_ui(ui, &mut ed, &to_s);
+            });
+        });
+        assert!(matches!(out, MeasureOut::Refused(_)), "{out:?}");
+        assert_eq!(tool.edit.as_ref().map(|e| e.text.as_str()), Some("abc"));
     }
 
     /// A section has no sides to pick: an angle there is three points, the second the corner.

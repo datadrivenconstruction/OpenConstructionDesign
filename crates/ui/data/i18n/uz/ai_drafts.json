@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Qoralamani loyiha yonidagi _archive papkasiga ko'chiradi. Hech narsa o'chirilmaydi.",
  "ai.kept.discarded": "Saqlangan qoralama loyiha yonidagi _archive papkasiga ko'chirildi.",
  "ai.kept.merge_opened": "Saqlangan qoralama birlashtirish oynasida ochiq: uni o'sha yerda tekshirib, bitta bekor qilish qadami sifatida qo'llang.",
- "ai.kept.not_applied": "Loyiha yopilishidan oldin u qo'llanmadi.",
+ "ai.kept.not_applied": "Loyiha yopilishidan oldin u qo'llanmadi. Yana so'rang.",
  "ai.kept.request": "So'rov: {text}",
  "ai.kept.stopped": "Uning aylanishi to'xtagan joy: {what}.",
  "ai.kept.title": "Loyiha bilan oldingi seansdagi qoralama saqlangan: {items} ta band, {elements} ta o'zgarish. {why}",

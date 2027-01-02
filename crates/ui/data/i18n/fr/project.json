@@ -20,6 +20,7 @@
  "project.locked_save.body": "« {name} » est ouvert dans une autre fenêtre de OpenConstructionDesign : il ne peut pas être écrit. Fermez-le là-bas ou choisissez un autre nom.",
  "project.newer.title": "Fichier d'une version plus récente",
  "project.newer.body": "Ce projet a été enregistré par une version plus récente de OpenConstructionDesign (format {found} ; cette version lit jusqu'au format {supported}). Mettez le programme à jour pour l'ouvrir. Le fichier n'a pas été modifié.",
+ "project.newer.page": "Ce fichier a été enregistré par une version plus récente. Rechargez la page pour l'ouvrir. Le fichier n'a pas été modifié.",
  "project.damaged.title": "Fichier endommagé",
  "project.damaged.body": "Le projet n'a pas pu être lu : {detail}. Le fichier n'a pas été modifié.",
  "project.damaged.prev": "Copie précédente : {name}, enregistrée le {date}. Elle s'ouvre en lecture seule ; Enregistrer demandera un nouveau nom.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Supprimer définitivement les versions sélectionnées ? Sélection : {n}. Cliquez de nouveau sur le bouton.",
  "project.kept_review.empty": "Il n'y a aucune version conservée.",
  "project.kept_review.done": "Versions conservées supprimées : {n}. Toujours présentes, car utilisées ou modifiées : {left}.",
- "project.values_withdrawn": "Aucune valeur n'est plus fournie pour : {fields}. Veuillez saisir les vôtres dans Valeurs de calcul."
+ "project.values_withdrawn": "Aucune valeur n'est plus fournie pour : {fields}. Veuillez saisir les vôtres dans Valeurs de calcul.",
+ "project.rooms_not_counted": "Non comptées dans les surfaces à cause de leur nom : {names}, {area} au total. Les versions jusqu'à la 2.1.5 les comptaient. Pour en compter une, ajoutez un mot à son nom."
 }

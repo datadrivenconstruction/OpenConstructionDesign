@@ -50,6 +50,7 @@
  "geom.top_reset": "Naitakda ang taas: naging patag ang nakahilig na tuktok · Ctrl+Z para ibalik",
  "geom.mesh_not_prism": "Hindi maaaring i-edit ang taas: masisira ang hugis kapag inunat ito. Gawing editable o gamitin ang mga mesh tool.",
  "geom.make_editable": "Gawing editable",
+ "geom.from_shape": "Tapos nang hugis ang elementong ito, walang sukat ng uri o layer. Para baguhin ang mga sukat, piliin ang “{cmd}”.",
  "geom.make_editable_tip": "Nagdaragdag ng native na elemento kapag tiyak na nakilala ang mesh; mananatili ang mesh maliban kung napili ang Replace meshes sa convert window. Binabawi ng Ctrl+Z.",
  "geom.converted": "Ginawang editable na elemento · Ctrl+Z para bawiin",
  "geom.no_fit": "Walang tiyak na tugmang native na elemento: walang nabago. Suriin ito sa conversion window.",

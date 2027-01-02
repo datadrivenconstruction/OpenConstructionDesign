@@ -302,6 +302,13 @@ impl View {
         }
     }
 
+    /// The keyboard goes back to the grid, one cell on from `(row, column)`.
+    pub(super) fn step_from(&mut self, ctx: &egui::Context, (ri, j): (usize, usize), k: NavKey, rh: f32) {
+        ctx.memory_mut(|m| m.request_focus(focus_id()));
+        let cur = self.ord.iter().position(|&i| i as usize == ri).map(|p| (p, j));
+        self.go(cur, k, rh);
+    }
+
     fn begin_edit(&mut self, ctx: &egui::Context, seed: Option<String>, u: Units) {
         let Some((ri, j)) = self.active else { return };
         let Some(tb) = self.table.as_ref() else { return };

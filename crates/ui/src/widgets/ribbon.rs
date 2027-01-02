@@ -62,6 +62,8 @@ pub struct Ribbon {
     /// A type picked in a caret menu: (command, type id); the host takes it after the command ran.
     pub picked_type: Option<(String, i64)>,
     tips: KeyTips,
+    /// The list whose letters were typed this frame (`list_tip`).
+    tip_list: Option<String>,
     /// Commands of a tab that its band folded into a drop-down or the overflow menu last frame.
     folded: Option<(String, HashSet<String>)>,
     measured: Measured,
@@ -173,6 +175,12 @@ pub fn ordered_tabs(mut tabs: Vec<String>, first: &[String]) -> Vec<String> {
 pub fn button_rect(ctx: &egui::Context, id: &str) -> Option<Rect> {
     let (r, pass) = ctx.data(|d| d.get_temp::<(Rect, u64)>(egui::Id::new(("ribbon.rect", id))))?;
     (pass + 1 >= ctx.cumulative_pass_nr()).then_some(r)
+}
+
+/// The running tool is one of `cmds` or of their variants: the button they stand behind is lit.
+fn holds(reg: &Registry, cmds: &[&Command], active: Option<&str>) -> bool {
+    let is = |id: &str| active == Some(reg.resolve(id));
+    cmds.iter().any(|c| is(&c.id) || c.variants.iter().any(|v| is(v)))
 }
 
 fn note_rect(ctx: &egui::Context, id: &str, r: Rect) {
@@ -300,6 +308,7 @@ impl Default for Ribbon {
             pins_max: 0,
             pin_ask: None,
             tips: KeyTips::default(),
+            tip_list: None,
             folded: None,
             measured: Measured::default(),
             rtl: false,
@@ -339,7 +348,7 @@ pub fn group_of(id: &str) -> &'static str {
 /// Rows of the band grow from the density, not from the constants: touch rows are the small
 /// control height (32 pt), the rest keep the 24 pt rows. Returns the extra band height.
 pub fn band_extra(th: &Theme) -> f32 {
-    if th.density == crate::theme::Density::Touch {
+    if is_touch(th) {
         (th.d().control_sm - k::ROW_H).max(0.0) * k::ROWS as f32
     } else {
         0.0
@@ -374,6 +383,8 @@ impl Entry<'_> {
 }
 
 struct GroupDraw<'a> {
+    /// Group key: two groups may share a title in a language, never the key.
+    key: &'a str,
     title: String,
     /// The title repeats the only command's name: the caption row stays empty.
     title_hidden: bool,
@@ -490,9 +501,11 @@ fn build_groups_in<'a>(
             launcher: launcher.is_some(),
             collapsed_w: title_wrap.w,
             low_use: GroupIn::is_low_use(&items),
+            keeps_tie: entries.iter().any(|e| e.cmd.keeps_tie),
             items,
         });
         draws.push(GroupDraw {
+            key: g,
             title_hidden,
             title,
             title_wrap,
@@ -505,21 +518,32 @@ fn build_groups_in<'a>(
     (draws, ins)
 }
 
-/// Key tips of the commands of one tab, in group order: the mnemonic when it is free.
+/// Key tip entry of the list button of a group, and of the menu at the end of the band: the one
+/// way by keyboard to see what stands in them.
+fn list_tip(group: &str) -> String {
+    format!("#list.{group}")
+}
+const END_LIST: &str = "overflow";
+
+/// Key tips of one tab, in group order: of its commands, the mnemonic when it is free, then of the
+/// lists a narrow band folds them into. The letters come from the ids, so they are the same in
+/// every language.
 fn command_tips(groups: &[GroupDraw]) -> Vec<(String, String)> {
     let all: Vec<&Command> = groups
         .iter()
         .flat_map(|g| g.entries.iter().map(|e| e.cmd).chain(g.launcher))
         .collect();
+    let lists: Vec<&str> = groups.iter().map(|g| g.key).chain([END_LIST]).collect();
     let items: Vec<(Option<&str>, &str)> = all
         .iter()
         .map(|c| {
             let hint = c.id.split_once('.').map_or(c.id.as_str(), |x| x.1);
             (c.mnemonic.as_deref(), hint)
         })
+        .chain(lists.iter().map(|g| (None, *g)))
         .collect();
     let tips = rl::assign_tips(2, &items);
-    all.iter().map(|c| c.id.clone()).zip(tips).collect()
+    all.iter().map(|c| c.id.clone()).chain(lists.iter().map(|g| list_tip(g))).zip(tips).collect()
 }
 
 /// A key typed while key tips are shown.
@@ -534,6 +558,8 @@ enum TipKey {
 pub enum Look {
     Layers(Vec<(Color32, f32)>),
     Thumb { key: String, px: u32, rgba: std::sync::Arc<Vec<u8>> },
+    /// Closed loops of (x, y), y up, in any one unit: a section or a footing from above.
+    Outline(Vec<Vec<(f32, f32)>>),
     Text,
 }
 
@@ -562,8 +588,47 @@ struct TypeMenu {
 
 /// The id of the row that opens the whole family library: kept whatever the search says.
 pub const LIBRARY_ROW: i64 = i64::MIN;
-/// Commands whose caret menu lists the project's types.
-pub const TYPED: &[&str] = &["arch.wall", "arch.door", "arch.window"];
+/// The rows that load a type from a file and start a new one: neither starts the tool.
+pub const LOAD_ROW: i64 = i64::MIN + 1;
+pub const NEW_ROW: i64 = i64::MIN + 2;
+
+/// A row of the list that is an action, not a type.
+fn is_tail(id: i64) -> bool {
+    matches!(id, LIBRARY_ROW | LOAD_ROW | NEW_ROW)
+}
+
+/// Commands whose caret menu lists the project's types: every tool that places a type or a
+/// family. The rows come from the host, none are known here.
+pub const TYPED: &[&str] = &[
+    "arch.wall",
+    "arch.door",
+    "arch.window",
+    "arch.column",
+    "arch.floor",
+    "arch.roof",
+    "arch.ceiling",
+    "arch.stair",
+    "arch.railing",
+    "arch.ramp",
+    "arch.component",
+    "str.column",
+    "str.beam",
+    "str.slab",
+    "str.brace",
+    "str.beam_system",
+    "str.footing",
+    "str.strip_footing",
+    "str.raft",
+    "mep.duct",
+    "mep.pipe",
+    "mep.tray",
+    "mep.conduit",
+    "mep.terminal",
+    "mep.fixture",
+    "mep.light",
+    "mep.device",
+    "mep.equipment",
+];
 const TYPE_ROW_H: f32 = 40.0;
 const SWATCH_W: f32 = 44.0;
 const SWATCH_H: f32 = 26.0;
@@ -588,6 +653,22 @@ struct Row {
     on: bool,
     /// Command definition says a pick runs once (never remembered by the split button).
     once: bool,
+    /// The row ends in an arrow that opens the types of the command.
+    types: bool,
+}
+
+/// List of types opened inside a list of commands.
+#[derive(Clone)]
+struct SubList {
+    cmd: String,
+    /// The arrow that opened it by keyboard: the focus goes back there.
+    from: Option<egui::Id>,
+    fresh: bool,
+}
+
+/// Height of a row in the lists of the band: finger-sized in the touch density.
+fn list_row_h(th: &Theme) -> f32 {
+    if is_touch(th) { th.d().row } else { k::ROW_H + 4.0 }
 }
 
 impl Ribbon {
@@ -607,6 +688,11 @@ impl Ribbon {
             .get(id)
             .or_else(|| self.blocked.get(reg.resolve(id)))
             .map(String::as_str)
+    }
+
+    /// What a greyed command says: the selection's reason, else that it is still to come.
+    pub fn off_reason(&self, cat: &Catalog, reg: &Registry, id: &str) -> String {
+        self.blocked_reason(reg, id).map_or_else(|| cat.t("ribbon.soon_tip"), str::to_string)
     }
 
     /// Sets the selection category; the contextual tab opens on the first selection and
@@ -696,7 +782,8 @@ impl Ribbon {
                 } if !modifiers.command && !modifiers.alt => {
                     if *key == egui::Key::Escape {
                         keys.push(TipKey::Esc);
-                    } else if let Some(c) = key_char(physical_key.unwrap_or(*key)) {
+                    // the letter printed on the key; where the layout has none there, its place
+                    } else if let Some(c) = key_char(*key).or_else(|| key_char((*physical_key)?)) {
                         keys.push(TipKey::Char(c));
                     }
                 }
@@ -855,10 +942,12 @@ impl Ribbon {
                 ui.painter()
                     .circle_filled(r.center() + Vec2::new(d, 0.0), 1.5, fg);
             }
-            let resp = super::rich_tooltip(resp, th, &cat.t("ribbon.tabs.more"), "", "");
+            let more = cat.t("ribbon.tabs.more");
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, more.as_str()));
+            let resp = super::rich_tooltip(resp, th, &more, "", "");
             egui::Popup::menu(&resp).align(popup_align(rtl)).show(|ui| {
                 for (name, t) in &hidden_tabs {
-                    if ui.button(name).clicked() {
+                    if ui.button(crate::rtl::display(name).into_owned()).clicked() {
                         self.tab = t.clone();
                         self.peek = self.collapsed;
                         ui.close();
@@ -1014,7 +1103,8 @@ impl Ribbon {
             let pins: Vec<String> = pins.into_iter().take(fit.min(PINNED_MAX)).collect();
             // the collapsed ribbon names its tools when the row has room for every caption
             let cap_font = th.font(Role::RibbonLabel);
-            let caps: Vec<String> = pins.iter().filter_map(|id| reg.get(id)).map(|c| short_label(cat, c)).collect();
+            let caps: Vec<String> =
+                pins.iter().filter_map(|id| reg.get(id)).map(|c| short_label(cat, self.shown(reg, c))).collect();
             let cap_ws: Vec<f32> = caps.iter().map(|c| text_w(ui, c, &cap_font) + crate::theme::space::SM).collect();
             // first tools first: each takes its caption while the rest still fit as icons
             let mut budget = (xr - gap) - (tabs_end + gap) - pins.len() as f32 * STRIP_BTN;
@@ -1036,25 +1126,39 @@ impl Ribbon {
                 let r = Rect::from_min_size(pos2(x, strip.center().y - h / 2.0), vec2(w, h));
                 x = r.right();
                 let r = mirror(rtl, strip, r);
-                let label = cat.t(&cmd.label_key());
-                let on = self.enabled(reg, &id);
+                // the tool a press runs: the variant last picked, as on its band button
+                let show = self.shown(reg, cmd);
+                let label = cat.t(&show.label_key());
+                let on = self.enabled(reg, &show.id);
+                let why = if on { String::new() } else { self.off_reason(cat, reg, &show.id) };
+                let name = a11y_label(&label, "", (!on).then_some(why.as_str()));
                 let resp = ui.interact(r, ui.id().with(("ribbon.pin", id.as_str())), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, label.as_str()));
+                note_rect(ui.ctx(), &format!("{id}#pin"), r);
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, name.as_str()));
                 let fg = super::paint_state(ui, th, r, &resp, false);
                 let fg = if on { fg } else { crate::icons::tint(th, crate::icons::Tint::Disabled) };
                 let slot = mirror(rtl, r, Rect::from_min_size(r.min, vec2(STRIP_BTN, h)));
-                icons.paint(ui, &cmd.icon, STRIP_ICON as u32, Rect::from_center_size(slot.center(), Vec2::splat(STRIP_ICON)), fg);
+                icons.paint(ui, &show.icon, STRIP_ICON as u32, Rect::from_center_size(slot.center(), Vec2::splat(STRIP_ICON)), fg);
                 if named[n] {
                     let x = if rtl { slot.left() } else { slot.right() };
                     ui.painter().text(pos2(x, r.center().y), start_align(rtl), crate::rtl::display(&caps[n]), cap_font.clone(), fg);
                 }
-                let keys = cmd.mnemonic.clone().unwrap_or_default();
-                if super::rich_tooltip(resp, th, &label, "", &keys).clicked() && on {
-                    out = Some(self.split.current(&cmd.id, &cmd.variants).to_string());
+                let keys = keys_of(reg, show).join(" / ");
+                if super::rich_tooltip_reason(resp, th, &label, "", &keys, &why).clicked() {
+                    if on {
+                        out = Some(show.id.clone());
+                    } else {
+                        super::field::note_off(ui.ctx(), &why);
+                    }
                 }
             }
         }
         out
+    }
+
+    /// The command a button runs and shows: the variant last picked from its caret, else itself.
+    fn shown<'a>(&self, reg: &'a Registry, c: &'a Command) -> &'a Command {
+        reg.get(self.split.current(&c.id, &c.variants)).unwrap_or(c)
     }
 
     /// First-rank tools of the open tab that its band holds only in a drop-down right now:
@@ -1184,11 +1288,18 @@ impl Ribbon {
                     TipKey::Char(c) => {
                         if let TipHit::Hit(i) = self.tips.feed(*c, &list) {
                             let id = &ctips[i].0;
+                            if id.starts_with("#list.") {
+                                self.tip_list = Some(id.clone());
+                                self.tips.off();
+                                break;
+                            }
                             let run = reg.get(id).map_or(id.as_str(), |c| {
                                 self.split.current(&c.id, &c.variants)
                             });
                             if self.enabled(reg, run) {
                                 out = Some(run.to_string());
+                            } else {
+                                super::field::note_off(ui.ctx(), &self.off_reason(cat, reg, run));
                             }
                             self.tips.off();
                             break;
@@ -1203,7 +1314,7 @@ impl Ribbon {
             ui.allocate_exact_size(Vec2::new(ui.available_width(), bh), Sense::click());
         body_resp.context_menu(|ui| {
             if ui
-                .checkbox(&mut self.small, cat.t("ribbon.small"))
+                .checkbox(&mut self.small, crate::rtl::display(&cat.t("ribbon.small")).into_owned())
                 .clicked()
             {
                 ui.close();
@@ -1257,6 +1368,7 @@ impl Ribbon {
             }
             if let Some(cr) = go.collapsed_rect {
                 let r = mirror(rtl, body, cr.translate(origin.to_vec2()));
+                self.list_button_tip(ui, th, gd.key, r, &ctips);
                 out = self
                     .collapsed_group(ui, th, cat, reg, icons, gd, r, active)
                     .or(out);
@@ -1274,7 +1386,8 @@ impl Ribbon {
                 let r = mirror(rtl, body, mr.translate(origin.to_vec2()));
                 let rest: Vec<&Command> =
                     go.hidden(gd.entries.len()).into_iter().map(|i| gd.entries[i].cmd).collect();
-                out = self.more_list(ui, th, cat, reg, icons, (&gd.title, &more), &rest, r, active).or(out);
+                self.list_button_tip(ui, th, gd.key, r, &ctips);
+                out = self.more_list(ui, th, cat, reg, icons, (gd.key, &gd.title, &more), &rest, r, active).or(out);
             }
             if !self.small && !gd.title_hidden {
                 let row = mirror(rtl, body, Rect::from_min_size(
@@ -1308,9 +1421,10 @@ impl Ribbon {
             self.draw_note(ui, th, mirror(rtl, body, room));
         }
         if lay.overflow_from < groups.len() {
-            let rest: Vec<&Entry> = groups[lay.overflow_from..]
+            // the corner arrows of these groups have no title row left: their commands go in too
+            let rest: Vec<&Command> = groups[lay.overflow_from..]
                 .iter()
-                .flat_map(|g| g.entries.iter())
+                .flat_map(|g| g.entries.iter().map(|e| e.cmd).chain(g.launcher))
                 .collect();
             let label = format!("{} · {}", cat.t("ribbon.overflow"), rest.len());
             let r = mirror(rtl, body, Rect::from_min_size(
@@ -1318,6 +1432,13 @@ impl Ribbon {
                 vec2(m.overflow_w, k::ROW_H),
             ));
             let resp = ui.interact(r, ui.id().with("ribbon.more"), Sense::click());
+            self.list_button_tip(ui, th, END_LIST, r, &ctips);
+            self.open_by_tip(&resp, END_LIST);
+            for c in &rest {
+                for id in std::iter::once(&c.id).chain(&c.variants) {
+                    note_rect(ui.ctx(), &format!("{id}#end"), r);
+                }
+            }
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
             let fg = super::paint_state(ui, th, r, &resp, false);
             ui.painter().text(
@@ -1333,11 +1454,29 @@ impl Ribbon {
             } else {
                 super::rich_tooltip(resp, th, &cat.t("ribbon.more_tip"), "", "")
             };
-            let cmds: Vec<&Command> = rest.iter().map(|e| e.cmd).collect();
-            let (rows, heads) = self.rows_with_heads(cat, reg, &cmds, active);
-            out = self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default()).or(out);
+            let (rows, heads) = self.rows_with_heads(cat, reg, &rest, active);
+            out = self.menu(&resp, th, cat, icons, rows, &heads, &TypeMenu::default()).or(out);
         }
+        self.tip_list = None;
         out
+    }
+
+    /// The letters of the list button of `group` at `r`, while the letters of commands show.
+    fn list_button_tip(&self, ui: &Ui, th: &Theme, group: &str, r: Rect, tips: &[(String, String)]) {
+        let id = list_tip(group);
+        if let (TipLevel::Commands, Some((_, tip))) = (self.tips.level, tips.iter().find(|t| t.0 == id)) {
+            let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::new("ribbon.tips"));
+            tip_badge(&ui.ctx().layer_painter(layer), th, r.center(), tip, &self.tips.typed);
+        }
+    }
+
+    /// The letters of this list were typed: it opens, with the focus on its button, so that the
+    /// arrow keys go into it.
+    fn open_by_tip(&mut self, resp: &egui::Response, group: &str) {
+        if self.tip_list.take_if(|t| *t == list_tip(group)).is_some() {
+            resp.request_focus();
+            egui::Popup::open_id(&resp.ctx, egui::Popup::default_response_id(resp));
+        }
     }
 
     /// The text of [`Ribbon::note`] in the free part of the band; none when it is too narrow.
@@ -1378,6 +1517,9 @@ impl Ribbon {
             }
             rows.extend(self.rows_of(cat, reg, c, active));
         }
+        for r in &mut rows {
+            r.types = r.live && self.split.typed.contains(&r.id);
+        }
         (rows, heads)
     }
 
@@ -1391,23 +1533,17 @@ impl Ribbon {
                 parent: (!c.variants.is_empty()).then(|| (c.id.clone(), c.variants.clone())),
                 icon: v.icon.clone(),
                 label: cat.t(&v.label_key()),
-                keys: v
-                    .shortcuts
-                    .first()
-                    .map(|s| crate::commands::os_keys(s))
-                    .or_else(|| v.mnemonic.clone())
-                    .unwrap_or_default(),
+                keys: keys_of(reg, v).first().map(|s| crate::commands::os_keys(s)).unwrap_or_default(),
                 desc: {
                     let dk = format!("{}.desc", v.label_key());
                     let d = cat.t(&dk);
                     if d == dk { String::new() } else { d }
                 },
-                reason: self
-                    .blocked_reason(reg, &v.id)
-                    .map_or_else(|| cat.t("ribbon.soon_tip"), str::to_string),
+                reason: self.off_reason(cat, reg, &v.id),
                 live: self.enabled(reg, &v.id),
                 on: active == Some(reg.resolve(&v.id)),
                 once: v.once,
+                types: false,
             })
             .collect()
     }
@@ -1418,26 +1554,34 @@ impl Ribbon {
             return TypeMenu::default();
         }
         let kind = cmd.rsplit('.').next().unwrap_or(cmd);
+        let items = self.types.get(cmd).cloned().unwrap_or_default();
+        let (caption, hint) = match kind {
+            "wall" => ("ribbon.types.wall", "type_pick.pick.search"),
+            "door" => ("ribbon.types.door", "fam_pick.search_door"),
+            "window" => ("ribbon.types.window", "fam_pick.search_window"),
+            "duct" | "pipe" | "tray" | "conduit" => ("mep.system", "type_cat.search"),
+            _ if items.iter().any(|t| t.id == LIBRARY_ROW) => ("fam_pick.title", "fam_pick.search"),
+            _ => ("fam_params.types", "type_cat.search"),
+        };
         TypeMenu {
             on: true,
             cmd: cmd.to_string(),
-            caption: cat.t(&format!("ribbon.types.{kind}")),
+            caption: cat.t(caption),
             none: cat.t("ribbon.types.none"),
-            hint: cat.t(match kind {
-                "door" => "fam_pick.search_door",
-                "window" => "fam_pick.search_window",
-                _ => "type_pick.pick.search",
-            }),
-            items: self.types.get(cmd).cloned().unwrap_or_default(),
+            hint: cat.t(hint),
+            items,
         }
     }
 
     /// Drop-down menu under `resp`; returns the picked command and remembers split picks.
-    /// `heads` puts a caption over the row at that index (the kinds of one tool).
+    /// `heads` puts a caption over the row at that index (the kinds of one tool). A row with
+    /// types turns the list into the types of its command, with a row that leads back.
+    #[allow(clippy::too_many_arguments)]
     fn menu(
         &mut self,
         resp: &egui::Response,
         th: &Theme,
+        cat: &Catalog,
         icons: &mut IconCache,
         rows: Vec<Row>,
         heads: &[(usize, String)],
@@ -1446,20 +1590,30 @@ impl Ribbon {
         let mut out = None;
         let mut tpick = None;
         let rtl = self.rtl;
+        let sub_at = resp.id.with("types");
+        let sub: Option<SubList> = resp.ctx.data(|d| d.get_temp(sub_at));
+        let back = sub.as_ref().and_then(|s| rows.iter().find(|r| r.types && r.id == s.cmd));
+        let inner = back.map(|r| self.type_menu(cat, &r.id));
+        let ty = inner.as_ref().unwrap_or(ty);
+        let turn: std::cell::Cell<Option<Option<SubList>>> = Default::default();
         let split = &mut self.split;
         // a list taller than the room under the button wraps into columns: a shifted-up menu
         // would cover the button and hide its first rows
-        let row_h = k::ROW_H + 4.0;
+        let row_h = list_row_h(th);
+        let arrow = if rows.iter().any(|r| r.types) { row_h } else { 0.0 };
         let room = resp.ctx.screen_rect().bottom() - resp.rect.bottom() - 2.0 * row_h;
         let fit = ((room / row_h).floor() as usize).saturating_sub(usize::from(!heads.is_empty())).max(4);
-        let cols = (rows.len() + heads.len()).div_ceil(fit).max(1);
+        let want = if back.is_some() { 1 } else { (rows.len() + heads.len()).div_ceil(fit).max(1) };
+        // more columns than a narrow window holds: fewer of them, scrolled
+        let cols = want.min((((resp.ctx.screen_rect().width() - 32.0) / k::MENU_W) as usize).max(1));
+        let scroll = cols < want;
         let per_col = rows.len().div_ceil(cols).max(1);
         // a column is as wide as its longest row, within the screen; a longer name is cut
         let screen_w = resp.ctx.screen_rect().width();
-        let need = rows.iter().map(|r| row_need(&resp.ctx, th, r)).fold(k::MENU_W, f32::max);
+        let need = rows.iter().map(|r| row_need(&resp.ctx, th, r) + arrow).fold(k::MENU_W, f32::max);
         let need = ty.items.iter().map(|t| type_need(&resp.ctx, th, t)).fold(need, f32::max);
         let col_w = need.min(((screen_w - 32.0) / cols as f32).max(k::MENU_W)).round();
-        let mut draw = |ui: &mut Ui, start: usize, chunk: &[Row]| {
+        let mut draw = |ui: &mut Ui, icons: &mut IconCache, start: usize, chunk: &[Row]| {
             for (i, r) in chunk.iter().enumerate() {
                 if let Some((_, h)) = heads.iter().find(|(at, _)| *at == start + i) {
                     // painted, not a widget: a caption is no row of the menu
@@ -1469,12 +1623,26 @@ impl Ribbon {
                     let x = if rtl { ui.max_rect().right() - 8.0 - g.size().x } else { cap.left() + 8.0 };
                     ui.painter().galley(pos2(x, cap.top() + space::XS), g, ink);
                 }
-                let resp = menu_row(ui, th, icons, r, rtl);
+                let (resp, more) = menu_row(ui, th, icons, r, rtl, arrow);
+                if let Some(more) = more {
+                    let types = cat.t("fam_params.types");
+                    let name = format!("{}: {types}", r.label);
+                    more.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.as_str()));
+                    if more.clicked() {
+                        let from = more.has_focus().then_some(more.id);
+                        turn.set(Some(Some(SubList { cmd: r.id.clone(), from, fresh: true })));
+                    }
+                    super::rich_tooltip(more, th, &types, "", "");
+                }
                 let resp = if r.live {
                     super::rich_tooltip(resp, th, &r.label, &r.desc, &r.keys)
                 } else {
-                    resp.on_hover_text(r.reason.as_str())
+                    super::rich_tooltip_reason(resp, th, &r.label, &r.desc, &r.keys, &r.reason)
                 };
+                if !r.live && resp.clicked() {
+                    super::field::note_off(ui.ctx(), &r.reason);
+                    ui.close();
+                }
                 if r.live && resp.clicked() {
                     if let Some((p, vars)) = &r.parent {
                         split.choose(p, &r.id, vars, r.once);
@@ -1485,15 +1653,15 @@ impl Ribbon {
             }
         };
         // a list with a search field stays open while it is typed into; a pick closes it
-        let close = if ty.on { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
+        let close = if ty.on || arrow > 0.0 { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
         let open = egui::Popup::menu(resp).align(popup_align(rtl))
             .close_behavior(close)
             .show(|ui| {
                 ui.set_min_width(col_w);
                 ui.spacing_mut().item_spacing.y = 0.0;
-                if cols == 1 {
+                let mut list = |ui: &mut Ui, icons: &mut IconCache| if cols == 1 {
                     ui.set_max_width(col_w);
-                    draw(ui, 0, &rows);
+                    draw(ui, icons, 0, &rows);
                 } else {
                     let chunks: Vec<(usize, &[Row])> = rows.chunks(per_col).enumerate().collect();
                     ui.horizontal_top(|ui| {
@@ -1503,10 +1671,30 @@ impl Ribbon {
                         for (n, chunk) in order {
                             ui.vertical(|ui| {
                                 ui.set_width(col_w);
-                                draw(ui, n * per_col, chunk);
+                                draw(ui, icons, n * per_col, chunk);
                             });
                         }
                     });
+                };
+                if let (Some(r), Some(s)) = (back, &sub) {
+                    let resp = back_row(ui, th, cat, icons, r, rtl);
+                    if s.fresh {
+                        if s.from.is_some() {
+                            resp.request_focus();
+                        }
+                        turn.set(Some(Some(SubList { fresh: false, ..s.clone() })));
+                    }
+                    if resp.clicked() {
+                        if let Some(id) = s.from {
+                            ui.ctx().memory_mut(|m| m.request_focus(id));
+                        }
+                        turn.set(Some(None));
+                    }
+                } else if scroll {
+                    let h = fit as f32 * row_h;
+                    egui::ScrollArea::vertical().max_height(h).min_scrolled_height(h).show(ui, |ui| list(ui, icons));
+                } else {
+                    list(ui, icons);
                 }
                 if ty.on {
                     tpick = type_section(ui, th, ty, col_w, rtl);
@@ -1516,12 +1704,19 @@ impl Ribbon {
                 }
             })
             .is_some();
+        match turn.take() {
+            Some(Some(next)) => resp.ctx.data_mut(|d| d.insert_temp(sub_at, next)),
+            None if open || sub.is_none() => {}
+            _ => resp.ctx.data_mut(|d| d.remove::<SubList>(sub_at)),
+        }
         if open && ty.on {
             self.want_types = Some(ty.cmd.clone());
         }
         if let Some(id) = tpick {
             self.picked_type = Some((ty.cmd.clone(), id));
-            out = Some(ty.cmd.clone());
+            if !matches!(id, LOAD_ROW | NEW_ROW) {
+                out = Some(ty.cmd.clone());
+            }
         }
         out
     }
@@ -1572,12 +1767,13 @@ impl Ribbon {
         });
         let rtl = self.rtl;
         let words = (e.words[..e.wrap.split].join(" "), e.words[e.wrap.split..].join(" "));
-        let (main_r, caret_r) = parts(size, rect, split, rtl, large_caret(rect, e.wrap.line2, !words.1.is_empty(), rtl));
+        let (main_r, caret_r) = parts(size, rect, split, rtl, large_caret(rect, e.wrap.line2, !words.1.is_empty(), rtl), is_touch(th));
         let id = ui.id().with(("cmd", e.cmd.id.as_str()));
         let main = ui.interact(
             main_r,
             id,
-            if live { Sense::click() } else { Sense::hover() },
+            // greyed: a press gives the reason, but Tab passes by
+            if live { Sense::click() } else { Sense::CLICK },
         );
         let caret = caret_r.map(|r| ui.interact(r, id.with("caret"), Sense::click()));
         note_rect(ui.ctx(), &e.cmd.id, rect);
@@ -1725,27 +1921,20 @@ impl Ribbon {
             ));
             tip_badge(&layer, th, icon_at, tip, &self.tips.typed);
         }
-        let mut keys: Vec<String> = e.show.shortcuts.clone();
-        if keys.is_empty() {
-            // a second button of a tool shows the keys of the command it runs
-            let target = reg.get(reg.resolve(&e.show.id));
-            keys = target.map_or_else(Vec::new, |t| t.shortcuts.clone());
-        }
-        if let Some(mn) = &e.show.mnemonic {
-            keys.push(mn.clone());
-        }
+        let keys = keys_of(reg, e.show);
         let full = cat.t(&e.show.label_key());
         let dk = format!("{}.desc", e.show.label_key());
-        let reason = (!live).then(|| {
-            self.blocked_reason(reg, &e.show.id)
-                .map_or_else(|| cat.t("ribbon.soon_tip"), str::to_string)
-        });
+        let reason = (!live).then(|| self.off_reason(cat, reg, &e.show.id));
         let tip = tip_text(&full, &cat.t(&dk), &dk, &keys, reason);
         let name = a11y_label(&full, keys.first().map_or("", String::as_str), (!live).then_some(tip.reason.as_str()));
         main.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, live, name.as_str()));
         let main = super::rich_tooltip_reason(main, th, &tip.title, &tip.desc, &tip.keys, &tip.reason);
-        if main.clicked() && live {
-            out = Some(e.show.id.clone());
+        if main.clicked() {
+            if live {
+                out = Some(e.show.id.clone());
+            } else {
+                super::field::note_off(ui.ctx(), &tip.reason);
+            }
         }
         if self.pins_max > 0 && live {
             self.pin_menu(&main, cat, &e.cmd.id);
@@ -1760,7 +1949,7 @@ impl Ribbon {
             };
             let rows = self.rows_of(cat, reg, e.cmd, active);
             let ty = self.type_menu(cat, &e.cmd.id);
-            out = self.menu(&c, th, icons, rows, &[], &ty).or(out);
+            out = self.menu(&c, th, cat, icons, rows, &[], &ty).or(out);
         }
         out
     }
@@ -1778,15 +1967,20 @@ impl Ribbon {
         rect: Rect,
         active: Option<&str>,
     ) -> Option<String> {
-        let id = ui.id().with(("group", g.title.as_str()));
+        let id = ui.id().with(("group", g.key));
         let resp = ui.interact(rect, id, Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, g.title.as_str()));
-        for e in &g.entries {
-            note_rect(ui.ctx(), &e.cmd.id, rect);
+        self.open_by_tip(&resp, g.key);
+        let cmds: Vec<&Command> = g.entries.iter().map(|e| e.cmd).chain(g.launcher).collect();
+        for id in cmds.iter().flat_map(|c| std::iter::once(&c.id).chain(&c.variants)) {
+            note_rect(ui.ctx(), id, rect);
         }
+        let on = holds(reg, &cmds, active);
         let t = fade(ui, th, id, resp.hovered() || resp.has_focus());
         let p = ui.painter();
-        if resp.is_pointer_button_down_on() {
+        if on {
+            p.rect_filled(rect, th.radius("md"), th.c("accent.subtle"));
+        } else if resp.is_pointer_button_down_on() {
             p.rect_filled(rect, th.radius("md"), th.pressed_fill());
         } else if t > 0.0 {
             p.rect_filled(rect, th.radius("md"), th.hover_fill().gamma_multiply(t));
@@ -1795,7 +1989,7 @@ impl Ribbon {
             super::own_focus(p.ctx(), resp.id);
             focus_ring(p, th, rect);
         }
-        let ink = th.c("text.secondary").lerp_to_gamma(th.c("text.primary"), t);
+        let ink = if on { th.c("accent") } else { th.c("text.secondary").lerp_to_gamma(th.c("text.primary"), t) };
         let ir = Rect::from_min_size(
             pos2(
                 (rect.center().x - k::LARGE_ICON / 2.0).round(),
@@ -1805,7 +1999,7 @@ impl Ribbon {
         );
         if let Some(e) = g.entries.first() {
             let name = g.icon.unwrap_or(&e.show.icon);
-            paint_icon(ui, icons, name, k::LARGE_ICON as u32, ir, ink, false);
+            paint_icon(ui, icons, name, k::LARGE_ICON as u32, ir, ink, on);
         }
         let caption = th.font(Role::RibbonLabel);
         let w = &g.title_wrap;
@@ -1833,9 +2027,8 @@ impl Ribbon {
         } else {
             super::rich_tooltip(resp, th, &g.title, "", "")
         };
-        let cmds: Vec<&Command> = g.entries.iter().map(|e| e.cmd).chain(g.launcher).collect();
         let (rows, heads) = self.rows_with_heads(cat, reg, &cmds, active);
-        self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default())
+        self.menu(&resp, th, cat, icons, rows, &heads, &TypeMenu::default())
     }
 
     /// The "More" list of a group too wide to show whole: a row like its buttons, with the arrow
@@ -1848,22 +2041,20 @@ impl Ribbon {
         cat: &Catalog,
         reg: &Registry,
         icons: &mut IconCache,
-        (group, more): (&str, &str),
+        (key, group, more): (&str, &str, &str),
         rest: &[&Command],
         rect: Rect,
         active: Option<&str>,
     ) -> Option<String> {
         let rtl = self.rtl;
-        let resp = ui.interact(rect, ui.id().with(("group.more", group)), Sense::click());
+        let resp = ui.interact(rect, ui.id().with(("group.more", key)), Sense::click());
         let name = format!("{more}: {group}");
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.as_str()));
-        for c in rest {
-            note_rect(ui.ctx(), &c.id, rect);
+        self.open_by_tip(&resp, key);
+        for id in rest.iter().flat_map(|c| std::iter::once(&c.id).chain(&c.variants)) {
+            note_rect(ui.ctx(), id, rect);
         }
-        let on = rest.iter().any(|c| {
-            let is = |id: &str| active == Some(reg.resolve(id));
-            is(&c.id) || c.variants.iter().any(|v| is(v))
-        });
+        let on = holds(reg, rest, active);
         let fg = super::paint_state(ui, th, rect, &resp, on);
         if resp.has_focus() {
             super::own_focus(ui.ctx(), resp.id);
@@ -1888,7 +2079,7 @@ impl Ribbon {
             super::rich_tooltip(resp, th, &name, "", "")
         };
         let (rows, heads) = self.rows_with_heads(cat, reg, rest, active);
-        self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default())
+        self.menu(&resp, th, cat, icons, rows, &heads, &TypeMenu::default())
     }
 
     /// Group settings launcher: a small corner arrow at the right end of the title row.
@@ -1905,7 +2096,8 @@ impl Ribbon {
     ) -> Option<String> {
         let live = self.enabled(reg, &l.id);
         let id = ui.id().with(("launcher", l.id.as_str()));
-        let resp = ui.interact(r, id, if live { Sense::click() } else { Sense::hover() });
+        let hit = if is_touch(th) { r.expand2(vec2(TOUCH_AIR, 4.0)) } else { r };
+        let resp = ui.interact(hit, id, if live { Sense::click() } else { Sense::CLICK });
         let lname = cat.t(&l.label_key());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, live, lname.as_str()));
         note_rect(ui.ctx(), &l.id, r);
@@ -1945,15 +2137,13 @@ impl Ribbon {
         }
         let label = cat.t(&l.label_key());
         let dk = format!("{}.desc", l.label_key());
-        let reason = (!live).then(|| {
-            self.blocked_reason(reg, &l.id)
-                .map_or_else(|| cat.t("ribbon.soon_tip"), str::to_string)
-        });
-        let tip = tip_text(&label, &cat.t(&dk), &dk, &[], reason);
-        (super::rich_tooltip_reason(resp, th, &tip.title, &tip.desc, &tip.keys, &tip.reason)
-            .clicked()
-            && live)
-            .then(|| l.id.clone())
+        let reason = (!live).then(|| self.off_reason(cat, reg, &l.id));
+        let tip = tip_text(&label, &cat.t(&dk), &dk, &keys_of(reg, l), reason);
+        let hit = super::rich_tooltip_reason(resp, th, &tip.title, &tip.desc, &tip.keys, &tip.reason).clicked();
+        if hit && !live {
+            super::field::note_off(ui.ctx(), &tip.reason);
+        }
+        (hit && live).then(|| l.id.clone())
     }
 
     /// Body height: band and group titles; small-buttons mode drops the titles.
@@ -1966,19 +2156,31 @@ impl Ribbon {
     }
 }
 
+fn is_touch(th: &Theme) -> bool {
+    th.density == crate::theme::Density::Touch
+}
+
+/// What a small arrow takes beside itself in the touch density.
+const TOUCH_AIR: f32 = 8.0;
+
 /// Main and caret parts of a button; a large split button opens its menu from the arrow only.
-fn parts(size: Size, r: Rect, split: bool, rtl: bool, arrow: Pos2) -> (Rect, Option<Rect>) {
+/// For a finger the arrow takes the room around it, not only its drawing.
+fn parts(size: Size, r: Rect, split: bool, rtl: bool, arrow: Pos2, touch: bool) -> (Rect, Option<Rect>) {
     if !split {
         return (r, None);
     }
     match size {
         // the whole button runs the tool; only the arrow under the caption opens the kinds
         Size::Large => {
-            let a = Rect::from_center_size(arrow, vec2(k::CARET_W + 8.0, k::LINE_H + 6.0));
+            let mut a = Rect::from_center_size(arrow, vec2(k::CARET_W + 8.0, k::LINE_H + 6.0));
+            if touch {
+                a = a.expand2(vec2(TOUCH_AIR, 0.0));
+                a.max.y = r.bottom();
+            }
             (r, Some(a.intersect(r)))
         }
         _ => {
-            let x = r.right() - k::CARET_W;
+            let x = r.right() - k::CARET_W - if touch { k::MEDIUM_PAD_R } else { 0.0 };
             let (main, caret) = (
                 Rect::from_min_max(r.min, pos2(x, r.bottom())),
                 Rect::from_min_max(pos2(x, r.top()), r.max),
@@ -2026,6 +2228,15 @@ struct TipText {
     desc: String,
     keys: String,
     reason: String,
+}
+
+/// The keys a command is reached by: its shortcuts, else those of the command it runs, then the
+/// typed code.
+pub fn keys_of(reg: &Registry, c: &Command) -> Vec<String> {
+    let own = Some(c).filter(|c| !c.shortcuts.is_empty()).or_else(|| reg.get(reg.resolve(&c.id)));
+    let mut keys = own.map_or_else(Vec::new, |c| c.shortcuts.clone());
+    keys.extend(c.mnemonic.clone());
+    keys
 }
 
 /// A missing description (the catalog returns the key itself) falls back to the label;
@@ -2078,6 +2289,16 @@ fn chevron(p: &egui::Painter, c: Pos2, color: Color32) {
     let c = pos2(c.x.round(), px::snap(c.y, p.ctx().pixels_per_point()));
     p.add(egui::Shape::line(
         vec![c + vec2(-3.0, -1.5), c + vec2(0.0, 1.5), c + vec2(3.0, -1.5)],
+        Stroke::new(1.25, color),
+    ));
+}
+
+/// Small caret to the side.
+fn side_chevron(p: &egui::Painter, c: Pos2, left: bool, color: Color32) {
+    let c = pos2(px::snap(c.x, p.ctx().pixels_per_point()), c.y.round());
+    let d = if left { -1.5 } else { 1.5 };
+    p.add(egui::Shape::line(
+        vec![c + vec2(-d, -3.0), c + vec2(d, 0.0), c + vec2(-d, 3.0)],
         Stroke::new(1.25, color),
     ));
 }
@@ -2139,7 +2360,7 @@ fn type_need(ctx: &egui::Context, th: &Theme, t: &TypeChoice) -> f32 {
         ctx.fonts(|f| f.layout_no_wrap(crate::rtl::display(s).into_owned(), th.font(role), Color32::PLACEHOLDER).size().x)
     };
     let pw = match t.look {
-        Look::Layers(_) => SWATCH_W + 8.0,
+        Look::Layers(_) | Look::Outline(_) => SWATCH_W + 8.0,
         Look::Thumb { .. } => THUMB_PX + 8.0,
         Look::Text => 0.0,
     };
@@ -2151,7 +2372,7 @@ fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Op
     let ink = th.c("text.secondary");
     ui.add_space(space::XS);
     ui.separator();
-    let note: [(&String, Role, bool); 2] = [(&ty.caption, Role::Caption, true), (&ty.none, Role::Small, ty.items.is_empty())];
+    let note: [(&String, Role, bool); 2] = [(&ty.caption, Role::Caption, true), (&ty.none, Role::Small, ty.items.iter().all(|t| is_tail(t.id)))];
     for (text, role, show) in note {
         if !show {
             continue;
@@ -2183,8 +2404,10 @@ fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Op
         .min_scrolled_height(room)
         .show(ui, |ui| {
             let mut group = "";
+            // only families are named `Family: Type`; a colon in the name of a type means nothing
+            let families = ty.items.iter().any(|t| t.id == LIBRARY_ROW);
             for t in &ty.items {
-                let tail = t.id == LIBRARY_ROW;
+                let tail = is_tail(t.id);
                 if !tail
                     && !q.is_empty()
                     && !super::type_pick::fold(&t.name).contains(&q)
@@ -2193,7 +2416,7 @@ fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Op
                     continue;
                 }
                 // `Family: Type` rows stand under their family
-                let family = t.name.split_once(": ").map_or("", |x| x.0);
+                let family = t.name.split_once(": ").filter(|_| families).map_or("", |x| x.0);
                 if family != group {
                     group = family;
                     let g = ui.painter().layout_no_wrap(
@@ -2223,8 +2446,11 @@ fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Op
 }
 
 fn type_row(ui: &mut Ui, th: &Theme, t: &TypeChoice, w: f32, rtl: bool) -> egui::Response {
-    let h = if matches!(t.look, Look::Text) { k::ROW_H + 4.0 } else { TYPE_ROW_H };
+    let h = if matches!(t.look, Look::Text) { list_row_h(th) } else { TYPE_ROW_H };
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(w), h), Sense::click());
+    if !ui.is_rect_visible(rect) {
+        return resp;
+    }
     let name = a11y_label(&format!("{}, {}", t.name, t.detail), "", None);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.as_str()));
     let fade_t = fade(ui, th, resp.id, resp.hovered());
@@ -2234,7 +2460,7 @@ fn type_row(ui: &mut Ui, th: &Theme, t: &TypeChoice, w: f32, rtl: bool) -> egui:
     }
     let text_c = if t.current { th.c("accent") } else { th.c("text.primary") };
     let (pw, ph) = match t.look {
-        Look::Layers(_) => (SWATCH_W, SWATCH_H),
+        Look::Layers(_) | Look::Outline(_) => (SWATCH_W, SWATCH_H),
         Look::Thumb { .. } => (THUMB_PX, THUMB_PX),
         Look::Text => (0.0, 0.0),
     };
@@ -2245,6 +2471,7 @@ fn type_row(ui: &mut Ui, th: &Theme, t: &TypeChoice, w: f32, rtl: bool) -> egui:
     );
     match &t.look {
         Look::Layers(bands) => paint_swatch(p, th, pr, bands),
+        Look::Outline(loops) => paint_outline(p, th, pr, loops),
         Look::Thumb { key, px, rgba } if rgba.len() == (*px as usize).pow(2) * 4 => {
             let tex = type_texture(ui.ctx(), key, *px, rgba);
             let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
@@ -2281,6 +2508,21 @@ fn paint_swatch(p: &egui::Painter, th: &Theme, r: Rect, bands: &[(Color32, f32)]
     p.rect_stroke(r, th.radius("sm"), Stroke::new(1.0, th.c("text.secondary")), StrokeKind::Inside);
 }
 
+/// The loops as lines, fitted into `r` with one scale both ways.
+fn paint_outline(p: &egui::Painter, th: &Theme, r: Rect, loops: &[Vec<(f32, f32)>]) {
+    let all = || loops.iter().flatten().filter(|q| q.0.is_finite() && q.1.is_finite());
+    let b = all().fold(Rect::NOTHING, |b, q| b.union(Rect::from_min_max(pos2(q.0, q.1), pos2(q.0, q.1))));
+    if !b.is_finite() || b.width().max(b.height()) <= 0.0 {
+        return;
+    }
+    let room = r.shrink(2.0);
+    let k = (room.width() / b.width().max(f32::EPSILON)).min(room.height() / b.height().max(f32::EPSILON));
+    let at = |q: &(f32, f32)| room.center() + vec2((q.0 - b.center().x) * k, (b.center().y - q.1) * k);
+    for l in loops {
+        p.add(egui::Shape::closed_line(l.iter().map(at).collect(), Stroke::new(1.25, th.c("text.primary"))));
+    }
+}
+
 /// Texture of a type thumbnail, loaded once per key.
 fn type_texture(ctx: &egui::Context, key: &str, px: u32, rgba: &[u8]) -> egui::TextureHandle {
     type Cache = HashMap<String, egui::TextureHandle>;
@@ -2295,20 +2537,50 @@ fn type_texture(ctx: &egui::Context, key: &str, px: u32, rgba: &[u8]) -> egui::T
     t
 }
 
+/// The first row of a list of types inside a list of commands: the command, and the way back.
+fn back_row(ui: &mut Ui, th: &Theme, cat: &Catalog, icons: &mut IconCache, r: &Row, rtl: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(k::MENU_W), list_row_h(th)), Sense::click());
+    note_rect(ui.ctx(), &format!("{}#back", r.id), rect);
+    let name = format!("{}: {}", cat.t("type_cat.back"), r.label);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.as_str()));
+    let fg = super::paint_state(ui, th, rect, &resp, false);
+    let slot = |at: f32| {
+        let left = pos2(rect.left() + at, (rect.center().y - k::MEDIUM_ICON / 2.0).round());
+        mirror(rtl, rect, Rect::from_min_size(left, Vec2::splat(k::MEDIUM_ICON)))
+    };
+    side_chevron(ui.painter(), slot(6.0).center(), !rtl, fg);
+    let ir = slot(6.0 + k::MEDIUM_ICON + 4.0);
+    paint_icon(ui, icons, &r.icon, 16, ir, tint(th, Tint::Rest), false);
+    let x = if rtl { ir.left() - 8.0 } else { ir.right() + 8.0 };
+    let room = rect.width() - 6.0 - 2.0 * k::MEDIUM_ICON - 4.0 - 8.0 - 6.0;
+    let ink = th.c("text.primary");
+    fit_text(ui.painter(), pos2(x, rect.center().y), start_align(rtl), &r.label, &th.font(Role::Body), ink, room);
+    resp
+}
+
+/// A row of a list and, where it has types, the arrow at its end; `arrow` is the room all rows
+/// of the list keep for it.
 fn menu_row(
     ui: &mut Ui,
     th: &Theme,
     icons: &mut IconCache,
     r: &Row,
     rtl: bool,
-) -> egui::Response {
+    arrow: f32,
+) -> (egui::Response, Option<egui::Response>) {
     let w = ui.available_width().max(k::MENU_W);
-    let sense = if r.live {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, k::ROW_H + 4.0), sense);
+    let sense = if r.live { Sense::click() } else { Sense::CLICK };
+    let (whole, resp) = ui.allocate_exact_size(vec2(w, list_row_h(th)), sense);
+    let side = Rect::from_min_max(pos2(whole.right() - arrow, whole.top()), whole.max);
+    let side = mirror(rtl, whole, side);
+    let more = r.types.then(|| ui.interact(side, resp.id.with("types"), Sense::click()));
+    if let Some(m) = &more {
+        note_rect(ui.ctx(), &format!("{}#types", r.id), side);
+        let fg = super::paint_state(ui, th, side, m, false);
+        side_chevron(ui.painter(), side.center(), rtl, fg);
+    }
+    let rect = mirror(rtl, whole, Rect::from_min_max(whole.min, pos2(whole.right() - arrow, whole.bottom())));
+    note_rect(ui.ctx(), &format!("{}#row", r.id), rect);
     let name = a11y_label(&r.label, &r.keys, (!r.live).then_some(r.reason.as_str()));
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, r.live, name.as_str()));
     let t = fade(ui, th, resp.id, resp.hovered() && r.live);
@@ -2335,7 +2607,7 @@ fn menu_row(
     let room = rect.width() - 6.0 - k::MEDIUM_ICON - 8.0 - if kw > 0.0 { kw + 12.0 } else { 6.0 };
     let x = if rtl { ir.left() - 8.0 } else { ir.right() + 8.0 };
     fit_text(p, pos2(x, rect.center().y), start_align(rtl), &r.label, &th.font(Role::Body), text_c, room);
-    resp
+    (resp, more)
 }
 
 /// Paints a command icon in its slot size: the base direction, or the active one when `on`
@@ -3152,6 +3424,43 @@ mod tests {
         assert!(bad.is_empty(), "small although there is room: {bad:#?}");
     }
 
+    /// From 1280 to 1600, a window that grows by a pixel never puts a button of the most used
+    /// groups, or a small group such as Extrusion and Void extrusion, back into a list, in both looks
+    /// and every language. Only a main command that turns large may take that room.
+    #[test]
+    fn a_wider_window_keeps_the_most_used_buttons_and_the_small_groups() {
+        let widths: Vec<f32> = (1280u16..=1600).map(f32::from).collect();
+        let mains = |g: &GroupIn| g.items.iter().filter(|it| it.daily.is_some()).count();
+        let (mut bad, mut looked): (std::collections::BTreeSet<String>, usize) = Default::default();
+        for look in LOOKS {
+            for lang in Lang::ALL.iter().copied() {
+                let mut before: (String, usize, Vec<usize>) = Default::default();
+                each_layout_from(look, lang, &widths, &mut |tab, w, draws, ins, lay| {
+                    let mut shown: Vec<usize> = lay.groups.iter().map(|g| g.items.len()).collect();
+                    shown.resize(ins.len(), 0);
+                    let large = |(g, i): &(&rl::GroupOut, &GroupIn)| {
+                        mains(i) > 0 && g.stage != Stage::Collapsed && i.main_large(g.stage)
+                    };
+                    let large = lay.groups.iter().zip(ins).filter(large).count();
+                    let first = ins.iter().map(GroupIn::priority).min();
+                    if before.0 == tab && large <= before.1 {
+                        for (n, i) in ins.iter().enumerate() {
+                            let keeps = i.items.len() < mains(i).max(1) + rl::MORE_MIN || Some(i.priority()) == first;
+                            if keeps && shown[n] < before.2[n] {
+                                let title = &draws[n].title;
+                                bad.insert(format!("{lang:?} {look:?} {tab} @{w}: {title} {} -> {}", before.2[n], shown[n]));
+                            }
+                        }
+                        looked += 1;
+                    }
+                    before = (tab.to_string(), large, shown);
+                });
+            }
+        }
+        assert!(looked >= 300 * 2 * Lang::ALL.len(), "{looked} steps");
+        assert!(bad.is_empty(), "{} times a button goes back into a list in a wider window: {bad:#?}", bad.len());
+    }
+
     /// Systems shows commands of other tabs too: each once in the tab, with the caption it has at
     /// home, and the band is used at the usual desktop widths in every language.
     #[test]
@@ -3268,6 +3577,65 @@ mod tests {
         assert_eq!(r.measured.of.as_ref().map(|o| o.0), Some(Lang::De));
         let caption = (false, de.t("ribbon.overflow"));
         assert!(r.measured.text.borrow().contains_key(&caption), "the other language is not measured");
+    }
+
+    /// A tool behind a folded group or a "More" list lights the button it stands behind.
+    #[test]
+    fn a_button_that_holds_the_running_tool_is_lit() {
+        let reg = Registry::builtin();
+        let cat = Catalog::new(Lang::En);
+        let th = Theme::new(crate::Mode::Light, crate::Density::Compact);
+        let ctx = egui::Context::default();
+        let _ = crate::theme::install_fonts(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let mut icons = IconCache::default();
+        let (mut groups, mut variants) = (0, 0);
+        for tab in ["arch", "modify"] {
+            let mut r = Ribbon { tab: tab.into(), ..Default::default() };
+            let mut lit = |active: Option<&str>| {
+                let mut found = vec![];
+                for _ in 0..3 {
+                    let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(760.0, 600.0));
+                    let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                    let out = ctx.run(raw, |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            r.show(ui, &th, &cat, &reg, &mut icons, active);
+                        });
+                    });
+                    found = out
+                        .shapes
+                        .iter()
+                        .filter_map(|s| match &s.shape {
+                            egui::Shape::Rect(b) if b.fill == th.c("accent.subtle") => Some(b.rect),
+                            _ => None,
+                        })
+                        .collect();
+                }
+                found
+            };
+            let idle = lit(None);
+            let cmds = reg.on_tab(tab);
+            let at = |c: &Command| button_rect(&ctx, &c.id);
+            let mut behind: Vec<(Rect, &Command)> = vec![];
+            for c in &cmds {
+                let Some(b) = at(c) else { continue };
+                if cmds.iter().filter(|o| at(o) == Some(b)).count() > 1 {
+                    behind.push((b, *c));
+                }
+            }
+            for (b, c) in behind {
+                // the first variant that stands behind this button, else the command
+                let own = |v: &&String| button_rect(&ctx, v).is_none_or(|r| r == b);
+                let run = c.variants.iter().find(own).map_or(c.id.as_str(), |v| v.as_str());
+                variants += usize::from(run != c.id);
+                let now = lit(Some(reg.resolve(run)));
+                // the arrow of a split button lies in the button that is lit
+                let within = |lit: &[Rect]| lit.iter().any(|r| r.contains_rect(b));
+                assert!(!within(&idle) && within(&now), "{tab}: {run} runs, {b:?} is not lit: {now:?}");
+                groups += 1;
+            }
+        }
+        assert!(groups >= 20 && variants >= 1, "{groups} commands behind a button, {variants} variants");
     }
 
     /// The "More" list opens by a click and from the keyboard, read from either side, names every
@@ -3605,7 +3973,11 @@ mod tests {
                         g.stage
                     );
                     let gain = g.w - rl::group_at(gi, Stage::Collapsed, &m).0;
-                    if g.stage == min && gain > 0.0 {
+                    // from 1280 px on a wider band keeps a small group it has opened
+                    // (a_wider_window_keeps_the_most_used_buttons_and_the_small_groups)
+                    let daily = gi.items.iter().filter(|it| it.daily.is_some()).count();
+                    let kept = w >= 1280.0 && gi.items.len() < daily.max(1) + rl::MORE_MIN;
+                    if g.stage == min && gain > 0.0 && !kept {
                         assert!(!waits(gain - 8.0), "{tag}: {} open before a group in use", draws[i].title);
                     }
                 }
@@ -3784,6 +4156,8 @@ mod tests {
         }
     }
 
+    const OPENING_TOOLS: [&str; 3] = ["arch.wall", "arch.door", "arch.window"];
+
     /// Wall, door and window have a caret that lists the project's types; at 1366 in four
     /// languages the three large buttons keep their captions and the caret under them, side by
     /// side without touching.
@@ -3799,7 +4173,7 @@ mod tests {
                 let mut rects: Vec<(String, Rect)> = vec![];
                 for p in &g.items {
                     let e = &draws[gi].entries[p.item];
-                    if TYPED.contains(&e.cmd.id.as_str()) {
+                    if OPENING_TOOLS.contains(&e.cmd.id.as_str()) {
                         assert_eq!(p.size, Size::Large, "{lang:?} {}", e.cmd.id);
                         assert!(p.rect.width() >= e.wrap.w - 0.5, "{lang:?} {}: caption and caret need {}", e.cmd.id, e.wrap.w);
                     }
@@ -3816,6 +4190,332 @@ mod tests {
         for id in TYPED {
             let c = reg.get(id).unwrap();
             assert!(Ribbon::default().split.is_split(&c.id, &c.variants), "{id} has a caret");
+        }
+    }
+
+    /// The ribbon alone in a window, driven with the mouse and the keys.
+    struct Rig {
+        ctx: egui::Context,
+        th: Theme,
+        cat: Catalog,
+        reg: Registry,
+        icons: IconCache,
+        r: Ribbon,
+        size: Vec2,
+        t: f64,
+        nodes: Vec<(String, Rect)>,
+        texts: Vec<String>,
+    }
+
+    impl Rig {
+        fn new(lang: Lang, tab: &str, size: Vec2) -> Rig {
+            let ctx = egui::Context::default();
+            let _ = crate::theme::install_fonts(&ctx);
+            ctx.enable_accesskit();
+            let _ = ctx.run(egui::RawInput::default(), |_| {});
+            Rig {
+                ctx,
+                th: Theme::new(crate::Mode::Light, crate::Density::Compact),
+                cat: Catalog::new(lang),
+                reg: Registry::builtin(),
+                icons: IconCache::default(),
+                r: Ribbon { tab: tab.into(), rtl: lang.is_rtl(), ..Default::default() },
+                size,
+                t: 0.0,
+                nodes: vec![],
+                texts: vec![],
+            }
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) -> Option<String> {
+            fn texts(s: &egui::Shape, out: &mut Vec<String>) {
+                match s {
+                    egui::Shape::Vec(v) => v.iter().for_each(|x| texts(x, out)),
+                    egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                    _ => {}
+                }
+            }
+            self.t += 0.3;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+                time: Some(self.t),
+                events,
+                ..Default::default()
+            };
+            let Rig { ctx, th, cat, reg, icons, r, .. } = self;
+            let mut picked = None;
+            let out = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    picked = r.show(ui, th, cat, reg, icons, None).or(picked.take());
+                });
+            });
+            self.texts.clear();
+            out.shapes.iter().for_each(|s| texts(&s.shape, &mut self.texts));
+            let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+            self.nodes = nodes
+                .iter()
+                .filter_map(|(_, n)| Some((n.label()?.to_string(), n.bounds()?)))
+                .map(|(l, b)| (l, Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32))))
+                .collect();
+            picked
+        }
+
+        fn rest(&mut self) {
+            for _ in 0..4 {
+                self.frame(vec![]);
+            }
+        }
+
+        fn click(&mut self, at: Pos2) -> Option<String> {
+            let press = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            self.frame(vec![egui::Event::PointerMoved(at)]);
+            self.frame(vec![press(true)]);
+            let picked = self.frame(vec![press(false)]);
+            self.rest();
+            picked
+        }
+
+        /// What a greyed control said since the last call.
+        fn said(&self) -> Option<String> {
+            use crate::widgets::field::{take_refusal, Why};
+            take_refusal(&self.ctx).map(|r| match r.why {
+                Why::Text(t) => t,
+                w => panic!("{w:?}"),
+            })
+        }
+
+        fn rect(&self, id: &str) -> Rect {
+            button_rect(&self.ctx, id).unwrap_or_else(|| panic!("{id} is not drawn"))
+        }
+    }
+
+    /// A greyed command gives its reason to a press wherever it stands: on the band, in the menu
+    /// of an arrow, in the one-line ribbon and under a key tip. Nothing runs.
+    #[test]
+    fn a_greyed_command_says_why_when_pressed() {
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            let mut g = Rig::new(lang, "arch", vec2(1920.0, 900.0));
+            let why = g.cat.t("ribbon.soon_tip");
+            for id in ["arch.door", "arch.wall_room"] {
+                g.r.blocked.insert(id.into(), why.clone());
+            }
+            g.rest();
+            let b = g.rect("arch.door");
+            let at = pos2(b.center().x, b.top() + 8.0);
+            let shown = crate::rtl::display(&why).into_owned();
+            g.frame(vec![egui::Event::PointerMoved(at)]);
+            g.rest();
+            assert!(g.texts.contains(&shown), "{lang:?}: {shown:?} is not in the tooltip: {:?}", g.texts);
+            assert_eq!(g.said(), None, "{lang:?}: hover alone says nothing");
+            // the press puts the tooltip away; the window says the reason in its message instead
+            assert_eq!(g.click(at), None, "{lang:?}: a greyed tool runs");
+            assert_eq!(g.said().as_ref(), Some(&why), "{lang:?}: button");
+            assert!(!g.texts.contains(&shown), "{lang:?}: the tooltip covers the band after a press");
+
+            let arrow = g.rect("arch.wall_room").center();
+            g.click(arrow);
+            let row = g.rect("arch.wall_room#row").center();
+            assert_eq!(g.click(row), None, "{lang:?}: a greyed row runs");
+            assert_eq!(g.said().as_ref(), Some(&why), "{lang:?}: row of the menu");
+
+            g.r.collapsed = true;
+            g.frame(vec![egui::Event::PointerGone]);
+            g.rest();
+            let pin = g.rect("arch.door#pin");
+            assert_eq!(g.click(pin.left_center() + vec2(8.0, 0.0)), None, "{lang:?}: a greyed pin runs");
+            assert_eq!(g.said().as_ref(), Some(&why), "{lang:?}: one-line ribbon");
+        }
+        let mut g = Rig::new(Lang::En, "arch", vec2(1920.0, 900.0));
+        g.r.blocked.insert("arch.wall".into(), "why".into());
+        g.rest();
+        g.r.tips.level = TipLevel::Commands;
+        for key in [egui::Key::W, egui::Key::A] {
+            let picked = g.frame(vec![egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            }]);
+            assert_eq!(picked, None);
+        }
+        assert_eq!(g.said().as_deref(), Some("why"), "key tip");
+    }
+
+    fn typed_key(key: egui::Key, place: egui::Key) -> egui::Event {
+        egui::Event::Key { key, physical_key: Some(place), pressed: true, repeat: false, modifiers: Default::default() }
+    }
+
+    /// A key tip is the letter printed on the key: on a keyboard with A and Q or Y and Z swapped
+    /// too. Where the layout has no Latin letter on a key, its place counts.
+    #[test]
+    fn key_tips_follow_the_letters_printed_on_the_keys() {
+        use egui::Key;
+        for keys in [
+            [(Key::W, Key::W), (Key::A, Key::A)],
+            [(Key::W, Key::Z), (Key::A, Key::Q)],
+            [(Key::Quote, Key::W), (Key::A, Key::A)],
+        ] {
+            let mut g = Rig::new(Lang::En, "arch", vec2(1920.0, 900.0));
+            g.rest();
+            g.r.tips.level = TipLevel::Commands;
+            let picked: Vec<Option<String>> = keys.iter().map(|(k, at)| g.frame(vec![typed_key(*k, *at)])).collect();
+            assert_eq!(picked[1].as_deref(), Some("arch.wall"), "{keys:?}");
+        }
+    }
+
+    /// The arrow of a split button is a target for a finger in the touch density, and it stays
+    /// beside the tool: the rest of the button still runs it.
+    #[test]
+    fn the_small_arrows_fit_a_finger_in_the_touch_density() {
+        let m = rl::Metrics::for_theme(&Theme::new(crate::Mode::Light, crate::Density::Touch));
+        for rtl in [false, true] {
+            for (size, w, h) in [(Size::Large, 72.0, m.band_h), (Size::Medium, 120.0, m.row_h)] {
+                let r = Rect::from_min_size(pos2(10.0, 4.0), vec2(w, h));
+                let arrow = large_caret(r, 0.0, false, rtl);
+                let (_, flat) = parts(size, r, true, rtl, arrow, false);
+                let (main, caret) = parts(size, r, true, rtl, arrow, true);
+                let (flat, caret) = (flat.unwrap(), caret.unwrap());
+                assert!(caret.width() >= 24.0 && caret.height() >= 32.0, "{rtl} {w}: {caret:?}");
+                assert!(r.contains_rect(caret) && caret.contains_rect(flat), "{rtl} {w}: {caret:?} {flat:?}");
+                assert!(main.contains(r.center_top() + vec2(0.0, 6.0)) && !caret.contains(r.center_top() + vec2(0.0, 6.0)));
+            }
+        }
+    }
+
+    /// By keyboard alone a narrow band is as open as a wide one: each list it folds commands into
+    /// has letters, and they open it.
+    #[test]
+    fn the_lists_of_a_narrow_band_open_by_their_letters() {
+        for lang in [Lang::En, Lang::Ar] {
+            let mut g = Rig::new(lang, "arch", vec2(360.0, 900.0));
+            g.rest();
+            let m = rl::Metrics::default();
+            let tw = |s: &str, _t: bool| s.chars().count() as f32 * 6.0;
+            let cmds = g.r.tab_commands(&g.reg);
+            let (draws, _) = build_groups(&cmds, &g.reg, &g.cat, &g.r.split, &tw, &m);
+            let tip = command_tips(&draws).into_iter().find(|t| t.0 == list_tip(END_LIST)).expect("letters of the end menu").1;
+            let rows = |g: &Rig| g.reg.all().iter().filter(|c| button_rect(&g.ctx, &format!("{}#row", c.id)).is_some()).count();
+            assert_eq!(rows(&g), 0);
+            g.r.tips.level = TipLevel::Commands;
+            g.frame(vec![]);
+            assert!(g.texts.iter().any(|t| *t == tip), "{lang:?}: {tip} is not shown");
+            for c in tip.chars() {
+                let k = egui::Key::from_name(&c.to_string()).expect("a key");
+                assert_eq!(g.frame(vec![typed_key(k, k)]), None);
+            }
+            g.rest();
+            assert!(rows(&g) > 0, "{lang:?}: the list stays closed");
+            assert_eq!(g.r.tips.level, TipLevel::Off);
+        }
+    }
+
+    /// The corner arrow of a group does the same, and gives its reason to the pointer first.
+    #[test]
+    fn a_greyed_group_arrow_says_why_when_pressed() {
+        let mut g = Rig::new(Lang::En, "arch", vec2(5200.0, 900.0));
+        let drawn = |g: &Rig| {
+            let corner = g.reg.all().iter().filter(|c| c.launcher && c.tab.as_deref() == Some("arch"));
+            corner.filter_map(|c| Some((c.id.clone(), button_rect(&g.ctx, &c.id)?))).find(|(_, r)| r.width() < 24.0)
+        };
+        g.rest();
+        let (id, r) = drawn(&g).expect("a group with a corner arrow");
+        assert_eq!(g.click(r.center()).as_deref(), Some(id.as_str()), "the arrow runs its command");
+        g.frame(vec![egui::Event::PointerGone]);
+        g.r.blocked.insert(id.clone(), "why".into());
+        // two moves: the first after the pointer was gone counts as no movement
+        g.frame(vec![egui::Event::PointerMoved(r.center() - vec2(1.0, 1.0))]);
+        g.frame(vec![egui::Event::PointerMoved(r.center())]);
+        g.rest();
+        assert!(g.texts.iter().any(|t| t == "why"), "{id}: {:?}", g.texts);
+        assert_eq!(g.click(r.center()), None, "{id}: a greyed arrow runs");
+        assert_eq!(g.said().as_deref(), Some("why"), "{id}");
+    }
+
+    /// The one-line ribbon shows the variant it runs.
+    #[test]
+    fn a_pin_shows_the_variant_it_runs() {
+        let mut g = Rig::new(Lang::En, "arch", vec2(1920.0, 900.0));
+        let vars = g.reg.get("arch.wall").unwrap().variants.clone();
+        assert!(g.r.split.choose("arch.wall", "arch.wall_room", &vars, false));
+        g.r.collapsed = true;
+        g.rest();
+        let name = g.cat.t("cmd.arch.wall_room");
+        let pin = g.rect("arch.wall#pin");
+        assert!(g.nodes.iter().any(|(l, r)| *l == name && r.center().distance(pin.center()) < 2.0), "{:?}", g.nodes);
+        let at = pin.left_center() + vec2(8.0, 0.0);
+        assert_eq!(g.click(at).as_deref(), Some("arch.wall_room"));
+    }
+
+    /// Two groups with one title in a language stay two lists: a click opens only its own.
+    #[test]
+    fn groups_with_the_same_title_open_apart() {
+        let own = |g: &Rig, group: &str| -> Vec<String> {
+            let cmds = g.reg.on_tab("struct");
+            cmds.into_iter().filter(|c| group_name(c) == group && !c.launcher).map(|c| c.id.clone()).collect()
+        };
+        for lang in [Lang::Ar, Lang::Hu] {
+            let mut tried = 0;
+            for w in (400..1300).step_by(50) {
+                let mut g = Rig::new(lang, "struct", vec2(w as f32, 900.0));
+                assert_eq!(g.cat.t("rgroup.grids"), g.cat.t("rgroup.str_space"), "{lang:?}: other titles, choose another pair");
+                g.rest();
+                let (a, b) = (own(&g, "grids"), own(&g, "str_space"));
+                // one rect for every command of a group: the group is folded into its drop-down
+                let list = |g: &Rig, ids: &[String]| {
+                    let r: Vec<Option<Rect>> = ids.iter().map(|i| button_rect(&g.ctx, i)).collect();
+                    r[0].filter(|_| r.len() > 1 && r.iter().all(|x| *x == r[0]))
+                };
+                let (Some(at), Some(_)) = (list(&g, &a), list(&g, &b)) else { continue };
+                tried += 1;
+                g.click(at.center());
+                let open = |g: &Rig, ids: &[String]| ids.iter().any(|i| button_rect(&g.ctx, &format!("{i}#row")).is_some());
+                assert!(open(&g, &a), "{lang:?} {w}: the list of the group stays shut");
+                assert!(!open(&g, &b), "{lang:?} {w}: the list of the other group opens with it");
+            }
+            assert!(tried > 0, "{lang:?}: the two groups are folded at no width");
+        }
+    }
+
+    /// The longest list of a narrow, low window stays between its sides.
+    #[test]
+    fn a_long_menu_fits_a_narrow_window() {
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            let mut g = Rig::new(lang, "arch", vec2(360.0, 480.0));
+            g.rest();
+            let more = format!("{} \u{b7}", g.cat.t("ribbon.overflow"));
+            let at = g.nodes.iter().find(|(l, _)| l.starts_with(&more)).map(|n| n.1.center());
+            g.click(at.unwrap_or_else(|| g.rect("arch.roof").center()));
+            let rows: Vec<Rect> =
+                g.reg.all().iter().filter_map(|c| button_rect(&g.ctx, &format!("{}#row", c.id))).collect();
+            assert!(rows.len() > 8, "{lang:?}: {} rows", rows.len());
+            for r in rows {
+                assert!(r.left() >= 0.0 && r.right() <= g.size.x, "{lang:?}: a row at {r:?}");
+            }
+        }
+    }
+
+    /// A button that runs another command names the keys of that command, in the tooltip and in
+    /// the menus alike.
+    #[test]
+    fn every_command_names_the_keys_that_reach_it() {
+        let reg = Registry::builtin();
+        for c in reg.all() {
+            let keys = keys_of(&reg, c);
+            let runs = reg.get(reg.resolve(&c.id)).unwrap_or(c);
+            for k in c.mnemonic.iter().chain(if c.shortcuts.is_empty() { &runs.shortcuts } else { &c.shortcuts }) {
+                assert!(keys.contains(k), "{}: {k} is not among {keys:?}", c.id);
+            }
+        }
+        let r = Ribbon::default();
+        let cat = Catalog::new(Lang::En);
+        for c in reg.all().iter().filter(|c| !keys_of(&reg, c).is_empty()) {
+            assert!(!r.rows_of(&cat, &reg, c, None)[0].keys.is_empty(), "{}: its row shows no keys", c.id);
         }
     }
 
@@ -3881,6 +4581,136 @@ mod tests {
         assert_eq!(picked.as_deref(), Some("arch.door"));
     }
 
+    /// "Where is..." rings the button a command stands on or behind: also in the narrowest band
+    /// each command of the tab names one.
+    #[test]
+    fn a_narrow_band_still_says_where_each_command_is() {
+        let mut to_the_end = 0;
+        for tab in ["arch", "struct", "view", "annotate"] {
+            let seen = |w: f32, end: bool| -> std::collections::BTreeSet<String> {
+                let mut g = Rig::new(Lang::De, tab, vec2(w, 900.0));
+                g.rest();
+                let at = |id: &str| button_rect(&g.ctx, id).is_some() || end && button_rect(&g.ctx, &format!("{id}#end")).is_some();
+                g.reg.on_tab(tab).into_iter().filter(|c| at(&c.id)).map(|c| c.id.clone()).collect()
+            };
+            let (wide, narrow) = (seen(4000.0, false), seen(360.0, true));
+            assert!(wide.len() > 5, "{tab}: {wide:?}");
+            to_the_end += wide.len() - seen(360.0, false).intersection(&wide).count();
+            assert!(wide.is_subset(&narrow), "{tab}: {:?}", wide.difference(&narrow).collect::<Vec<_>>());
+        }
+        assert!(to_the_end > 0, "no command went to the end menu");
+    }
+
+    /// A tool folded into the list of its group, into "More" or into the menu at the end of the
+    /// band has its list of types there: the arrow of its row opens it, a pick starts the tool.
+    #[test]
+    fn a_folded_tool_lists_its_types_too() {
+        let row = TypeChoice { id: 5, name: "one".into(), detail: String::new(), look: Look::Text, current: false };
+        let mut folded = std::collections::BTreeSet::new();
+        for lang in [Lang::En, Lang::Ar] {
+            for (tab, w) in [("arch", 360.0), ("struct", 360.0), ("systems", 360.0), ("arch", 1100.0), ("systems", 1100.0)] {
+                let mut g = Rig::new(lang, tab, vec2(w, 900.0));
+                for id in TYPED {
+                    g.r.types.insert(id.to_string(), vec![row.clone()]);
+                }
+                let more = format!("{} \u{b7}", g.cat.t("ribbon.overflow"));
+                let own: Vec<String> = g.reg.on_tab(tab).into_iter().map(|c| c.id.clone()).collect();
+                for id in own.into_iter().filter(|id| TYPED.contains(&id.as_str())) {
+                    egui::Popup::close_all(&g.ctx);
+                    g.rest();
+                    let end = g.nodes.iter().find(|(l, _)| l.starts_with(&more)).map(|n| n.1);
+                    let Some(b) = button_rect(&g.ctx, &id).or(end) else { continue };
+                    g.click(b.center_top() + vec2(0.0, 6.0));
+                    g.rest();
+                    if button_rect(&g.ctx, &format!("{id}#row")).is_none() {
+                        continue;
+                    }
+                    let open = button_rect(&g.ctx, &format!("{id}#types")).unwrap_or_else(|| panic!("{lang:?} {tab} {w}: {id} has no types"));
+                    assert_eq!(g.click(open.center()), None, "{id}: the arrow starts the tool");
+                    g.rest();
+                    assert_eq!(g.r.want_types.as_deref(), Some(id.as_str()));
+                    // and back to the commands
+                    g.click(g.rect(&format!("{id}#back")).center());
+                    g.rest();
+                    g.click(g.rect(&format!("{id}#types")).center());
+                    g.rest();
+                    let at = g.rect(&format!("{id}#type5")).center();
+                    assert_eq!(g.click(at).as_deref(), Some(id.as_str()));
+                    assert_eq!(g.r.picked_type.take(), Some((id.clone(), 5)));
+                    g.rest();
+                    assert!(button_rect(&g.ctx, &format!("{id}#type5")).is_none(), "{id}: the list stays after the pick");
+                    folded.insert(id);
+                }
+            }
+        }
+        assert!(folded.len() >= 12, "only {folded:?} are folded");
+    }
+
+    /// The rows that load a type and start a new one are told to the host and start no tool; a
+    /// type with a section is drawn by its outline.
+    #[test]
+    fn load_and_new_rows_do_not_start_the_tool() {
+        let row = |id, look| TypeChoice { id, name: format!("row {id}"), detail: String::new(), look, current: false };
+        let square = vec![(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)];
+        for (id, starts) in [(LOAD_ROW, false), (NEW_ROW, false), (5, true)] {
+            let mut g = Rig::new(Lang::En, "arch", vec2(1366.0, 768.0));
+            let rows = vec![row(5, Look::Outline(vec![square.clone()])), row(LOAD_ROW, Look::Text), row(NEW_ROW, Look::Text)];
+            g.r.types.insert("arch.floor".into(), rows);
+            g.rest();
+            let b = button_rect(&g.ctx, "arch.floor").expect("the floor button");
+            g.click(pos2(b.center().x, b.top() + k::LABEL_TOP + 1.5 * k::LINE_H));
+            let at = button_rect(&g.ctx, &format!("arch.floor#type{id}")).expect("the row is drawn").center();
+            let picked = g.click(at);
+            assert_eq!(g.r.picked_type, Some(("arch.floor".to_string(), id)));
+            assert_eq!(picked.as_deref(), starts.then_some("arch.floor"), "row {id}");
+        }
+    }
+
+    /// Only families are named `Family: Type`: a colon in the name of a type is no heading. Of a
+    /// long list only the rows in sight are drawn.
+    #[test]
+    fn a_colon_heads_families_only_and_hidden_rows_are_not_drawn() {
+        let row = |id, name: String| TypeChoice { id, name, detail: String::new(), look: Look::Text, current: false };
+        for families in [false, true] {
+            let mut g = Rig::new(Lang::En, "arch", vec2(1366.0, 768.0));
+            let mut rows: Vec<_> = (1..=2000).map(|i| row(i, format!("Deck: {i} mm"))).collect();
+            rows.extend(families.then(|| row(LIBRARY_ROW, "Whole library".into())));
+            g.r.types.insert("arch.floor".into(), rows);
+            g.rest();
+            let b = button_rect(&g.ctx, "arch.floor").expect("the floor button");
+            g.click(pos2(b.center().x, b.top() + k::LABEL_TOP + 1.5 * k::LINE_H));
+            g.rest();
+            assert_eq!(g.texts.iter().any(|t| t == "Deck"), families, "a heading");
+            let drawn = g.texts.iter().filter(|t| t.starts_with("Deck: ")).count();
+            assert!((3..60).contains(&drawn), "{drawn} rows drawn");
+        }
+    }
+
+    /// An outline keeps its proportions inside the preview.
+    #[test]
+    fn an_outline_fits_the_preview_with_one_scale() {
+        let ctx = egui::Context::default();
+        let th = Theme::new(crate::Mode::Light, crate::Density::Comfortable);
+        let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(SWATCH_W, SWATCH_H));
+        let out = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                paint_outline(ui.painter(), &th, r, &[vec![(0.0, 0.0), (0.2, 0.0), (0.2, 0.4), (0.0, 0.4)]]);
+                paint_outline(ui.painter(), &th, r, &[vec![], vec![(1.0, 1.0)]]);
+            });
+        });
+        let paths: Vec<Rect> = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Path(p) => Some(Rect::from_points(&p.points)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(paths.len(), 1, "nothing to draw draws nothing");
+        assert!(r.contains_rect(paths[0]), "{:?}", paths[0]);
+        assert!((paths[0].height() / paths[0].width() - 2.0).abs() < 0.01, "{:?}", paths[0]);
+    }
+
     /// Wall swatch: bands in proportion to the layer thicknesses, in the given colours.
     #[test]
     fn wall_swatch_draws_layer_bands_in_proportion() {
@@ -3923,7 +4753,7 @@ mod tests {
         let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1366.0, 768.0));
         for lang in [Lang::En, Lang::De, Lang::Ru] {
             let cat = Catalog::new(lang);
-            for id in TYPED {
+            for id in OPENING_TOOLS {
                 let c = reg.get(id).unwrap();
                 let title = cat.t(&c.label_key());
                 let dk = format!("{}.desc", c.label_key());

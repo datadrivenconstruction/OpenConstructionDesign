@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "নির্বাচিত উপাদানে “{key}” ক্ষেত্র বদলানো যায় না",
+ "query.err.cannot_change": "নির্বাচিত উপাদানে “{key}” ক্ষেত্র বদলানো যায় না। অন্য একটি ফিল্ড বেছে নিন।",
  "query.err.div0": "শূন্য দিয়ে ভাগ",
  "query.err.empty_cond": "শর্ত খালি",
  "query.err.expect_assign": "“field=value” প্রত্যাশিত",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "#টি রুম",
   "other": "#টি রুম"
- }
+ },
+ "query.err.no_material": "“{name}” নামে কোনো উপাদান নেই: নাম বদলানো বা মুছে ফেলা হয়েছে।"
 }

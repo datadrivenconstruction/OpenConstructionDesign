@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "قطار {row}: ڈرائنگ کا کوئی حصہ {part} نہیں ہے",
  "dwg_layers.err.value": "{part}: نام، رنگ یا موٹائی پڑھی نہیں جا سکتی",
  "cmd.view.dwg_layers": "DWG لیئرز…",
- "cmd.view.dwg_layers.desc": "DWG ڈرائنگ کے ہر حصے کے لیے لیئر کا نام اور لکیر کی موٹائی مقرر کرتا ہے۔"
+ "cmd.view.dwg_layers.desc": "DWG ڈرائنگ کے ہر حصے کے لیے لیئر کا نام اور لکیر کی موٹائی مقرر کرتا ہے۔",
+ "dwg_layers.by_category": "زمرے کے مطابق",
+ "dwg_layers.by_category_note": "خالی نام ڈرائنگ کے حصے کی لیئر برقرار رکھتا ہے۔ سرمئی بھرائیاں یہاں اپنا شیڈ برقرار رکھتی ہیں۔",
+ "dwg_layers.col.category": "زمرہ",
+ "dwg_layers.band.cut": "{category}، کٹا ہوا",
+ "dwg_layers.band.view": "{category}، منظر میں",
+ "dwg_layers.presets": "تیار جدول:",
+ "dwg_layers.preset.category": "زمرے کے مطابق",
+ "dwg_layers.preset.weight": "لکیر کی موٹائی کے مطابق",
+ "dwg_layers.links_left": "لنک شدہ ماڈلز DWG میں نہیں لکھے جاتے، نہ جیومیٹری کے طور پر اور نہ حوالوں کے طور پر: {names}"
 }

@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "থামান",
  "sheets.print.build_stopped": "পৃষ্ঠা তৈরি বন্ধ হয়েছে",
  "sheets.print.retry": "আবার তৈরি করুন",
- "sheets.print.build_failed": "প্রিভিউ তৈরি করা যায়নি"
+ "sheets.print.build_failed": "প্রিভিউ তৈরি করা যায়নি",
+ "sheets.print.not_to_scale": "স্কেল অনুযায়ী নয়",
+ "sheets.print.fitted": "{pct} % হারে {paper}-এ বসানো হয়েছে: শিটে লেখা স্কেল এই মুদ্রণে মাপা যাবে না।",
+ "sheets.print.tiles": "100 % রেখে কয়েকটি পৃষ্ঠায় ভাগ করুন",
+ "sheets.print.tiled": "100 %-এ: {paper}-এর {n}টি পৃষ্ঠা, {mm} মিমি করে ওভারল্যাপ।",
+ "sheets.print.own_paper": "শিটের কাগজে ছাপুন",
+ "sheets.print.ink": "রং",
+ "sheets.print.ink_grey": "ধূসর মাত্রা",
+ "sheets.print.ink_black": "সাদা-কালো"
 }

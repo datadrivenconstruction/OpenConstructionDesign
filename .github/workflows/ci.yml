@@ -122,6 +122,7 @@ jobs:
       - run: python tools/test_net_files.py
       - run: python tools/test_citation.py
       - run: python tools/test_mcp_bundle.py
+      - run: python tools/test_mcp_tasks.py
       # for the test jobs, which start much later
       - name: files from the net
         if: ${{ !cancelled() }}

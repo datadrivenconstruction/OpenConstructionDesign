@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Yapay zeka asistanı ve ajanlar neleri değiştirebilir",
+ "ai.access.hint": "Her şeyi her zaman okuyabilirler. İşaretsiz bir türü eklemez, değiştirmez ve silmezler; siz düzenlemeye devam edebilirsiniz. Projede saklanır.",
+ "ai.access.refused": "{what} olduğu gibi kalır: yapay zeka asistanı ve ajanlar bu türü ({kind}) değiştiremez. Yapay zeka asistanı ayarlarında, Proje sayfasında izin verin: {setting}"
+}

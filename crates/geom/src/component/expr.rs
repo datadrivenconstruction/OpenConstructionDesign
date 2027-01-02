@@ -51,6 +51,8 @@ pub enum Dialect {
     /// Names in `[brackets]`, `;` between arguments, `=` and `<>`, no units on numbers,
     /// function names in any case.
     Sheet,
+    /// [`Dialect::Sheet`] with units on numbers (`900mm`, `2'6"`), as schedule formulas take.
+    Schedule,
 }
 
 /// What went wrong, apart from the English text: callers map the code to their own wording.
@@ -191,11 +193,12 @@ struct P<'a> {
     i: usize,
     depth: usize,
     sheet: bool,
+    units: bool,
 }
 
 /// Safe parsing limits: nesting and text length. This is the one formula evaluator of the
 /// product (dimensions, lazy if, division by zero and non-finite results are errors); schedule
-/// formulas (app/schedule/formula.rs) are parsed and evaluated here too, in the `Sheet` dialect.
+/// formulas (app/schedule/formula.rs) are parsed and evaluated here too, in the `Schedule` dialect.
 pub const MAX_DEPTH: usize = 64;
 pub const MAX_LEN: usize = 1000;
 
@@ -386,7 +389,7 @@ impl P<'_> {
         };
         if c.is_ascii_digit() || c == '.' {
             let v = self.number()?;
-            let unit = if self.sheet { None } else { self.unit() };
+            let unit = if self.units { self.unit() } else { None };
             let Some((k, d)) = unit else {
                 return Ok(Expr::Num(q(v, NUMBER)));
             };
@@ -477,7 +480,8 @@ pub fn parse_in(src: &str, dialect: Dialect) -> Result<Expr, ExprError> {
         s: &s,
         i: 0,
         depth: 0,
-        sheet: dialect == Dialect::Sheet,
+        sheet: dialect != Dialect::Component,
+        units: dialect != Dialect::Sheet,
     };
     let e = p.or()?;
     if let Some(c) = p.peek() {

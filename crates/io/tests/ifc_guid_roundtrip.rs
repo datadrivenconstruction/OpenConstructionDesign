@@ -5,10 +5,15 @@
 
 use std::collections::BTreeMap;
 
-use ddc_io::ifc::{export_ifc_with, import_ifc, IfcOptions, IfcSchema};
+use ddc_geom::mesh::Mesh;
+use ddc_geom::{v2, v3};
+use ddc_io::ifc::patch::{check_patched, patch_file};
+use ddc_io::ifc::{export_ifc_with, import_ifc, import_ifc_file, IfcOptions, IfcSchema};
 use ddc_model::{
-    BeamJoin, BeamSpec, ColumnSpec, Just, LayerSpec, MemberShape, Model, OpeningSpec, RoofKind,
-    RoofSpec, RoomSpec, SlabSpec, StairSpec, WallSpec,
+    BeamJoin, BeamSpec, BraceSpec, CeilingSpec, ColumnSpec, CompSpec, CurtainSpec, FootingSpec, FootingStep, Form, GridLines,
+    GridSpec, Just, LayerSpec, MassSpec, MemberShape, MepDomain, MepSection, MepShape, Model, MullionSection, OpeningSpec,
+    RailingHost, RailingSpec, RampSpec, RoofKind, RoofSpec, RoomSpec, RunSpec, SepSpec, SlabSpec, SolidForm, SolidFrame,
+    SolidSection, SolidSpec, StairSpec, StripFootingSpec, SystemKind, WallSpec, ZoneSpec,
 };
 
 fn lay(material: &str, thickness: f64) -> LayerSpec {
@@ -242,4 +247,170 @@ fn global_ids_survive_stair_flights() {
     let (all, _) = ids(&text);
     assert!(all.values().any(|c| c == "IFCSTAIRFLIGHT"), "fixture has no stair flights");
     chain(IfcSchema::Ifc4);
+}
+
+/// Every link kind the importer makes. `ifc::export::guids` holds the importer against its own list.
+const KINDS: [&str; 29] = [
+    "beam", "brace", "building", "ceiling", "col", "comp", "curtain_wall", "grid", "iso_footing", "level", "mass",
+    "mep_run", "mep_system", "mesh", "opening", "opening_fill", "project", "railing", "ramp", "roof", "room", "room_sep",
+    "site", "slab", "solid", "stair", "strip_footing", "wall", "zone",
+];
+
+/// `source` with one of each other kind, clear of each other in plan.
+fn every_kind() -> Model {
+    let mut m = source();
+    let one = |m: &Model, q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    let level = one(&m, "SELECT id FROM level ORDER BY elevation LIMIT 1");
+    let slab_type = one(&m, "SELECT id FROM slab_type");
+    let member_type = one(&m, "SELECT id FROM member_type ORDER BY id LIMIT 1");
+    let room = one(&m, "SELECT id FROM room");
+    m.add_wall_type("Spare", &[lay("brick", 0.3)]).unwrap();
+    let outer = vec![(0.5, 0.5), (4.5, 0.5), (4.5, 3.5), (0.5, 3.5)];
+    m.add_ceiling(&CeilingSpec { level, slab_type, height: 2.6, outer, holes: vec![] }).unwrap();
+    m.add_room_sep(&SepSpec { level, a: (2.5, 0.0), b: (2.5, 4.0) }).unwrap();
+    m.add_grid(&GridSpec::line("A", (0.0, -2.0), (10.0, -2.0))).unwrap();
+    m.add_zone(&ZoneSpec { name: "Fire 1".into(), rooms: vec![room] }).unwrap();
+    m.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(0.0, 15.0, 0.0), (4.0, 15.0, 0.0)]))).unwrap();
+    let mid = m.add_level("Mid", 0.5).unwrap();
+    m.add_ramp(&RampSpec::new(level, Some(mid), vec![(0.0, 20.0), (12.0, 20.0)])).unwrap();
+    let section = MullionSection::Rect { w: 0.05, d: 0.1 };
+    m.add_curtain_wall(&CurtainSpec {
+        level,
+        name: "CW".into(),
+        a: (0.0, 10.0),
+        b: (4.0, 10.0),
+        bulge: 0.0,
+        base_offset: 0.0,
+        height: 3.0,
+        u: GridLines::Spacing(1.0),
+        v: GridLines::Spacing(1.5),
+        interior: section,
+        border: section,
+        lines: Default::default(),
+        top: vec![],
+    })
+    .unwrap();
+    m.add_footing(&FootingSpec {
+        level,
+        column: None,
+        at: (40.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 1.4, h: 0.5 }],
+        top_offset: 0.0,
+        material: "concrete".into(),
+    })
+    .unwrap();
+    m.add_strip_footings(&[StripFootingSpec {
+        level,
+        wall: None,
+        a: (40.0, 5.0),
+        b: (46.0, 5.0),
+        bulge: 0.0,
+        width: 0.6,
+        depth: 0.4,
+        ecc: 0.0,
+        top_offset: 0.0,
+        material: "concrete".into(),
+    }])
+    .unwrap();
+    let (a, b) = ((20.0, 0.0, 0.0), (24.0, 0.0, 3.0));
+    m.add_brace(&BraceSpec { level, member_type, a, b, start: None, end: None, rotation: 0.0 }).unwrap();
+    let square = vec![v2(60.0, 0.0), v2(61.0, 0.0), v2(61.0, 1.0), v2(60.0, 1.0)];
+    m.add_solid(&SolidSpec {
+        level,
+        name: "Block".into(),
+        void: false,
+        material: "oak".into(),
+        ifc: None,
+        frame: SolidFrame::default(),
+        form: SolidForm::Extrusion { profile: SolidSection::polygon(square), start: 0.0, end: 2.0 },
+    })
+    .unwrap();
+    let corners = [(50.0, 0.0, 0.0), (51.0, 0.0, 0.0), (50.0, 1.0, 0.0), (50.2, 0.2, 1.3)];
+    let tetra = Mesh {
+        positions: corners.map(|(x, y, z)| v3(x, y, z)).to_vec(),
+        triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]],
+        face_of: vec![0, 1, 2, 3],
+    };
+    m.add_mesh(Some(level), "generic", "tetra", &tetra).unwrap();
+    let form = Form::Cuboid { lo: (80.0, 0.0, 0.0), hi: (82.0, 3.0, 4.0) };
+    m.add_mass(&MassSpec { level, name: "Tower".into(), void: false, inplace: false, form }).unwrap();
+    let system = m.add_mep_system("CW-1", SystemKind::ColdWater).unwrap();
+    let pipe = MepSection::new(MepDomain::Pipe, MepShape::Round { d: 0.025 });
+    m.add_mep_run(&RunSpec::new(system, level, pipe, vec![(1.0, 1.0, 2.5), (3.0, 1.0, 2.5)])).unwrap();
+    let family = "family Post\ncategory generic\nhost none\ntype \"A\"\nextrude Post rect(0, 0, 100mm, 100mm) z(0, 500mm)\n";
+    let family = m.load_family(family).unwrap();
+    let ctype = m.comp_types(family).unwrap()[0].0;
+    m.add_component(&CompSpec::at(level, ctype, 30.0, 10.0)).unwrap();
+    m
+}
+
+fn every_kind_keeps_its_id(schema: IfcSchema) {
+    let (first, _) = export_ifc_with(&every_kind(), &opts(schema)).unwrap();
+    let first = foreign(&first);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let links: Vec<(String, String)> = {
+        let mut st = m.sql().prepare("SELECT kind, guid FROM ext_ref ORDER BY kind, guid").unwrap();
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        rows.map(|r| r.unwrap()).collect()
+    };
+    let absent: Vec<&str> = KINDS.into_iter().filter(|k| !links.iter().any(|l| l.0 == *k)).collect();
+    assert!(absent.is_empty(), "{schema:?}: not read back as their kind: {absent:?}");
+
+    let (second, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+    let ((want, _), (got, _)) = (ids(&first), ids(&second));
+    // a link that names an extra piece (`g#1`, `g~1`) is no GlobalId of the file
+    let lost: Vec<_> = links.iter().filter(|(_, g)| want.contains_key(g) && got.get(g) != want.get(g)).collect();
+    assert!(lost.is_empty(), "{schema:?}: GlobalIds lost: {lost:?}");
+    let spare = |t: &str| {
+        let line = t.lines().find(|l| l.contains("IFCWALLTYPE('") && l.contains("'Spare'")).map(str::to_string);
+        line.and_then(|l| l.split('\'').nth(1).map(str::to_string))
+    };
+    assert!(spare(&first).is_some(), "{schema:?}: the type no wall uses is not in the file");
+    assert_eq!(spare(&second), spare(&first), "{schema:?}: a wall type no wall uses");
+}
+
+#[test]
+fn every_imported_kind_keeps_its_id_ifc4() {
+    every_kind_keeps_its_id(IfcSchema::Ifc4);
+}
+
+#[test]
+fn every_imported_kind_keeps_its_id_ifc2x3() {
+    every_kind_keeps_its_id(IfcSchema::Ifc2x3);
+}
+
+#[test]
+fn an_edited_footing_is_written_into_its_source() {
+    let dir = std::env::temp_dir().join(format!("ddc_guid_pad_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let text = foreign(&export_ifc_with(&every_kind(), &opts(IfcSchema::Ifc4)).unwrap().0);
+    std::fs::write(&src, &text).unwrap();
+    let mut m = Model::open(dir.join("w.ddc").to_str().unwrap()).unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let key = m.sources().unwrap().remove(0).source;
+    let pad = |m: &Model| m.sql().query_row("SELECT id FROM iso_footing", [], |r| r.get::<_, i64>(0)).unwrap();
+    let guid = |m: &Model| {
+        m.sql().query_row("SELECT guid FROM ext_ref WHERE kind='iso_footing'", [], |r| r.get::<_, String>(0)).unwrap()
+    };
+    let id = pad(&m);
+    let mut spec = m.footing(id).unwrap();
+    spec.at.0 += 1.0;
+    m.update_footing(id, &spec).unwrap();
+
+    let p = patch_file(&m, &key, &src, &out, None).unwrap();
+    assert!(p.edited == 1 && p.will_not.is_empty(), "{} {:?}", p.edited, p.will_not);
+    if let Some(e) = &p.expect {
+        check_patched(&out, e, None).unwrap();
+    }
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut back, &out).unwrap();
+    let x = back.footing(pad(&back)).unwrap().at.0;
+    assert!((x - 41.0).abs() < 1e-6, "{x}");
+    assert_eq!(guid(&back), guid(&m));
+    let _ = std::fs::remove_dir_all(&dir);
 }

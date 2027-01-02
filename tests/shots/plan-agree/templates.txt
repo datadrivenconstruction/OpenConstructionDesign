@@ -1,0 +1,33 @@
+# A view template made from one plan, given to another, on screen and on the sheets.
+size 1800x1300
+scale 1
+sample-demo house
+mode select
+quiet
+fit
+frames 6
+drawing-set basic
+wait 3
+ai-tool set_view_props {"title":"x","view":"level:1","scale":50,"detail":"fine"}
+frames 6
+run view.template
+frames 8
+tap 750,447
+type House 50
+frames 4
+shot window.png
+tap 1013,447
+frames 8
+shot made.png
+key escape
+frames 4
+level Level 2
+frames 6
+shot before.png
+tap 1703,555
+frames 6
+shot list.png
+tap 1690,627
+frames 8
+shot applied.png
+set-pdf templates-{lang}.pdf

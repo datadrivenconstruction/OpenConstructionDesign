@@ -12,5 +12,6 @@
  "area_scheme.empty": "Belum ada area di tingkat ini. Gambar yang pertama.",
  "hint.scheme_area.first": "Titik pertama garis luar area",
  "hint.scheme_area.pick": "Klik di dalam keliling dinding tertutup untuk membuat area",
- "tool.scheme_area": "Area skema"
+ "tool.scheme_area": "Area skema",
+ "area_scheme.not_counted": "Tidak dihitung (halaman, ruang kosong)"
 }

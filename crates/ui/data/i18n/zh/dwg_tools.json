@@ -55,7 +55,7 @@
  "dwg_add.scale": "比例",
  "dwg_add.scale_tip": "图纸比例：在此比例下，新文字在图纸上高 2.5 mm，除非图层已有文字",
  "dwg_add.add_text": "在该点添加文字",
- "dwg_add.radius": "半径，m",
+ "dwg_add.radius": "半径",
  "dwg_add.radius_hint": "单击",
  "dwg_add.radius_tip": "输入半径：在圆心单击一次即生成圆。留空：单击圆心，再单击圆上一点",
  "dwg_add.add_circle": "在该点添加圆",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "已在图层 {layer} 上添加文字",
  "dwg_add.st.circle_added": "已在图层 {layer} 上添加圆",
  "dwg_add.st.arc_added": "已在图层 {layer} 上添加圆弧",
- "dwg_add.length": "长度，m",
+ "dwg_add.length": "长度",
  "dwg_add.length_hint": "点击",
  "dwg_add.length_tip": "输入长度：每次点击设定方向，下一个点恰好位于距上一点此长度处。留空：点位于您点击的位置"
 }

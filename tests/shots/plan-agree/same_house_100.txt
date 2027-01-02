@@ -1,0 +1,17 @@
+# The working plan and the printed plan of the house model at 1:100.
+size 1800x1300
+scale 1
+sample-demo house
+mode select
+quiet
+fit
+frames 6
+shot bare.png
+drawing-set basic
+wait 3
+ai-tool set_view_props {"title":"x","view":"level:1","scale":100,"detail":"medium"}
+wait 2
+fit
+frames 8
+shot screen.png
+set-pdf same_house_100-{lang}.pdf

@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Arrêter",
  "sheets.print.build_stopped": "Création de la page interrompue",
  "sheets.print.retry": "Recréer",
- "sheets.print.build_failed": "L'aperçu n'a pas pu être créé"
+ "sheets.print.build_failed": "L'aperçu n'a pas pu être créé",
+ "sheets.print.not_to_scale": "Pas à l'échelle",
+ "sheets.print.fitted": "Ajusté au format {paper} à {pct} % : les échelles inscrites sur les feuilles ne peuvent pas être mesurées sur ce tirage.",
+ "sheets.print.tiles": "Garder 100 %, répartir sur plusieurs pages",
+ "sheets.print.tiled": "À 100 % : {n} pages {paper} avec {mm} mm de recouvrement.",
+ "sheets.print.own_paper": "Imprimer au format de la feuille",
+ "sheets.print.ink": "Couleurs",
+ "sheets.print.ink_grey": "Niveaux de gris",
+ "sheets.print.ink_black": "Noir et blanc"
 }

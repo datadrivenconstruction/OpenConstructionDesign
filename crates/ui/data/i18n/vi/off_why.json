@@ -26,5 +26,7 @@
  "off_why.in_use": "Đang được sử dụng",
  "off_why.unsaved": "Hãy lưu trước",
  "off_why.read_end": "Hãy đọc hết văn bản trước",
- "off_why.read_width": "Mở rộng cửa sổ để xem toàn bộ văn bản"
+ "off_why.read_width": "Mở rộng cửa sổ để xem toàn bộ văn bản",
+ "off_why.no_sheet": "Hãy mở một bản vẽ trước",
+ "off_why.no_set": "Chưa có bộ bản vẽ nào"
 }

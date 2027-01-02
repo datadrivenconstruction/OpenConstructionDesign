@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "hindi mababago ang field \"{key}\" sa mga napiling elemento",
+ "query.err.cannot_change": "hindi mababago ang field \"{key}\" sa mga napiling elemento. Pumili ng ibang field.",
  "query.err.div0": "paghahati sa zero",
  "query.err.empty_cond": "walang laman na kondisyon",
  "query.err.expect_assign": "inaasahan ang \"field=value\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# kuwarto",
   "other": "# kuwarto"
- }
+ },
+ "query.err.no_material": "Walang materyal na \"{name}\": pinalitan ang pangalan o binura."
 }

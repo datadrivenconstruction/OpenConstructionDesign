@@ -290,6 +290,94 @@ fn split_key(t: &str) -> Option<(&str, &str)> {
     Some((&t[..at], &t[at + 1..]))
 }
 
+/// Filter text `t` with its number operands (`>5`, `1..10`) through `f`; a plain search stays.
+fn operands(t: &str, f: &dyn Fn(&str) -> String) -> String {
+    let t = t.trim();
+    if let Some(r) = t.strip_prefix('!') {
+        return format!("!{}", operands(r, f));
+    }
+    for op in ["<>", ">=", "<=", ">", "<", "="] {
+        if let Some(r) = t.strip_prefix(op) {
+            return format!("{op}{}", f(r));
+        }
+    }
+    match t.split_once("..") {
+        Some((a, b)) => format!("{}..{}", f(a), f(b)),
+        None => t.to_string(),
+    }
+}
+
+/// The filter as it is stored: numbers with a decimal point and no thousands groups, which every
+/// language reads alike. A number the interface language cannot read stays as typed.
+pub fn plain_filter(t: &str) -> String {
+    plain_from(t, crate::units::ui_decimal_mark())
+}
+
+/// A filter typed with the decimal mark `old`, in the mark of the person now.
+pub fn turned_filter(t: &str, old: crate::units::DecimalMark) -> String {
+    own_filter(&plain_from(t, old))
+}
+
+fn plain_from(t: &str, mark: crate::units::DecimalMark) -> String {
+    operands(t, &|s| {
+        // in feet and inches a space parts the fraction, it groups no thousands
+        let groups = !s.contains(['\'', '"', '/']);
+        crate::units::normalize_locale_numbers(s, mark, groups).unwrap_or_else(|_| s.to_string())
+    })
+}
+
+/// A stored filter in the decimal mark of the person.
+pub fn own_filter(t: &str) -> String {
+    if crate::units::ui_decimal_mark() == crate::units::DecimalMark::Point {
+        return t.to_string();
+    }
+    operands(t, &|s| {
+        if s.contains(',') {
+            return s.to_string();
+        }
+        let next = s.chars().skip(1).map(Some).chain([None]);
+        s.chars().zip(next).map(|(c, n)| if c == '.' && n.is_some_and(|n| n.is_ascii_digit()) { ',' } else { c }).collect()
+    })
+}
+
+/// Rewrites the filters and colour rules on number columns with `f`. A rule of a later version
+/// stays as it is.
+pub fn map_filters(filters: &mut [(String, String)], format: &mut [paint::Rule], numeric: &dyn Fn(&str) -> bool, f: &dyn Fn(&str) -> String) {
+    let rules = format.iter_mut().filter(|r| r.raw.is_none()).map(|r| (&r.key, &mut r.when));
+    for (key, text) in filters.iter_mut().map(|(k, t)| (&*k, t)).chain(rules) {
+        let new = f(text);
+        if new != *text && numeric(key) {
+            *text = new;
+        }
+    }
+}
+
+/// `d` with its filters through `f`; the columns are looked up only when a text would change.
+pub(super) fn mapped(ed: &Editor, d: &MultiDef, f: &dyn Fn(&str) -> String) -> MultiDef {
+    let mut d = d.clone();
+    let cats = d.cats.clone();
+    let numeric = |k: &str| {
+        let all = &super::Scope::Building;
+        let has = |c: &Cat| super::build_scope(ed, *c, crate::ui_lang(), all).numeric(k);
+        k.starts_with("f:") || cats.iter().any(has)
+    };
+    map_filters(&mut d.filters, &mut d.format, &numeric, f);
+    d
+}
+
+/// [`load`] with the numbers of the filters in the person's decimal mark, for a form.
+pub fn load_own(ed: &Editor) -> Vec<MultiDef> {
+    load(ed).iter().map(|d| mapped(ed, d, &own_filter)).collect()
+}
+
+/// [`save`] of definitions from [`load_own`]: a schedule nobody changed keeps its stored text.
+pub fn save_own(ed: &mut Editor, defs: &[MultiDef]) -> Result<bool, String> {
+    let was: Vec<(MultiDef, MultiDef)> = load(ed).into_iter().map(|d| (mapped(ed, &d, &own_filter), d)).collect();
+    let kept = |d: &MultiDef| was.iter().find(|w| w.0 == *d).map(|w| w.1.clone());
+    let out: Vec<MultiDef> = defs.iter().map(|d| kept(d).unwrap_or_else(|| mapped(ed, d, &plain_filter))).collect();
+    save(ed, &out)
+}
+
 pub fn filters_text(f: &[(String, String)]) -> String {
     f.iter()
         .map(|(k, t)| format!("{k}: {t}"))
@@ -489,6 +577,11 @@ pub fn build_beside(ed: &Editor, def: &MultiDef, lang: Lang, project: Option<&st
 
 /// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::placed`]).
 pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>) -> Multi {
+    build_def_until(ed, def, lang, scope, &|| false)
+}
+
+/// [`build_def`] that gives up between levels once `stop` says so: the result is then partial.
+pub(crate) fn build_def_until(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>, stop: &dyn Fn() -> bool) -> Multi {
     let u = ed.tool.units;
     let mut cats: Vec<Cat> = vec![];
     for &c in &def.cats {
@@ -498,7 +591,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
     }
     let mut parts: Vec<Table> = cats
         .iter()
-        .map(|&c| super::build_scope(ed, c, lang, &scope.cloned().unwrap_or_else(|| super::Scope::placed(ed, c))))
+        .map(|&c| super::build_scope_until(ed, c, lang, &scope.cloned().unwrap_or_else(|| super::Scope::placed(ed, c)), stop))
         .collect();
     let own = cats.len();
     let mut lost: Vec<String> = vec![];
@@ -539,6 +632,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
     let mut nf = 0;
     let mut used_agg = false;
     let mut gcache: Option<Groups> = None;
+    let mut gaps = formula::Gaps::default();
     let hidden = hidden_cols(&parts, &origin, def);
     for spec in &def.columns {
         match spec {
@@ -577,7 +671,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
                 match made {
                     Ok((e, kind)) => {
                         used_agg |= !e.aggs().is_empty();
-                        let vals = eval_column(&e, &cols, &hidden, &rows, &inc, &def.group, &mut gcache);
+                        let vals = eval_column(&e, &cols, &hidden, &rows, &inc, &def.group, &mut gcache, u, &mut gaps);
                         for (r, v) in rows.iter_mut().zip(vals) {
                             r.vals.push(v);
                         }
@@ -644,6 +738,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
         scope: std::iter::once(&scope).chain(&lost).cloned().collect::<Vec<_>>().join(". "),
         phases: vec![],
         format: def.format.clone(),
+        gaps,
     };
     Multi {
         def: def.clone(),
@@ -690,13 +785,7 @@ fn hidden_cols(parts: &[Table], origin: &[(usize, usize)], def: &MultiDef) -> Ve
     out
 }
 
-#[derive(Clone, PartialEq, Eq, Hash)]
-enum GKey {
-    T(String),
-    N(u64),
-}
-
-/// Group id per row: rows equal in the group columns share one. Computed once per set of
+/// Group id per row: rows of one shown group share one. Computed once per set of
 /// group columns, not once per formula.
 struct Groups {
     by: Vec<usize>,
@@ -709,6 +798,7 @@ fn groups<'a>(
     hidden: &[(Col, Vec<Val>)],
     rows: &[Row],
     group: &[String],
+    u: Units,
 ) -> &'a [usize] {
     // a place past `cols` is a hidden column
     let by: Vec<usize> = group
@@ -716,18 +806,17 @@ fn groups<'a>(
         .filter_map(|k| cols.iter().chain(hidden.iter().map(|h| &h.0)).position(|c| c.key == *k))
         .collect();
     if cache.as_ref().is_none_or(|g| g.by != by) {
-        let mut ids: HashMap<Vec<GKey>, usize> = HashMap::new();
-        let gid = rows
+        let ranks: Vec<Vec<usize>> = by
             .iter()
-            .enumerate()
-            .map(|(i, r)| {
-                let k = by
-                    .iter()
-                    .map(|&j| match j.checked_sub(cols.len()).map_or_else(|| &r.vals[j], |h| &hidden[h].1[i]) {
-                        Val::T(s) => GKey::T(s.clone()),
-                        Val::N(x) => GKey::N(x.to_bits()),
-                    })
-                    .collect();
+            .map(|&j| match j.checked_sub(cols.len()) {
+                Some(h) => super::group::classes(hidden[h].0.kind, &hidden[h].1.iter().collect::<Vec<_>>(), u),
+                None => super::group::classes(cols[j].kind, &rows.iter().map(|r| &r.vals[j]).collect::<Vec<_>>(), u),
+            })
+            .collect();
+        let mut ids: HashMap<Vec<usize>, usize> = HashMap::new();
+        let gid = (0..rows.len())
+            .map(|i| {
+                let k: Vec<usize> = ranks.iter().map(|r| r[i]).collect();
                 let n = ids.len();
                 *ids.entry(k).or_insert(n)
             })
@@ -739,6 +828,7 @@ fn groups<'a>(
 
 /// One formula over every row; group functions see the rows in `inc` and the group columns
 /// that exist before it.
+#[allow(clippy::too_many_arguments)]
 fn eval_column(
     e: &formula::Expr,
     cols: &[Col],
@@ -747,17 +837,31 @@ fn eval_column(
     inc: &[bool],
     group: &[String],
     cache: &mut Option<Groups>,
+    u: Units,
+    gaps: &mut formula::Gaps,
 ) -> Vec<Val> {
+    let j = cols.len();
     let aggs = e.aggs();
     if aggs.is_empty() {
-        return rows.iter().map(|r| cell_of(e.eval(r))).collect();
+        return rows
+            .iter()
+            .enumerate()
+            .map(|(ri, r)| {
+                let v = cell_of(e.eval(r));
+                if matches!(v, Val::N(_)) {
+                    e.note_gaps(r, ri, j, &|_, _| None, gaps);
+                }
+                v
+            })
+            .collect();
     }
-    let gid = groups(cache, cols, hidden, rows, group);
+    let gid = groups(cache, cols, hidden, rows, group, u);
     let used: Vec<usize> = aggs.iter().map(|a| a.1).collect();
     let st = stats(rows, gid, inc, &used);
     rows.iter()
         .zip(gid)
-        .map(|(r, &g)| {
+        .enumerate()
+        .map(|(ri, (r, &g))| {
             let look = |f: &str, j: usize| {
                 let (sum, n, all) = *st.get(&(if f == "total" { usize::MAX } else { g }, j))?;
                 match f {
@@ -766,7 +870,11 @@ fn eval_column(
                     _ => Some(sum),
                 }
             };
-            cell_of(e.eval_agg(r, &look))
+            let v = cell_of(e.eval_agg(r, &look));
+            if matches!(v, Val::N(_)) {
+                e.note_gaps(r, ri, j, &look, gaps);
+            }
+            v
         })
         .collect()
 }
@@ -920,6 +1028,16 @@ fn place(m: &Multi, c: &DraftCell) -> Option<(usize, usize, usize)> {
     let i = *m.index[p].get(&(c.id, c.sub))?;
     let j = m.parts[p].cols.iter().position(|x| x.key == c.col)?;
     Some((p, i, j))
+}
+
+/// Tables that hold every category of the draft, when `m` lacks a cell of it: the cell may have been
+/// staged in another schedule. `None` when `m` holds them all.
+pub fn draft_tables(ed: &Editor, m: Option<&Multi>, d: &Draft, lang: impl AsLang) -> Option<Multi> {
+    if m.is_some_and(|m| d.cells().iter().all(|c| place(m, c).is_some())) {
+        return None;
+    }
+    let cats = Cat::ALL.iter().copied().filter(|k| d.cells().iter().any(|c| c.cat == *k)).collect();
+    Some(build(ed, &MultiDef { cats, ..Default::default() }, lang))
 }
 
 /// The draft against the current tables: cells per category, and the ones whose element or
@@ -1151,7 +1269,7 @@ pub fn export_xlsx(
         &lines,
         trow.as_deref(),
         Some(&key),
-        &m.table.scope,
+        &super::closing_note(tb, &laid.ord, &laid.cols, crate::ui_lang()),
         &fills,
     )
 }

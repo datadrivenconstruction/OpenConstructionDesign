@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” está aberto noutra janela do OpenConstructionDesign, por isso não pode ser gravado. Feche-o aí ou escolha outro nome.",
  "project.newer.title": "Ficheiro de uma versão mais recente",
  "project.newer.body": "Este projeto foi guardado por uma versão mais recente do OpenConstructionDesign (formato {found}; esta versão lê até {supported}). Atualize o programa para o abrir. O ficheiro não foi alterado.",
+ "project.newer.page": "Este ficheiro foi gravado por uma versão mais recente. Recarregue a página para o abrir. O ficheiro não foi alterado.",
  "project.damaged.title": "Ficheiro danificado",
  "project.damaged.body": "Não foi possível ler o projeto: {detail}. O ficheiro não foi alterado.",
  "project.damaged.prev": "Cópia anterior: {name}, guardada em {date}. Abre-se só para leitura; ao guardar será pedido um novo nome.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Remover definitivamente as versões selecionadas? Selecionadas: {n}. Prima o botão novamente.",
  "project.kept_review.empty": "Não há versões mantidas.",
  "project.kept_review.done": "Versões mantidas removidas: {n}. Ainda presentes por estarem em uso ou alteradas: {left}.",
- "project.values_withdrawn": "Já não é fornecido um valor para: {fields}. Introduza os seus em Valores de projeto."
+ "project.values_withdrawn": "Já não é fornecido um valor para: {fields}. Introduza os seus em Valores de projeto.",
+ "project.rooms_not_counted": "Não contadas nas áreas devido ao nome: {names}, {area} no total. As versões até à 2.1.5 contavam-nas. Para contar uma, acrescente uma palavra ao nome."
 }

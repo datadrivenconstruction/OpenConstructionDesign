@@ -7,7 +7,7 @@
  "merge.working": "Leyendo {file} y buscando la base común…",
  "merge.no_base": "Estos archivos no tienen una base común, así que no se pueden fusionar. Ambos deben proceder de copias del mismo proyecto hechas con esta versión o posterior.",
  "merge.newer": "Este archivo lo guardó una versión más reciente. Actualice la aplicación para fusionarlo.",
- "merge.damaged": "Este archivo está dañado y no se puede leer.",
+ "merge.damaged": "Este archivo está dañado y no se puede leer. Abra una copia guardada anterior.",
  "merge.failed": "La fusión falló: {e}",
  "merge.nothing": "Nada que fusionar: todo lo de este archivo ya está en su modelo.",
  "merge.total": "Total",

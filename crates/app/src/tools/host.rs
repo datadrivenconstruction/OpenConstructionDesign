@@ -3,6 +3,7 @@
 //! Host commands: openings and dormers from a sketch, roof by extrusion along a wall,
 //! attaching wall tops, editing floor outline and shape. Each is one undo step.
 
+use crate::fault::Said as _;
 use super::Rec;
 use crate::editor::Sel;
 use crate::shell::EditorApp;
@@ -101,7 +102,7 @@ fn walls_sel(a: &mut EditorApp) -> Vec<i64> {
 fn apply(a: &mut EditorApp, r: Rec, ok: &str) {
     match a.ed.apply_ext(r) {
         Ok(()) => a.ed.status = Some(a.sh.cat.t(ok)),
-        Err(e) => a.ed.status = Some(e.to_string()),
+        Err(e) => a.ed.status = Some(crate::said(&e)),
     }
 }
 
@@ -123,7 +124,7 @@ fn top_all(a: &mut EditorApp, value: &str, ok: &str) {
     }
     a.ed.status = Some(match crate::click_edit::run(&mut a.ed, steps) {
         Ok(_) => a.sh.cat.t(ok),
-        Err(e) => e.to_string(),
+        Err(e) => e.in_words(),
     });
 }
 
@@ -191,7 +192,11 @@ fn roof_extrusion(a: &mut EditorApp) {
         })?;
         Ok(k + 1)
     });
+    let before = a.ed.undo_len();
     apply(a, r, "host_shape.status.roof_extruded");
+    if a.ed.undo_len() > before {
+        crate::roof_edge_tools::select_newest(&mut a.ed);
+    }
 }
 
 #[cfg(test)]

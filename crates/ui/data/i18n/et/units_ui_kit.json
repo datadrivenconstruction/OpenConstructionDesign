@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Pole pikkus: vana väärtus jääb alles. Sisesta arv koos valikulise ühikuga, näiteks 2500 või 8'-2\"",
+ "units.err.tiny": "{v} on väga väike. Kui nii ongi mõeldud, kirjuta arvu järele ühik ({a} või {b})",
+ "units.err.two_readings": "Seda saab lugeda kahel viisil: punkt {a} või pikkus {b}. Kirjuta koordinaatide vahele ;",
  "ui.scale.set": "Liidese mõõtkava: {pct}%",
  "cmd.ui.scale_up": "Suurenda liidese mõõtkava",
  "cmd.ui.scale_down": "Vähenda liidese mõõtkava"

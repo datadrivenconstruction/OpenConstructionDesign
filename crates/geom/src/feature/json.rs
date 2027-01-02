@@ -38,6 +38,18 @@ fn shape_json(s: &Shape) -> Value {
     }
 }
 
+/// A sketch on its own, as a timeline node stores it.
+pub fn sketch_to_json(ps: &ProfileSketch) -> Value {
+    shape_json(&Shape::Solved(ps.clone()))
+}
+
+pub fn sketch_from_json(v: &Value) -> Result<ProfileSketch, String> {
+    match shape_from(v)? {
+        Shape::Solved(ps) if ps.segs.iter().all(|s| s.a.max(s.b) < ps.pts.len()) => Ok(ps),
+        _ => Err(Rd(v).bad()),
+    }
+}
+
 fn kind_json(k: &Kind) -> Value {
     match k {
         Kind::Sketch {

@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "뒤집음: {n}",
  "opening_grips.flip.none": "뒤집을 문 또는 창을 선택하세요",
  "opening_grips.flip.fail": "뒤집지 않음: {why}",
- "opening_grips.overlap": "다른 개구부와 겹칩니다"
+ "opening_grips.overlap": "다른 개구부와 겹칩니다",
+ "opening_grips.space": "같은 간격으로 배치",
+ "opening_grips.space.no": "양 끝 두 개 사이에 들어가는 같은 벽의 문이나 창을 세 개 이상 선택하세요",
+ "opening_grips.flip.hint": "Space: 열리는 쪽 · F: 경첩 쪽",
+ "opening_grips.butts": "벽 {wall}이(가) 개구부 자리에서 이 벽에 맞닿아 있습니다"
 }

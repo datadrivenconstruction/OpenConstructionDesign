@@ -11,7 +11,7 @@
  "cmd.ann.region": "Regione campita",
  "cmd.ann.spot_elev": "Quota puntuale",
  "cmd.ann.tag": "Etichetta",
- "cmd.ann.tag_all": "Etichetta tutti i non etichettati…",
+ "cmd.ann.tag_all": "Etichetta i mancanti…",
  "cmd.ann.text": "Testo",
  "cmd.app.find": "Trova testo",
  "cmd.app.help": "Guida al comando",

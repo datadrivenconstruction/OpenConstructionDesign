@@ -68,10 +68,10 @@ OVER_CAP = 33.0  # red before the test job's 40 minutes cancel it, however long 
 ESTIMATE = {}  # {(k, n): minutes shard_of gave the shard}
 # test binaries too long for a shard: left out of the crate's shards, cut test by test over jobs of
 # their own. {crate: {binary: jobs}}
-OWN = {"ddc-app": {"command_invariants": 6}}
+OWN = {"ddc-app": {"command_invariants": 10}}
 OWN_MIN = 15  # what one such job may take, the estimate the overrun check measures it against
 # rough relative weights by test name, until tools/ci_timing.json has the test's seconds
-OWN_WEIGHTS = (("every_command_", 480), ("view_commands_", 240), ("_commands_answer_", 120))
+OWN_WEIGHTS = (("every_command_", 480), ("view_commands_", 240), ("ribbon_buttons_", 150), ("_commands_answer_", 120))
 
 
 def overrun(estimate, took):

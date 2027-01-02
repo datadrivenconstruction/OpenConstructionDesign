@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "เส้นโครงร่างแสดงชั้นวัสดุใหม่ รอยต่อ ห้อง และปริมาณจะปรับตามเมื่อยืนยันการเปลี่ยนแปลงแล้ว",
+ "type_layers.draft_limit": "ตัวอย่าง: {n} จาก {of} องค์ประกอบ",
  "type_layers.layer.insert": "แทรกเลเยอร์ด้านล่าง",
  "type_layers.layer.delete": "ลบเลเยอร์",
  "type_layers.layer.delete_last": "ประเภทต้องมีเลเยอร์อย่างน้อยหนึ่งชั้น",

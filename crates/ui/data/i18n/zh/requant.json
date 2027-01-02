@@ -17,5 +17,7 @@
  "requant.recalc": "重新计算",
  "requant.moved": "已移动的构件：{n}",
  "requant.old.curtain": "幕墙已显示新数值；点击“重新计算”可查看变化。",
+ "requant.old.steel": "钢构件已按截面表显示重量。",
+ "requant.old.steel_kept": "钢材重量未重新计算，仍是旧版本的数值。",
  "requant.totals": "前后合计"
 }

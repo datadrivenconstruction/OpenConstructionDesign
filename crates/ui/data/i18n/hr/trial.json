@@ -3,5 +3,5 @@
  "trial.field.distance": "Udaljenost",
  "trial.field.target": "Element",
  "trial.refused": "{field}: {reason}. Promijenite da primijenite",
- "trial.preview_off": "Pregled isključen: model je prevelik"
+ "trial.preview_off": "Pregled pauziran: njegov izračun trajao je {ms} ms"
 }

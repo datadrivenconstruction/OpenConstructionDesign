@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Ei luku. Kirjoita se muodossa 0.5.",
  "ai.settings.num_comma": "Käytä pistettä desimaalierottimena, esimerkiksi 0.5.",
- "ai.settings.num_negative": "Luku ei voi olla negatiivinen.",
+ "ai.settings.num_negative": "Luku ei voi olla negatiivinen. Kirjoita nolla tai enemmän.",
  "ai.settings.unit_money": "valuutta",
  "ai.settings.unit_tokens": "tokenia",
  "ai.settings.unit_secs": "sekuntia",

@@ -92,6 +92,9 @@ pub(crate) struct Probe {
     pub hscrolls: Vec<egui::Rect>,
     /// Vertical bars the kit scroll areas drew because their content is taller (`ui_kit::mark_scroll`).
     pub scroll_bars: Vec<egui::Rect>,
+    /// Controls a footer stuck to the edge of its dialog lies over, by id: the top of that footer,
+    /// where what shows of the control ends.
+    pub under: std::collections::HashMap<u64, f32>,
 }
 
 /// One painted galley of the last frame.
@@ -290,6 +293,7 @@ pub(crate) fn pass_on(
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::scroll_viewport_id()));
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::hscroll_viewport_id()));
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::scroll_bar_id()));
+        ctx.data_mut(|d| d.remove::<Vec<egui::Id>>(crate::ui_kit::dialog::footer_cover_id()));
         let out = ctx.run(raw, |ctx| {
             let _ = th.apply(ctx);
             frame(ctx);
@@ -315,6 +319,24 @@ pub(crate) fn pass_on(
                 r.min + egui::vec2(f32::from(m.left), f32::from(m.top)),
                 r.max - egui::vec2(f32::from(m.right), f32::from(m.bottom)),
             )
+        });
+        let covers = ctx
+            .data(|d| d.get_temp::<Vec<egui::Id>>(crate::ui_kit::dialog::footer_cover_id()))
+            .unwrap_or_default();
+        seen.under = ctx.viewport(|v| {
+            let w = &v.prev_pass.widgets;
+            let mut under = std::collections::HashMap::new();
+            for l in w.layer_ids() {
+                // back to front: the footer lies over the widgets before it, not over its buttons
+                let all: Vec<&egui::WidgetRect> = w.get_layer(l).collect();
+                for (i, foot) in all.iter().enumerate().filter(|(_, r)| covers.contains(&r.id)) {
+                    for r in all[..i].iter().filter(|r| r.rect.intersects(foot.rect)) {
+                        let top = under.entry(r.id.value()).or_insert(f32::INFINITY);
+                        *top = top.min(foot.rect.top());
+                    }
+                }
+            }
+            under
         });
         // widgets whose interact rect (the rect within its clip) is empty, by accessibility id
         let gone: std::collections::HashSet<u64> = ctx.viewport(|v| {
@@ -571,6 +593,11 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         if p.covered.get(i).is_some_and(|c| *c) {
             continue;
         }
+        // scrolled under the footer of the window: the text there is the footer's own
+        let foot = p.under.get(&c.id).copied().unwrap_or(f32::INFINITY);
+        if r.center().y >= foot {
+            continue;
+        }
         if !(field || line_ctl) || r.height() > MAX_ROW_H || c.clipped_out {
             continue;
         }
@@ -582,7 +609,7 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         // the control's line; a box with no text is read at its middle
         let own = p.lines.iter().find(|l| {
             let inside = r.expand(1.0).contains_rect(l.rect);
-            l.rows == 1 && shown(l) && same_clip_or_inside(l, clip) && inside
+            l.rows == 1 && l.mid < foot && shown(l) && same_clip_or_inside(l, clip) && inside
         });
         let line_y = own.map_or(r.center().y, |l| l.mid);
         if let Some(o) = own {
@@ -1037,6 +1064,22 @@ fn site_crs(lang: Lang) {
     );
 }
 
+/// The survey point window with two stored points: the longest form it has.
+fn survey_point(lang: Lang) {
+    let mut app = app_in(lang);
+    app.ed.topo.survey.open = true;
+    let pt = |at, real| ddc_model::SurveyPoint { name: "SP 1".into(), at, real };
+    let two = [
+        pt((0.0, 0.0, 0.0), (691_000.0, 5_335_000.0, 520.0)),
+        pt((40.0, 0.0, 0.0), (691_040.012, 5_335_000.0, 520.0)),
+    ];
+    let edit = ddc_model::GeoEdit { crs_code: Some("EPSG:25832".into()), ..Default::default() };
+    app.ed.model.set_survey(&two, &edit).unwrap();
+    app.ed.topo.survey.read = Some((12.0, 7.0, 0.0));
+    let p = probe("survey_point", |ctx| crate::topo::window::window(&mut app, ctx));
+    assert_contract(&format!("survey_point {lang:?}"), &p, false);
+}
+
 macro_rules! en_ru {
     ($run:expr, $en:ident, $ru:ident) => {
         #[test]
@@ -1084,6 +1127,7 @@ en_ru!(pointcloud_window, pointcloud_window_en, pointcloud_window_ru);
 en_ru!(country_values, country_values_en, country_values_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);
+en_ru!(survey_point, survey_point_en, survey_point_ru);
 
 /// In a Properties-wide grid the standard "new" phase reads in full in the created
 /// list (it grows into the free part of its label cell).
@@ -2282,8 +2326,12 @@ fn probe_tells_a_cut_footer_from_a_scrolled_row() {
             ctx,
             |ui| {
                 if footer {
-                    ui.add_space(ui.available_height()); // design-lint: data (overflow probe)
-                    let _ = ui.button("Save"); // design-lint: widget (probe fixture)
+                    // a child of its own: the window neither grows nor scrolls to hold it
+                    let at = ui.max_rect().left_bottom() - egui::vec2(0.0, 6.0); // design-lint: data (overflow probe)
+                    let under = egui::Rect::from_min_size(at, egui::vec2(120.0, 40.0)); // design-lint: data (overflow probe)
+                    let mut foot = ui.new_child(egui::UiBuilder::new().max_rect(under));
+                    foot.set_clip_rect(ui.ctx().screen_rect());
+                    let _ = foot.button("Save"); // design-lint: widget (probe fixture)
                     return;
                 }
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -3337,6 +3385,7 @@ fn data_window(lang: Lang, which: &str) {
         scrolls: vec![],
         hscrolls: vec![],
         scroll_bars: vec![],
+        under: Default::default(),
     };
     assert_language(&tag, &chrome, lang);
     // footer: the quiet way out is always there, named in the dialog's language
@@ -4159,6 +4208,79 @@ fn kept_review(lang: Lang) {
 
 en_ru!(kept_review, kept_review_en, kept_review_ru);
 
+/// Somebody wrote the file meanwhile: four answers under the question, and Esc is Cancel.
+fn project_changed(lang: Lang) {
+    let cat = Catalog::new(lang);
+    let mut app = app_neutral(lang);
+    let mut first = true;
+    let p = probe_id(modal_id("project.changed"), |ctx| {
+        let _ = crate::project_ui::layout_changed(&mut app, ctx, first);
+        first = false;
+    });
+    let tag = format!("project.changed {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    assert_narrow(&tag, &p);
+    for key in ["project.changed.merge", "cmd.file.save_as", "project.changed.beside", "project.btn.cancel"] {
+        button(&p, &tag, &cat.t(key));
+    }
+    let (mut first, mut open) = (true, true);
+    pressed(egui::Key::Escape, |ctx| {
+        open = crate::project_ui::layout_changed(&mut app, ctx, first);
+        first = false;
+    });
+    assert!(!open, "{tag}: Esc leaves the question up");
+}
+
+en_ru!(project_changed, project_changed_en, project_changed_ru);
+
+#[test]
+fn project_changed_on_a_small_screen() {
+    for lang in [Lang::En, Lang::De] {
+        crate::with_test_locale(lang, || {
+            let cat = Catalog::new(lang);
+            let mut app = app_neutral(lang);
+            let mut first = true;
+            let p = probe_on(modal_id("project.changed"), (1280.0, 720.0), |ctx| {
+                let _ = crate::project_ui::layout_changed(&mut app, ctx, first);
+                first = false;
+            });
+            let tag = format!("project.changed 1280 {lang:?}");
+            let title = cat.t("project.changed.title");
+            assert_card(&tag, &p, lang, Some(&cat.t("project.changed.merge")), Some(&title));
+            button(&p, &tag, &cat.t("project.btn.cancel"));
+        });
+    }
+}
+
+/// Which family to edit: long names and more of them than the window is high.
+#[test]
+fn params_pick_on_a_small_screen() {
+    use crate::shell::panels::browser::layout_params_pick;
+    let names: Vec<String> = (1..=30)
+        .map(|i| format!("Sliding window with two fixed side lights and a ventilation flap {i}"))
+        .collect();
+    for lang in [Lang::En, Lang::De] {
+        crate::with_test_locale(lang, || {
+            let cat = Catalog::new(lang);
+            let app = app_neutral(lang);
+            let p = probe_on(dialog_id("params_pick"), (1280.0, 720.0), |ctx| {
+                let _ = layout_params_pick(&app.ed, ctx, lang, names.clone());
+            });
+            let tag = format!("params_pick {lang:?}");
+            assert_card(&tag, &p, lang, None, Some(&cat.t("pe.which_family")));
+            button(&p, &tag, &cat.t("pe.cancel"));
+            let mut open = true;
+            pressed(egui::Key::Escape, |ctx| {
+                if open {
+                    open = layout_params_pick(&app.ed, ctx, lang, names.clone());
+                }
+            });
+            assert!(!open, "{tag}: Esc leaves the question up");
+        });
+    }
+}
+
 fn damaged_file(lang: Lang, prev: bool, snaps: bool) {
     let cat = Catalog::new(lang);
     let mut app = app_neutral(lang);
@@ -4333,6 +4455,33 @@ fn kept_work_ask(lang: Lang) {
 }
 
 en_ru!(kept_work_ask, kept_work_ask_en, kept_work_ask_ru);
+
+/// A damaged copy, or an old one of a newer page: Enter downloads it, Esc decides nothing.
+fn damaged_work_ask(lang: Lang) {
+    [false, true].into_iter().for_each(|newer| unreadable_work_ask(lang, newer));
+}
+
+fn unreadable_work_ask(lang: Lang, newer: bool) {
+    let cat = Catalog::new(lang);
+    use crate::web_keep::{ask_damaged, Answer};
+    let head = crate::web_keep::Head { name: Some("Office building".into()), ..crate::web_keep::sample() };
+    let kept: crate::web_keep::Stored = head.into();
+    let p = probe_id(modal_id("web_keep_damaged"), |ctx| {
+        ask_damaged(&cat, &kept, newer, false, ctx);
+    });
+    let tag = format!("web_keep_damaged {lang:?} newer {newer}");
+    assert_contract(&tag, &p, false);
+    assert_footer(&tag, &p, &[cat.t("complib.card.download"), cat.t("recover.later"), cat.t("web_keep.discard")]);
+    // Enter never deletes
+    let asks = [(false, egui::Key::Enter, Some(Answer::Download)), (false, egui::Key::Escape, None), (true, egui::Key::Enter, None)];
+    for (sure, key, want) in asks {
+        let mut got = None;
+        pressed(key, |ctx| got = got.or(ask_damaged(&cat, &kept, newer, sure, ctx)));
+        assert_eq!(got, want, "{tag}: {key:?}");
+    }
+}
+
+en_ru!(damaged_work_ask, damaged_work_ask_en, damaged_work_ask_ru);
 
 /// Default window sizes of the main screen; the Properties panel is about 300 points wide.
 const MAIN_SCREENS: [(f32, f32); 2] = [(1280.0, 720.0), (1600.0, 900.0)];
@@ -7049,29 +7198,21 @@ fn qa_settings_logo(lang: Lang) {
 
 en_ru!(qa_settings_logo, qa_settings_logo_en, qa_settings_logo_ru);
 
-/// A short page ends the window under its last row, no empty lower half; the search
+/// The window keeps one height on every page, so changing pages does not move it; the search
 /// text sits inside the field with room after the glyph, off the border.
 fn settings_short_page_fits(lang: Lang) {
     use crate::shell::settings_win::{layout_frame, AI_PAGE};
     let screen = (1280.0, 800.0);
     let mut app = app_neutral(lang);
     let hint = app.sh.cat.t("settings.search");
+    let tag = format!("settings pages {lang:?}");
+    let long = probe_on(modal_id("settings"), screen, |ctx| layout_frame(&mut app, ctx, 0, ""));
+    let long = long.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
     let p = probe_on(modal_id("settings"), screen, |ctx| {
         layout_frame(&mut app, ctx, AI_PAGE, "")
     });
-    let tag = format!("settings short page {lang:?}");
     let win = p.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
-    let low = p
-        .spans
-        .iter()
-        .map(|(_, r)| *r)
-        .chain(p.controls.iter().map(|c| c.rect))
-        .filter(|r| win.contains_rect(r.shrink(EPS)))
-        .map(|r| r.bottom())
-        .fold(win.top(), f32::max);
-    let row = app.sh.theme.d().row;
-    let empty = win.bottom() - low;
-    assert!(empty <= 2.0 * row, "{tag}: {empty} px empty under the page");
+    assert!((win.height() - long.height()).abs() <= EPS, "{tag}: {win:?} against {long:?}");
     let text = p.spans.iter().find(|(s, _)| *s == hint).map(|(_, r)| *r);
     let text = text.unwrap_or_else(|| panic!("{tag}: no search hint in {:?}", p.text));
     let field = p.controls.iter().map(|c| c.rect).find(|r| r.contains(text.center()));
@@ -7079,6 +7220,15 @@ fn settings_short_page_fits(lang: Lang) {
     let pad = ddc_ui::theme::space::LG;
     assert!(text.left() >= field.left() + pad - EPS, "{tag}: hint on the glyph");
     assert!(field.contains_rect(text.shrink(EPS)), "{tag}: hint {text:?} out of {field:?}");
+    assert!(!p.elided.contains(&hint), "{tag}: hint {hint:?} cut");
+}
+
+/// The longest search hints stand whole in the field of the settings window.
+#[test]
+fn settings_search_hint_is_whole_in_long_languages() {
+    for lang in [Lang::Fr, Lang::De, Lang::El] {
+        settings_short_page_fits(lang);
+    }
 }
 
 en_ru!(settings_short_page_fits, settings_short_page_fits_en, settings_short_page_fits_ru);
@@ -7216,11 +7366,13 @@ fn qa_recover(lang: Lang) {
     use crate::shell::recover_win::{layout_recover, Recover};
     use web_time::{Duration, SystemTime, UNIX_EPOCH};
     for (name, screen) in QA_SCREENS {
-        for n in [0usize, 3, 12] {
+        for (n, old) in [(0usize, false), (3, false), (12, false), (3, true)] {
             let mut a = app_neutral(lang);
             let now = SystemTime::now();
             let ms = now.duration_since(UNIX_EPOCH).unwrap().as_millis();
-            let snaps = (0..n)
+            let book = std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"));
+            let saved = Some(now - Duration::from_secs(if old { 30 } else { 3600 }));
+            let snaps: Vec<_> = (0..n)
                 .map(|i| ddc_model::SnapInfo {
                     path: std::path::PathBuf::from(format!("snap_{i}.ddc")),
                     ms: ms - (i as u128 + 1) * 90_000,
@@ -7228,14 +7380,21 @@ fn qa_recover(lang: Lang) {
                     damage: (i == 1).then(|| "integrity check failed".to_string()),
                 })
                 .collect();
+            let owner = |s: &ddc_model::SnapInfo| crate::shell::recover_old::Owner {
+                snap: s.path.clone(),
+                project: Some(book.clone()),
+                file_time: saved,
+            };
+            let owners = snaps.iter().filter(|_| old).map(owner).collect();
             a.recover = Some(Recover {
-                project: Some(std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"))),
-                file_time: Some(now - Duration::from_secs(3600)),
+                project: (!old).then(|| book.clone()),
+                file_time: saved,
+                old: owners,
                 snaps,
                 ..Recover::default()
             });
             let p = probe_on(modal_id("recover"), screen, |ctx| layout_recover(&mut a, ctx));
-            let tag = format!("recover {n} snapshots {name} {lang:?}");
+            let tag = format!("recover {n} snapshots old {old} {name} {lang:?}");
             let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
             assert_card(&tag, &p, lang, Some(&restore), Some(&title));
         }
@@ -8747,130 +8906,194 @@ fn sb_click(at: egui::Pos2) -> [Vec<egui::Event>; 3] {
     [vec![egui::Event::PointerMoved(at)], vec![b(true)], vec![b(false)]]
 }
 
+/// The areas a click on the status bar may meet, by name.
+fn sb_area_name(id: egui::Id) -> String {
+    let fixed = ["ddc.toasts", "ddc.welcome", "ddc.quick.hud", "ddc.slow_step", "ix_hint_card"];
+    let own = fixed.into_iter().find(|n| egui::Id::new(*n) == id).map(String::from);
+    let menu = || SB_SALTS.into_iter().find(|s| sb_id(s).with("popup") == id).map(|s| format!("menu {s}"));
+    let window = || (id == dialog_id("warnings")).then(|| String::from("window warnings"));
+    own.or_else(menu).or_else(window).unwrap_or_else(|| format!("{id:?}"))
+}
+
+/// The state after a frame of a click at `at` meant for `id`, and what lies over that point.
+fn sb_state(ctx: &egui::Context, id: egui::Id, at: egui::Pos2) -> String {
+    let open = SB_SALTS.into_iter().find(|s| egui::Popup::is_id_open(ctx, sb_id(s).with("popup")));
+    let any = egui::Popup::is_any_open(ctx);
+    let hit = ctx.read_response(id).map(|r| (r.rect, r.contains_pointer(), r.clicked()));
+    let drawn = ctx.memory(|m| m.areas().visible_layer_ids());
+    let mut areas: Vec<String> = (drawn.into_iter())
+        .filter(|l| l.order != egui::Order::Background)
+        .filter_map(|l| {
+            let r = egui::AreaState::load(ctx, l.id)?.rect();
+            let over = if r.contains(at) { "OVER " } else { "" };
+            Some(format!("{over}{:?} {} {r:?}", l.order, sb_area_name(l.id)))
+        })
+        .collect();
+    areas.sort();
+    let top = ctx.layer_id_at(at).map(|l| format!("{:?} {}", l.order, sb_area_name(l.id)));
+    let (pass, time) = (ctx.cumulative_pass_nr(), ctx.input(|i| i.time));
+    let new = crate::ui_kit::dialog_just_opened(ctx);
+    format!("\n    {time:.2} s, pass {pass}: menu {open:?}, any {any}, new window {new}, target {hit:?}, top {top:?}, areas {areas:?}")
+}
+
+fn sb_escape() -> Vec<egui::Event> {
+    vec![egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }]
+}
+
+/// Notes a miss and goes on: one run tells all of them.
+macro_rules! sb_want {
+    ($bad:expr, $ok:expr, $($t:tt)+) => {
+        if !$ok {
+            $bad.push(format!($($t)+));
+        }
+    };
+}
+
 /// The status bar of the main window, every control clicked in turn: the bar keeps its height
 /// and place, no control moves or leaves the bar, and a menu opens above the bar, inside the
 /// window, clear of the bar; a second click closes it and nothing jumps.
 fn status_bar_clicks(lang: Lang) {
-    let h = crate::shell::status_bar::BAR_H;
+    let mut bad: Vec<String> = vec![];
     for screen in [(1280.0, 720.0), (1920.0, 1080.0), (900.0, 600.0), (480.0, 600.0), (320.0, 600.0)] {
-        let mut app = app_in(lang);
-        let (ctx, mut th) = driven_ctx();
-        let win = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
-        let mut run = |app: &mut EditorApp, ev: Vec<egui::Event>| {
-            pass_on(&ctx, &mut th, egui::Id::new("bt1.sb"), screen, ev, &mut |c| {
-                app.ui(c, None)
-            });
-        };
-        for _ in 0..FRAMES {
-            run(&mut app, vec![]);
+        sb_walk(lang, screen, &mut bad);
+    }
+    assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
+}
+
+fn sb_walk(lang: Lang, screen: (f32, f32), bad: &mut Vec<String>) {
+    let h = crate::shell::status_bar::BAR_H;
+    let mut app = app_in(lang);
+    let (ctx, mut th) = driven_ctx();
+    let win = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
+    let mut run = |ev: Vec<egui::Event>| {
+        pass_on(&ctx, &mut th, egui::Id::new("bt1.sb"), screen, ev, &mut |c| {
+            app.ui(c, None)
+        });
+    };
+    for _ in 0..FRAMES {
+        run(vec![]);
+    }
+    let bar = sb_bar(&ctx);
+    let tag = format!("status bar {lang:?} {screen:?}");
+    sb_want!(bad, (bar.height() - h).abs() <= EPS, "{tag}: height {} not {h}", bar.height());
+    sb_want!(bad, (bar.bottom() - win.bottom()).abs() <= EPS, "{tag}: bar off the bottom {bar:?}");
+    let first = sb_rects(&ctx);
+    // however narrow the window, every control stays reachable (labels fold to icons)
+    // (a control that does not fit is a row of the "more" menu, checked below)
+    if !first.iter().any(|x| x.0 == "more") {
+        for need in SB_ALWAYS {
+            sb_want!(bad, first.iter().any(|x| x.0 == need), "{tag}: {need} missing in {first:?}");
         }
-        let bar = sb_bar(&ctx);
-        let tag = format!("status bar {lang:?} {screen:?}");
-        assert!((bar.height() - h).abs() <= EPS, "{tag}: height {} not {h}", bar.height());
-        assert!((bar.bottom() - win.bottom()).abs() <= EPS, "{tag}: bar off the bottom {bar:?}");
+    }
+    for (i, a) in first.iter().enumerate() {
+        for b in &first[i + 1..] {
+            sb_want!(bad, !a.1.intersects(b.1), "{tag}: {} overlaps {}", a.0, b.0);
+        }
+    }
+    for (s, r) in &first {
+        sb_want!(bad, bar.contains_rect(*r), "{tag}: {s} {r:?} leaves the bar {bar:?}");
+        sb_want!(bad, r.height() >= 20.0 - EPS, "{tag}: {s} target {r:?} too small");
+    }
+    // a message that came during the walk sends the first controls into the "more" menu: what
+    // stands at their old place is another control, they are clicked as rows below
+    let on_bar = |now: &[(&'static str, egui::Rect)], salt: &str| now.iter().find(|x| x.0 == salt).map(|x| x.1);
+    let mut skipped = vec![];
+    for (salt, _) in first.iter().copied() {
+        let tag = format!("{tag} {salt}");
         let rects = sb_rects(&ctx);
-        // however narrow the window, every control stays reachable (labels fold to icons)
-        // (a control that does not fit is a row of the "more" menu, checked below)
-        let more = rects.iter().any(|x| x.0 == "more");
-        if !more {
-            for need in SB_ALWAYS {
-                assert!(rects.iter().any(|x| x.0 == need), "{tag}: {need} missing in {rects:?}");
+        let Some(r) = on_bar(&rects, salt) else {
+            sb_want!(bad, on_bar(&rects, "more").is_some(), "{tag}: lost in {rects:?}");
+            skipped.push(salt);
+            continue;
+        };
+        let menu = SB_MENUS.contains(&salt);
+        let enabled = ctx.read_response(sb_id(salt)).is_some_and(|r| r.enabled());
+        // the theme delays tooltips by half a second; frames advance by 1/60 s
+        for _ in 0..45 {
+            run(vec![egui::Event::PointerMoved(r.center())]);
+        }
+        let tip = ctx.memory(|m| m.layer_ids().any(|l| l.order == egui::Order::Tooltip));
+        sb_want!(bad, tip, "{tag}: no tooltip on hover");
+        run(vec![egui::Event::PointerMoved(win.center_top())]);
+        // a chip that arrived while the tooltip was up (a task, a message) moves its
+        // neighbours: aim at the bar as it is now, once two frames agree on it
+        let mut aim = sb_rects(&ctx);
+        let mut settled = false;
+        for _ in 0..FRAMES * 10 {
+            run(vec![]);
+            let now = sb_rects(&ctx);
+            settled = now == aim;
+            aim = now;
+            if settled {
+                break;
             }
         }
-        for (i, a) in rects.iter().enumerate() {
-            for b in &rects[i + 1..] {
-                assert!(!a.1.intersects(b.1), "{tag}: {} overlaps {}", a.0, b.0);
+        sb_want!(bad, settled, "{tag}: the bar never holds still: {aim:?}");
+        let Some(r) = on_bar(&aim, salt) else {
+            sb_want!(bad, on_bar(&aim, "more").is_some(), "{tag}: lost in {aim:?}");
+            skipped.push(salt);
+            continue;
+        };
+        let (id, at) = (sb_id(salt), r.center());
+        let mut went = sb_state(&ctx, id, at);
+        for ev in sb_click(at) {
+            run(ev);
+            went += &sb_state(&ctx, id, at);
+        }
+        for _ in 0..2 {
+            run(vec![egui::Event::PointerMoved(at)]);
+            went += &sb_state(&ctx, id, at);
+        }
+        sb_want!(bad, sb_bar(&ctx) == bar, "{tag}: the bar moved or changed height: {:?} not {bar:?}", sb_bar(&ctx));
+        let pid = id.with("popup");
+        let open = egui::Popup::is_id_open(&ctx, pid);
+        let now = sb_rects(&ctx);
+        sb_want!(bad, open == (menu && enabled), "{tag}: menu open {open}; aimed {r:?} in {aim:?}, now {now:?}{went}");
+        sb_want!(bad, egui::Popup::is_any_open(&ctx) == open, "{tag}: the menu of another control is open{went}");
+        if open {
+            let pr = egui::AreaState::load(&ctx, pid).expect("menu area").rect();
+            sb_want!(bad, win.contains_rect(pr), "{tag}: menu {pr:?} leaves the window");
+            sb_want!(bad, pr.bottom() <= bar.top() + EPS, "{tag}: menu {pr:?} over the bar");
+        }
+        // a chip that appears or goes (messages) reflows the right zone; the left may not move
+        let same = now.len() == rects.len();
+        for (s, r0) in &rects {
+            if matches!(*s, "recent" | "grid" | "snap" | "ortho") || (open && same) {
+                sb_want!(bad, on_bar(&now, s) == Some(*r0), "{tag}: {s} jumped; before {rects:?}; after {now:?}");
             }
         }
-        for (s, r) in &rects {
-            assert!(bar.contains_rect(*r), "{tag}: {s} {r:?} leaves the bar {bar:?}");
-            assert!(r.height() >= 20.0 - EPS, "{tag}: {s} target {r:?} too small");
+        if open {
+            for ev in sb_click(at) {
+                run(ev);
+            }
+            run(vec![]);
+            sb_want!(bad, !egui::Popup::is_id_open(&ctx, pid), "{tag}: second click keeps it{}", sb_state(&ctx, id, at));
+            sb_want!(bad, sb_bar(&ctx) == bar, "{tag}: the bar moved on close");
         }
-        for (salt, r) in rects.clone() {
-            let rects = sb_rects(&ctx);
-            let r = rects.iter().find(|x| x.0 == salt).map_or(r, |x| x.1);
-            let menu = SB_MENUS.contains(&salt);
-            let enabled = ctx.read_response(sb_id(salt)).is_some_and(|r| r.enabled());
-            // the theme delays tooltips by half a second; frames advance by 1/60 s
-            for _ in 0..45 {
-                run(&mut app, vec![egui::Event::PointerMoved(r.center())]);
-            }
-            let tip = ctx.memory(|m| {
-                m.layer_ids().any(|l| l.order == egui::Order::Tooltip)
-            });
-            assert!(tip, "{salt} {lang:?} {screen:?}: no tooltip on hover");
-            run(&mut app, vec![egui::Event::PointerMoved(win.center_top())]);
-            // a chip that arrived while the tooltip was up (a task, a message) moves its
-            // neighbours: aim at the bar as it is now, once two frames agree on it
-            let mut aim = sb_rects(&ctx);
-            let mut settled = false;
-            for _ in 0..FRAMES * 10 {
-                run(&mut app, vec![]);
-                let now = sb_rects(&ctx);
-                settled = now == aim;
-                aim = now;
-                if settled {
-                    break;
-                }
-            }
-            assert!(settled, "{salt} {lang:?} {screen:?}: the bar never holds still: {aim:?}");
-            let r = aim.iter().find(|x| x.0 == salt).map_or(r, |x| x.1);
-            for ev in sb_click(r.center()) {
-                run(&mut app, ev);
-            }
-            for _ in 0..2 {
-                run(&mut app, vec![egui::Event::PointerMoved(r.center())]);
-            }
-            let tag = format!("{tag} {salt}");
-            assert_eq!(sb_bar(&ctx), bar, "{tag}: the bar moved or changed height");
-            let pid = sb_id(salt).with("popup");
-            let open = egui::Popup::is_id_open(&ctx, pid);
-            // what lies over the control when its click went nowhere
-            let over: Vec<String> = ctx
-                .memory(|m| m.layer_ids().collect::<Vec<_>>())
-                .into_iter()
-                .filter_map(|l| {
-                    let a = egui::AreaState::load(&ctx, l.id)?;
-                    a.rect().contains(r.center()).then(|| format!("{l:?} {:?}", a.rect()))
-                })
-                .collect();
-            let at = ctx.layer_id_at(r.center());
-            assert_eq!(
-                open,
-                menu && enabled,
-                "{tag}: menu open state; top {at:?}, areas {over:?}; aimed {r:?} in {aim:?}, now {:?}",
-                sb_rects(&ctx)
-            );
-            if open {
-                let pr = egui::AreaState::load(&ctx, pid).expect("menu area").rect();
-                assert!(win.contains_rect(pr), "{tag}: menu {pr:?} leaves the window");
-                assert!(pr.bottom() <= bar.top() + EPS, "{tag}: menu {pr:?} over the bar");
-            }
-            // a chip that appears or goes (messages) reflows the right zone; the left may not move
-            let same = sb_rects(&ctx).len() == rects.len();
-            for (s, r0) in &rects {
-                let now = ctx.read_response(sb_id(s)).map(|x| x.rect);
-                if matches!(*s, "recent" | "grid" | "snap" | "ortho") || (open && same) {
-                    assert_eq!(
-                        now,
-                        Some(*r0),
-                        "{tag}: {s} jumped; before {rects:?}; after {:?}",
-                        sb_rects(&ctx)
-                    );
-                }
-            }
-            if open {
-                for ev in sb_click(r.center()) {
-                    run(&mut app, ev);
-                }
-                run(&mut app, vec![]);
-                assert!(!egui::Popup::is_id_open(&ctx, pid), "{tag}: second click keeps it");
-                assert_eq!(sb_bar(&ctx), bar, "{tag}: the bar moved on close");
-            }
-        }
-        if more {
-            sb_overflow(&tag, &mut |ev| run(&mut app, ev), &ctx, bar, win);
-        }
+        sb_clear(&ctx, &mut run);
+    }
+    let last = sb_rects(&ctx);
+    for salt in skipped {
+        let gone = on_bar(&last, salt).is_none() && on_bar(&last, "more").is_some();
+        sb_want!(bad, gone, "{tag}: {salt} came back to the bar or is lost, and was never clicked: {last:?}");
+    }
+    if on_bar(&last, "more").is_some() {
+        let seen: Vec<&str> = first.iter().map(|x| x.0).collect();
+        sb_overflow(&tag, &mut run, &ctx, bar, win, &seen, bad);
+    }
+}
+
+/// A menu left open by a miss is closed, so that the next step stands for itself.
+fn sb_clear(ctx: &egui::Context, run: &mut dyn FnMut(Vec<egui::Event>)) {
+    if egui::Popup::is_any_open(ctx) {
+        egui::Popup::close_all(ctx);
+        run(vec![]);
     }
 }
 
@@ -8882,60 +9105,61 @@ fn sb_overflow(
     ctx: &egui::Context,
     bar: egui::Rect,
     win: egui::Rect,
+    seen: &[&str],
+    bad: &mut Vec<String>,
 ) {
     let on_bar: Vec<&str> = sb_rects(ctx).iter().map(|x| x.0).collect();
     let hidden: Vec<&str> = SB_SALTS.into_iter().filter(|s| !on_bar.contains(s)).collect();
-    // the pill of a running task is not a control of the list; the rest must all be rows
-    for need in SB_ALWAYS {
-        assert!(on_bar.contains(&need) || hidden.contains(&need), "{tag}: {need} lost");
-    }
-    let more = ctx.read_response(sb_id("more")).expect("more button").rect;
-    for salt in hidden.iter().copied().filter(|s| *s != "more") {
-        let row_id = sb_id(salt).with("row");
-        for ev in sb_click(more.center()) {
-            run(ev);
-        }
-        run(vec![]);
-        let Some(row) = ctx.read_response(row_id) else {
-            // level, warnings and messages exist only in some states of the bar
-            assert!(!SB_ALWAYS.contains(&salt), "{tag}: {salt} is not in the more menu");
-            // the menu is still open: the next click on "more" would close it
-            run(vec![egui::Event::Key {
-                key: egui::Key::Escape,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }]);
-            run(vec![]);
+    for salt in hidden {
+        // the pill of a running task may have moved the button since the last row
+        let Some(more) = ctx.read_response(sb_id("more")).map(|r| r.rect.center()) else {
+            bad.push(format!("{tag}: {salt} has no \"more\" button: {:?}", sb_rects(ctx)));
             continue;
         };
-        assert!(win.contains_rect(row.rect), "{tag}: row {salt} {:?} leaves the window", row.rect);
-        assert!(row.rect.bottom() <= bar.top() + EPS, "{tag}: row {salt} over the bar");
-        let enabled = row.enabled();
-        for ev in sb_click(row.rect.center()) {
+        let row_id = sb_id(salt).with("row");
+        let mut went = String::new();
+        for ev in sb_click(more) {
             run(ev);
+            went += &sb_state(ctx, sb_id("more"), more);
+        }
+        run(vec![]);
+        went += &sb_state(ctx, sb_id("more"), more);
+        let Some(row) = ctx.read_response(row_id) else {
+            // level, warnings and messages exist only in some states of the bar
+            let lost = SB_ALWAYS.contains(&salt) || seen.contains(&salt);
+            sb_want!(bad, !lost, "{tag}: {salt} is not in the more menu{went}");
+            // the menu is still open: the next click on "more" would close it
+            run(sb_escape());
+            run(vec![]);
+            sb_clear(ctx, run);
+            continue;
+        };
+        sb_want!(bad, win.contains_rect(row.rect), "{tag}: row {salt} {:?} leaves the window", row.rect);
+        sb_want!(bad, row.rect.bottom() <= bar.top() + EPS, "{tag}: row {salt} {:?} over the bar", row.rect);
+        let (enabled, at) = (row.enabled(), row.rect.center());
+        went += &sb_state(ctx, row_id, at);
+        for ev in sb_click(at) {
+            run(ev);
+            went += &sb_state(ctx, row_id, at);
         }
         for _ in 0..2 {
             run(vec![]);
+            went += &sb_state(ctx, row_id, at);
         }
         let pid = sb_id(salt).with("popup");
         let opens = SB_MENUS.contains(&salt) && enabled;
-        assert_eq!(egui::Popup::is_id_open(ctx, pid), opens, "{tag}: {salt} menu from the row");
-        if opens {
+        let open = egui::Popup::is_id_open(ctx, pid);
+        sb_want!(bad, open == opens, "{tag}: {salt} menu from the row {:?}: open {open}, wanted {opens}{went}", row.rect);
+        sb_want!(bad, egui::Popup::is_any_open(ctx) == open, "{tag}: the row {salt} opened another menu{went}");
+        if open {
             let area = egui::AreaState::load(ctx, pid).expect("menu area").rect();
-            assert!(win.contains_rect(area), "{tag}: {salt} menu {area:?} leaves the window");
-            assert!(area.bottom() <= bar.top() + EPS, "{tag}: {salt} menu over the bar");
+            sb_want!(bad, win.contains_rect(area), "{tag}: {salt} menu {area:?} leaves the window");
+            sb_want!(bad, area.bottom() <= bar.top() + EPS, "{tag}: {salt} menu {area:?} over the bar");
         }
-        run(vec![egui::Event::Key {
-            key: egui::Key::Escape,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        }]);
+        run(sb_escape());
         run(vec![]);
-        assert!(!egui::Popup::is_id_open(ctx, pid), "{tag}: {salt} menu stays after Escape");
+        sb_want!(bad, !egui::Popup::is_id_open(ctx, pid), "{tag}: {salt} menu stays after Escape");
+        sb_clear(ctx, run);
     }
 }
 

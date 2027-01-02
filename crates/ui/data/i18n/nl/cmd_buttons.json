@@ -17,7 +17,8 @@
  "cmd_buttons.v3d.already": "U bent al in de 3D-weergave",
  "cmd_buttons.plan.already": "U bent al in de plattegrondweergave",
  "cmd_buttons.select_all.none": "Er is niets te selecteren",
- "cmd_buttons.level.above_none": "Er is geen niveau erboven",
- "cmd_buttons.level.below_none": "Er is geen niveau eronder",
- "cmd_buttons.layout.same": "Deze indeling is al geopend"
+ "cmd_buttons.level.above_none": "Er is geen verdieping erboven",
+ "cmd_buttons.level.below_none": "Er is geen verdieping eronder",
+ "cmd_buttons.layout.same": "Deze indeling is al geopend",
+ "cmd_buttons.look.same": "Deze instelling is al actief"
 }

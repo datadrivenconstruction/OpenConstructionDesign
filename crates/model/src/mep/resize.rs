@@ -54,6 +54,7 @@ fn blocker(c: &MepSystemCheck) -> Option<String> {
             MepIssue::Loop => "it has a loop, and the flow in a loop is not known".to_string(),
             MepIssue::NoFlow => "it has no flow: no consumer is connected".to_string(),
             MepIssue::ZeroFlow => "it has no flow: the connected devices have none set".to_string(),
+            MepIssue::NoDesignFlow => "no design flow is given, so it is not sized by flow".to_string(),
             _ => return None,
         })
     })
@@ -165,9 +166,16 @@ impl Model {
                 *m = m.max(p.size);
             }
         }
+        let mut runs = vec![];
+        for r in &c.runs {
+            runs.push((r.run, self.mep_run(r.run)?));
+        }
         let mut out = vec![];
         for r in c.runs.iter().filter(|r| r.flow > 0.0) {
             let s = self.mep_run(r.run)?;
+            if super::reducer::connector_piece(r.run, &s, &ports, &runs) {
+                continue;
+            }
             let port = port_of.get(&r.run).copied().unwrap_or(0.0);
             let pick = candidates(&s).into_iter().find(|x| takes_port(x, port) && keeps(x, r.flow, limit));
             let Some(x) = pick else {

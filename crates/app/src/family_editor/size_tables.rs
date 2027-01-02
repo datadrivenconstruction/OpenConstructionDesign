@@ -100,7 +100,7 @@ pub(super) fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session
         let names: Vec<String> = f.tables.iter().map(|t| t.name.clone()).collect();
         let mut at = names.iter().position(|n| *n == s.f.tb.sel).unwrap_or(0);
         if names.len() > 1 {
-            pick_idx(ui, th, "fe.table.pick", &mut at, &names);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.tab.tables"), || pick_idx(ui, th, "fe.table.pick", &mut at, &names));
         }
         let t = f.tables[at].clone();
         if s.f.tb.sel != t.name {
@@ -200,7 +200,7 @@ fn row_form(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, t: &A
 fn links(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family, t: &Arc<SizeTable>) {
     ui.horizontal_wrapped(|ui| {
         let modes = ["fe.table.exact", "fe.table.lower", "fe.table.upper", "fe.table.linear"].map(|k| cat.t(k));
-        pick_idx(ui, th, "fe.table.mode", &mut s.f.tb.mode, &modes);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.table.keys"), || pick_idx(ui, th, "fe.table.mode", &mut s.f.tb.mode, &modes));
         if btn(ui, th, &cat.t("fe.table.link")).clicked() {
             let r = s.doc.link_table(f, t, Mode::ALL[s.f.tb.mode.min(3)]);
             s.apply(cat, r);
@@ -296,7 +296,7 @@ fn exchange(
                 if let Some(p) = crate::file_pick::Dlg::new().add_filter("CSV", &["csv", "txt"]).pick_file_for("ui:size-csv") {
                     match ddc_model::fs::read_to_string(&p) {
                         Ok(x) => s.f.tb.csv = catalog::strip_bom(&x).to_string(),
-                        Err(e) => s.msg = Some((true, e.to_string())),
+                        Err(e) => s.msg = Some((true, crate::fault::io(&e))),
                     }
                 }
             }
@@ -346,7 +346,7 @@ pub(super) fn take(cat: &Catalog, s: &mut Session, f: &Family, length: &str) {
     };
     let old = f.tables.iter().find(|t| t.name == name);
     match import(f, old.map(|t| &**t), &name, &s.f.tb.keys, &s.f.tb.csv, length) {
-        Err(e) => s.msg = Some((true, e.to_string())),
+        Err(e) => s.msg = Some((true, crate::fault::table(&e))),
         Ok((t, warnings)) => {
             let r = s.doc.set_table(&t);
             let ok = r.is_ok();

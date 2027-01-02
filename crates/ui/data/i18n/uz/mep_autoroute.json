@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Ortiqcha yuklanish: {current} A, {breaker} A avtomatida",
  "mep.circuit.drop": "Kuchlanish pasayishi {pct} % — {max} % dan yuqori, comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} shchitga ulanmagan",
+ "mep.circuit.crowded": "Bu zanjirning quvuri yoki lotogi haddan tashqari to‘lgan: {cables} ta kabel uning {pct} % ini egallaydi. Kattaroq o‘lcham tanlang yoki simlarni qaytadan rejalashtiring.",
  "mep.circuit.shared": "{circuits} ta zanjir trassani bo‘lishadi: kabel {amps} A ko‘taradi, bu {breaker} A avtomatdan kam. {section} mm² yetarli bo‘ladi. Faraz: bu zanjir avtomatning nominal tokida, qo‘shnilari o‘z hisobiy tokida.",
  "mep.circuit.shared_count": "{circuits} ta zanjir trassani bo‘lishadi: kabel {amps} A ko‘taradi, bu {breaker} A avtomatdan kam. {section} mm² yetarli bo‘ladi.",
  "mep.circuit.shared_none": "{circuits} ta zanjir trassani bo‘lishadi: ro‘yxatdagi hech bir kabel {breaker} A avtomatni ko‘tarishi tasdiqlanmagan. Trassani bo‘ling. Faraz: bu zanjir avtomatning nominal tokida, qo‘shnilari o‘z hisobiy tokida.",

@@ -6,9 +6,10 @@
  "level.err_edit": "המפלס לא שונה: {e}",
  "level.edited": "המפלס “{name}” שונה",
  "level.edited_stale": "המפלס “{name}” שונה, המבט לא רוענן: {e}",
- "level.last": "לא ניתן למחוק את המפלס האחרון",
+ "level.last": "לא ניתן למחוק את המפלס האחרון. הוסיפו קודם מפלס נוסף.",
  "level.deleted": "המפלס נמחק",
  "level.not_empty": "המפלס אינו ריק: מחקו קודם את האלמנטים שבו",
  "level.err_delete": "המפלס לא נמחק: {e}",
- "level.left_behind": "לא הותאם לגובה הקומה החדש: {list}"
+ "level.left_behind": "לא הותאם לגובה הקומה החדש: {list}",
+ "level.inserted": "המפלס \"{name}\" הוכנס; מפלסים שהורמו ב-{h}: {n}"
 }

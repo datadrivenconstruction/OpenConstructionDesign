@@ -9,10 +9,11 @@
   python tools/release_ready.py complete <dir>                     ends 1 when a release lacks one of its files
   python tools/release_ready.py perf <owner/repo> <sha>            ends 1 without a green perf run of the commit
 
-`publish` prints `action=build` when the tag has no release, so that it is built as before, and
-`action=published` after it published the draft. It publishes only a prebuilt draft of exactly this
+`publish` prints `action=published` after it published the draft. A tag without a draft ends 1: nothing is
+built from a tag, because such files would go out unchecked. It publishes only a prebuilt draft of exactly this
 commit, lock file, toolchain and workflow, with unbroken checksums, a clean scan, a green FULL ci
-verdict and a green perf run of this commit, and only when the last night of main was checked. Anything else ends 1 and publishes nothing. No command creates a tag.
+verdict, a green perf run and green checks beside ci.yml (BESIDE) of this commit, and only when the last
+night of main was checked. Anything else ends 1 and publishes nothing. No command creates a tag.
 """
 import datetime
 import hashlib
@@ -209,6 +210,28 @@ def need_perf(repo, sha, verdict=perf_verdict):
                       "a second branch at this commit: on the same branch it cancels a FULL run still going")
 
 
+# workflows that a push to main starts beside ci.yml, by path: a fault they find must not wait for that push
+BESIDE = ("ifc-validate.yml", "python-api.yml", "readme-paths.yml", "web-bundle.yml")
+
+
+def beside_verdict(repo, sha, flow):
+    """How the newest run of this workflow for this commit stands, None without one. One still going is not
+    green, whatever an older one said; a pull request run tests a merge commit."""
+    runs = [r for r in api(f"repos/{repo}/actions/workflows/{flow}/runs?head_sha={sha}&per_page=100", "workflow_runs")
+            if r["head_sha"] == sha and r["event"] in ("push", "workflow_dispatch")]
+    if not runs:
+        return None
+    r = max(runs, key=lambda r: r["run_number"])
+    return r["conclusion"] if r["status"] == "completed" else r["status"]
+
+
+def need_beside(repo, sha, verdict=beside_verdict):
+    bad = [(flow, got) for flow in BESIDE if (got := verdict(repo, sha, flow)) != "success"]
+    if bad:
+        raise Refused("\n".join(f"no green {flow} run of {sha} (found: {got})" for flow, got in bad) +
+                      "\nStart each by hand on a branch whose head is this commit: gh workflow run <file> --ref <branch>")
+
+
 NIGHTLY = ("ci.yml", "perf.yml", "speed-bench.yml")
 NIGHT_H = 36  # how far back a cancelled or unfinished nightly counts
 LATE_H = 12  # GitHub starts a nightly hours after its cron
@@ -317,10 +340,12 @@ def unchecked_nights(repo, sha, now=None, want=None):
     return bad, open_
 
 
-def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nights=unchecked_nights):
+def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nights=unchecked_nights,
+            beside=beside_verdict):
     r = release(repo, tag)
     if r is None:
-        return "build"
+        raise Refused(f"{tag} has no prebuilt draft, and a tag alone builds nothing. Start release.yml by hand with tag={tag} "
+                      f"and sha={sha}; once its draft is complete, run this job again")
     built = prebuilt(r)
     with tempfile.TemporaryDirectory() as folder:
         run(["gh", "release", "download", tag, "-R", repo, "-D", folder])
@@ -336,6 +361,7 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nig
     if got != "success":
         raise Refused(f"no green FULL ci run of {sha} (found: {got}); run this job again once there is one")
     need_perf(repo, sha, perf)
+    need_beside(repo, sha, beside)
     unchecked, open_ = nights(repo, sha)
     for line in open_:
         print(f"::warning::does not stop the release: {line}", file=sys.stderr)

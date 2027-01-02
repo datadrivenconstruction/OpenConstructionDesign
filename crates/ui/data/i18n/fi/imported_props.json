@@ -19,6 +19,6 @@
  "imported_props.done": "{key} asetettu {n} elementille",
  "imported_props.err.name": "Ominaisuuden nimi on tyhjä: mitään ei kirjoitettu",
  "imported_props.err.number": "”{text}” ei ole äärellinen luku: mitään ei kirjoitettu",
- "imported_props.err.locked": "Tätä arvoa ei voi muokata täällä",
+ "imported_props.err.locked": "Tätä arvoa ei voi muokata täällä. Muuta se lähdetiedostossa.",
  "imported_props.err.failed": "Ominaisuutta ei kirjoitettu: {error}"
 }

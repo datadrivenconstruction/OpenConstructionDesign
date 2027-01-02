@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Acces pentru agenții AI",
+ "cmd.ai.mcp_settings": "Conectează un agent AI",
  "mcp.bar.agent": "Agentul AI {name} · {n} loturi",
  "mcp.bar.auto": "Aplică în ciorne fără întrebare",
  "mcp.bar.confirm": "Întreabă și în ciorne",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Oprit",
  "mcp.set.state_on": "Ascultă pe {addr}",
  "mcp.set.state_starting": "Pornire",
- "mcp.set.title": "Acces pentru agenții AI",
+ "mcp.set.title": "Conectează un agent AI",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Pornește pentru a obține un token",
  "mcp.set.status": "Stare",
  "mcp.set.access": "Acces",
  "mcp.set.config": "Configurație",
- "mcp.set.policy": "Aplicare"
+ "mcp.set.policy": "Aplicare",
+ "start.connect_sub": "Lăsați agentul AI să pregătească schițe în acest model"
 }

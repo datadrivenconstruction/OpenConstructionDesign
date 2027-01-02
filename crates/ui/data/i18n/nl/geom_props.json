@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Gordijngevels",
  "geom_props.kind.stair": "Trappen",
  "geom_props.kind.railing": "Leuningen",
- "geom_props.kind.mep_run": "MEP-leidingen",
+ "geom_props.kind.mep_run": "MEP-trajecten",
  "geom_props.kind.room": "Ruimten",
  "geom_props.kind.mesh": "Geïmporteerde elementen",
  "geom_props.kind.mass": "Massa's",

@@ -367,7 +367,7 @@ fn opening_width_fix(m: &Model, id: i64, width: f64) -> Result<Fix, Error> {
         height,
         kind,
     };
-    if m.opening_fits(wall, &spec).is_err() {
+    if m.opening_fits(wall, &spec).is_err() || crate::opening_gaps::above_top(&m.db, wall, &spec)? > crate::TOP_EPS {
         return Ok(Fix::None);
     }
     Ok(Fix::Edits(vec![Edit::Opening { id, wall, spec }]))

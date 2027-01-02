@@ -18,6 +18,7 @@
  "ai.att.share": "Share with the AI",
  "ai.att.underlay": "Underlay on level",
  "ai.att.underlay_tip": "Place the drawing on the current level as an underlay you can snap to",
+ "ai.att.ifc_ask": "IFC: import it (elements become editable) or link it (stays a reference, File menu)?",
  "ai.att.no_text": "No text was read from this file.",
  "ai.att.req.title": "Project requirements",
  "ai.att.req.confirmed": "confirmed",

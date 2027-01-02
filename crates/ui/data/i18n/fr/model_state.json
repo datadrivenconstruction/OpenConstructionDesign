@@ -9,7 +9,7 @@
   "one": "# erreur",
   "other": "# erreurs"
  },
- "ms.failed": "Les contrôles n'ont pas pu s'exécuter.",
+ "ms.failed": "Les contrôles n'ont pas pu s'exécuter. Réessayez ; si cela se répète, signalez-le depuis l’Aide.",
  "ms.faults": "Défauts du modèle",
  "ms.findings": {
   "one": "# constat",

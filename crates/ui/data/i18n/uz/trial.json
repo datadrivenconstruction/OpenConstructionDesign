@@ -3,5 +3,5 @@
  "trial.field.distance": "Masofa",
  "trial.field.target": "Element",
  "trial.refused": "{field}: {reason}. Qo'llash uchun o'zgartiring",
- "trial.preview_off": "Oldindan ko'rish o'chiq: model juda katta"
+ "trial.preview_off": "Oldindan ko'rish to'xtatib turildi: uni hisoblash {ms} ms oldi"
 }

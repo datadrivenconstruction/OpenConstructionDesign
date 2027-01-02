@@ -9,6 +9,7 @@
 
 use crate::editor::Editor;
 use crate::map_services::{MapServices, SEARCH_URL};
+use ddc_io::site::crs;
 use ddc_io::site::web::{self, Cache, Fetch, Net, Place, Run};
 use ddc_io::topo::TopoSource;
 use std::io::Read;
@@ -75,6 +76,13 @@ pub struct State {
     last_search: Option<web_time::Instant>,
 }
 
+impl State {
+    /// Stops the running search or download and forgets it; true when there was one.
+    pub(crate) fn drop_job(&mut self) -> bool {
+        self.job.take().inspect(|j| j.cancel.store(true, Ordering::SeqCst)).is_some()
+    }
+}
+
 struct Job {
     rx: Receiver<Msg>,
     cancel: Arc<AtomicBool>,
@@ -91,6 +99,7 @@ enum Msg {
 
 struct Loaded {
     label: String,
+    at: Place,
     terrain: Option<TopoSource>,
     geojson: Option<String>,
     /// The ground picture (GeoJSON of coloured cells).
@@ -465,7 +474,7 @@ async fn work_web(
         Err(e) => (None, no_picture(offline, services, &e)),
     };
     stop()?;
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
+    Ok(Loaded { label, at, terrain: Some(terrain), geojson: Some(geojson), ground, note })
 }
 
 /// The ground picture in the browser: the tiles, then the coloured cells.
@@ -522,7 +531,7 @@ fn work(
         Err(e) if cancel.load(Ordering::Relaxed) => return Err(e),
         Err(e) => (None, no_picture(offline, services, &e)),
     };
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
+    Ok(Loaded { label, at, terrain: Some(terrain), geojson: Some(geojson), ground, note })
 }
 
 /// Takes what the download reports; when it is done, writes terrain and features into the
@@ -580,7 +589,7 @@ pub fn demo_load(ed: &mut Editor) -> Result<String, String> {
     let ground = web::build_drape(at, &ip, &mut |i| Ok(web::encode_png(&|x, y| picture(i, x, y))), &run)?;
     let answer = include_str!("../../io/src/site/samples/overpass_demo.json");
     let geojson = web::overpass_to_geojson(answer.as_bytes())?;
-    let note = apply(ed, Loaded { label: "demo".into(), terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground), note: String::new() });
+    let note = apply(ed, Loaded { label: "demo".into(), at, terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground), note: String::new() });
     ed.map.probe.at = crate::site_ctx::middle(ed).unwrap_or([0.0, 0.0]);
     ed.map.probe.height = 1.5;
     // the shortest day shows the shadows of the neighbours
@@ -594,8 +603,31 @@ fn ip_m_per_px(lat: f64, zoom: u32) -> f64 {
     156_543.033_9 * lat.to_radians().cos() / f64::from(1u32 << zoom)
 }
 
+/// The downloaded ground comes in the UTM zone of the place; the project may use another system.
+fn ground_in_project(m: &ddc_model::Model, at: Place, src: &mut TopoSource) -> Result<(), String> {
+    ground_with(m, at, src, crate::crs_ui::ensure)
+}
+
+fn ground_with(m: &ddc_model::Model, at: Place, src: &mut TopoSource, read_grids: impl Fn(&str)) -> Result<(), String> {
+    let code = m.site().map_err(|e| e.to_string())?.crs_code;
+    if code.trim().is_empty() {
+        return Ok(());
+    }
+    let (utm, _) = ddc_model::suggest_utm(at.lat, at.lon).ok_or("no UTM zone for this place")?;
+    // a national system needs its downloaded datum grid read before it resolves
+    read_grids(&code);
+    let (from, to) = (crs::Crs::from_code(&utm)?, crs::Crs::resolve(&code)?);
+    for p in &mut src.points {
+        (p.0, p.1) = crs::convert(&from, &to, p.0, p.1)?;
+    }
+    Ok(())
+}
+
 fn apply(ed: &mut Editor, l: Loaded) -> String {
-    if let Some(src) = l.terrain {
+    if let Some(mut src) = l.terrain {
+        if let Err(e) = ground_in_project(&ed.model, l.at, &mut src) {
+            return e;
+        }
         crate::topo::import_source(ed, &format!("{} {}", crate::site_ctx::MAP_TERRAIN, l.label), src);
     }
     if let Some(gj) = l.ground {
@@ -615,6 +647,52 @@ fn apply(ed: &mut Editor, l: Loaded) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_download_of_a_replaced_project_is_dropped() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (tx, rx) = channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        ed.map.job = Some(Job { rx, cancel: cancel.clone(), done: 0, total: 1, what: String::new() });
+        let other = Editor::new_in_memory().unwrap().model.to_bytes().unwrap();
+        ed.replace_model(ddc_model::Model::from_bytes(&other).unwrap()).unwrap();
+        assert!(cancel.load(Ordering::SeqCst), "the download is told to stop");
+        assert!(tx.send(Msg::Failed("late".into())).is_err(), "nobody takes the old result");
+        assert!(!poll(&mut ed));
+        assert_eq!(ed.status, Some(crate::tr("job.stale", &[])));
+    }
+
+    #[test]
+    fn the_downloaded_ground_follows_the_coordinate_system_of_the_project() {
+        let at = Place { lon: 11.576, lat: 48.137, radius_m: 160.0 };
+        let mut ed = Editor::new_in_memory().unwrap();
+        let there = (691_600.0, 5_334_800.0, 500.0);
+        let mut src = TopoSource { points: vec![there], ..Default::default() };
+        ground_in_project(&ed.model, at, &mut src).unwrap();
+        assert_eq!(src.points[0], there, "no system of its own: as downloaded");
+        let code = Some("EPSG:32633".to_string());
+        ed.model.edit_georef(&ddc_model::GeoEdit { crs_code: code, ..Default::default() }).unwrap();
+        ground_in_project(&ed.model, at, &mut src).unwrap();
+        let (from, to) = (crs::Crs::from_code("EPSG:32632").unwrap(), crs::Crs::from_code("EPSG:32633").unwrap());
+        let (x, y) = crs::convert(&from, &to, there.0, there.1).unwrap();
+        assert!((src.points[0].0 - x).abs() < 1e-6 && (src.points[0].1 - y).abs() < 1e-6 && x < 300_000.0);
+    }
+
+    #[test]
+    fn the_datum_grids_are_read_before_the_system_is_resolved() {
+        use ddc_io::site::national;
+        // a system no other test uses; a stand-in reader, the published grid files cannot be made here
+        let sys = (national::systems().iter().rev())
+            .find(|s| s.needs_grid_for_positions() && !s.code.contains('+') && national::installed(s).is_none())
+            .unwrap();
+        let at = Place { lon: 11.576, lat: 48.137, radius_m: 160.0 };
+        let mut ed = Editor::new_in_memory().unwrap();
+        let code = Some(sys.code.to_string());
+        ed.model.edit_georef(&ddc_model::GeoEdit { crs_code: code, ..Default::default() }).unwrap();
+        let mut src = TopoSource::default();
+        assert!(ground_with(&ed.model, at, &mut src, |_| {}).is_err());
+        ground_with(&ed.model, at, &mut src, |_| national::install(sys, Arc::default())).unwrap();
+    }
 
     #[test]
     fn coordinates_are_told_from_addresses() {

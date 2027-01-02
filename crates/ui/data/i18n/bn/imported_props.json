@@ -19,6 +19,6 @@
  "imported_props.done": "{n}টি উপাদানে {key} সেট হয়েছে",
  "imported_props.err.name": "বৈশিষ্ট্যের নাম খালি: কিছু লেখা হয়নি",
  "imported_props.err.number": "“{text}” একটি সসীম সংখ্যা নয়: কিছু লেখা হয়নি",
- "imported_props.err.locked": "এই মান এখানে সম্পাদনা করা যায় না",
+ "imported_props.err.locked": "এই মান এখানে সম্পাদনা করা যায় না। উৎস ফাইলে এটি বদলান।",
  "imported_props.err.failed": "বৈশিষ্ট্য লেখা যায়নি: {error}"
 }

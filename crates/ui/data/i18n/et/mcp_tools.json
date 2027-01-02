@@ -7,7 +7,7 @@
  "mcp.check.running": "Kontrollimine",
  "mcp.check.tip": "Ühendub selle serveriga nagu tehisaru klient ja ütleb, mis on valesti ja mida edasi teha.",
  "mcp.check.result": "Tulemus",
- "mcp.check.ok": "Ühendatud",
+ "mcp.check.ok": "Server vastab",
  "mcp.check.bad": "Ühendus puudub",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "TÕRGE",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Juurdepääsuluba pole veel salvestatud. Lülitage siin sisse MCP-server, mis loob selle, seejärel kopeerige kliendi seadistus.",
  "mcp.check.next.token_rejected": "Salvestatud luba pole see, mida töötav redaktor kasutab (uuendatud, teine redaktor või vanem versioon). Kopeerige kliendi seadistus uuesti; käsk ddc mcp stdio loeb kehtiva loa ise.",
  "mcp.check.next.editor_not_taking_calls": "Server töötab, kuid redaktori aken ei võta praegu päringuid vastu: tooge see esiplaanile, sulgege dialoogid, oodake käimasoleva toimingu lõppu ja kontrollige uuesti.",
- "mcp.check.next.broken": "Server vastab, kuid mitte ootuspäraselt: lugege ülalolevaid ridu, uuendage redaktorit ja proovige uuesti."
+ "mcp.check.next.broken": "Server vastab, kuid mitte ootuspäraselt: lugege ülalolevaid ridu, uuendage redaktorit ja proovige uuesti.",
+ "mcp.client.label": "AI-klient",
+ "mcp.client.other": "Muu (HTTP)",
+ "mcp.client.run": "Käivitage see terminalis.",
+ "mcp.client.paste": "Lisage see faili {file}.",
+ "mcp.client.token": "Kopeeritud tekst sisaldab juurdepääsuluba.",
+ "mcp.client.waiting": "Ootan kliendi esimest päringut. Pärast seadistuse lisamist taaskäivitage klient.",
+ "mcp.client.connected": "Ühendatud: {name}"
 }

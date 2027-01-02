@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Data for the shared type picker: rows, subtitle and texts of the wall type fields.
+use crate::fault::Said as _;
 use crate::editor::WallType;
 use crate::units::{display_length_lang, Units};
 use crate::editor::OpFn;
@@ -157,27 +158,51 @@ pub(crate) fn type_row(ui: &mut egui::Ui, ed: &mut crate::editor::Editor, table:
     changed
 }
 
+/// The door or window types to pick from (`kind` by its model name); asked for every frame.
+pub(crate) fn opening_type_rows(m: &ddc_model::Model, kind: &str) -> Vec<ddc_model::OpeningTypeRow> {
+    let read = || {
+        ddc_model::perf::count("props.opening_types", 1);
+        m.opening_types(kind)
+    };
+    m.read_cached("opening_types", i64::from(kind == "door"), 0, read).unwrap_or_default()
+}
+
 /// Rows and the common current type of the picker; None when the instances are untyped, gone,
 /// or of different families (a component takes only a type of its own family).
+#[derive(Clone)]
 pub(crate) struct TypeRows {
     pub items: Vec<PickItem>,
     pub cur: Option<i64>,
 }
 
 pub(crate) fn instance_type_rows(m: &ddc_model::Model, table: &str, ids: &[i64]) -> Option<TypeRows> {
+    // asked for every frame: several queries per instance
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&(table, ids), &mut h);
+    let key = std::hash::Hasher::finish(&h) as i64;
+    // a failed read is an error, so it is not kept as "no list"
+    let read = || {
+        ddc_model::perf::count("props.type_rows", 1);
+        read_type_rows(m, table, ids)
+    };
+    m.read_cached("type_rows", key, ids.len() as i64, read).ok().flatten()
+}
+
+fn read_type_rows(m: &ddc_model::Model, table: &str, ids: &[i64]) -> Result<Option<TypeRows>, ddc_model::Error> {
     let mut refs = vec![];
     for &id in ids {
-        refs.push(m.type_ref(table, id).ok().flatten()?);
+        let Some(r) = m.type_ref(table, id)? else { return Ok(None) };
+        refs.push(r);
     }
-    let first = *refs.first()?;
-    let fam = |t| m.type_info(t).ok().flatten().map(|i| i.family);
-    let family = fam(first)?;
-    if refs.iter().any(|&t| fam(t) != Some(family)) {
-        return None;
+    let Some(&first) = refs.first() else { return Ok(None) };
+    let Some(family) = m.type_info(first)?.map(|i| i.family) else { return Ok(None) };
+    for &t in &refs {
+        if m.type_info(t)?.map(|i| i.family) != Some(family) {
+            return Ok(None);
+        }
     }
     let items = m
-        .types_of(first.kind, family)
-        .ok()?
+        .types_of(first.kind, family)?
         .into_iter()
         .map(|t| PickItem {
             id: t.r.id,
@@ -186,7 +211,7 @@ pub(crate) fn instance_type_rows(m: &ddc_model::Model, table: &str, ids: &[i64])
         })
         .collect();
     let cur = refs.iter().all(|&t| t == first).then_some(first.id);
-    Some(TypeRows { items, cur })
+    Ok(Some(TypeRows { items, cur }))
 }
 
 /// Gives instances `ids` of `table` the type `ty` of their kind: one operation, one undo step.
@@ -199,7 +224,7 @@ pub(crate) fn set_instances_type(ed: &mut crate::editor::Editor, table: &str, id
     match ed.run_op(f) {
         Ok(()) => true,
         Err(e) => {
-            ed.status = Some(crate::tr("match_type.failed", &[("err", &e.to_string())]));
+            ed.status = Some(crate::tr("match_type.failed", &[("err", &e.in_words())]));
             false
         }
     }
@@ -216,6 +241,24 @@ fn texts_current() -> PickTexts {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_opening_types_are_read_once_while_nothing_changes() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        m.keep_reads();
+        let reads = |m: &ddc_model::Model| {
+            let ran = ddc_model::perf::scoped(|| {
+                for _ in 0..3 {
+                    super::opening_type_rows(m, "door");
+                }
+            });
+            ran.1.iter().find(|p| p.name == "props.opening_types").map_or(0, |p| p.calls)
+        };
+        assert_eq!(reads(&m), 1);
+        assert_eq!(reads(&m), 0);
+        m.add_level("L2", 3.0).unwrap();
+        assert_eq!(reads(&m), 1, "a write is followed");
+    }
+
     use super::*;
     use crate::editor::Editor;
     use super::super::{browser, edit_walls, type_dialog, wall_type_editor, with_type_dialog};

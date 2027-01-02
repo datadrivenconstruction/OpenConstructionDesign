@@ -11,6 +11,12 @@ use egui::{Event, Key, PointerButton, Pos2};
 
 #[path = "edit_mouse_tests.rs"]
 mod edit_mouse;
+#[path = "run_mouse_tests.rs"]
+mod run_mouse;
+#[path = "tools_mouse_tests.rs"]
+mod tools_mouse;
+#[path = "modify_way_tests.rs"]
+mod modify_way;
 
 struct Rig {
     a: EditorApp,
@@ -51,10 +57,15 @@ impl Rig {
     }
 
     fn frame(&mut self, events: Vec<Event>) {
+        self.frame_with(egui::Modifiers::NONE, events);
+    }
+
+    fn frame_with(&mut self, modifiers: egui::Modifiers, events: Vec<Event>) {
         let t = crate::ui_kit::light();
         self.a.prepare_3d(None, &t);
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+            modifiers,
             events,
             ..Default::default()
         };
@@ -380,6 +391,56 @@ fn a_saved_view_keeps_its_hidden_column() {
 }
 
 #[test]
+fn an_opened_saved_view_is_not_left_isolated() {
+    use crate::view3d::{saved, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    saved::apply(&mut r.a, Action::Save("v".into()));
+    let id = r.a.view.nav.current.expect("saved");
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("mod.isolate"));
+    assert_eq!(r.draws(c, w), (true, false));
+    saved::apply(&mut r.a, Action::Restore(id));
+    assert_eq!(r.draws(c, w), (true, true));
+}
+
+#[test]
+fn reveal_shows_what_the_open_saved_view_hides() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    r.a.view.nav.set_view_hidden([column_sel(c)].into());
+    assert_eq!(r.draws(c, w), (false, true));
+    assert!(r.a.run("mod.reveal"));
+    assert_eq!(r.draws(c, w), (true, true));
+}
+
+#[test]
+fn a_wall_that_takes_the_number_of_a_hidden_one_is_drawn() {
+    for saved in [false, true] {
+        let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+        let c = r.column((2.0, 2.0));
+        r.a.ed.commit_walls(vec![(v2(0.0, 5.0), v2(4.0, 5.0))]);
+        let w = *r.walls().iter().max().unwrap();
+        if saved {
+            r.a.view.nav.set_view_hidden([Sel::Wall(w)].into());
+        } else {
+            r.a.ed.selection = vec![Sel::Wall(w)];
+            assert!(r.a.run("mod.hide"));
+        }
+        crate::isolate::forget_gone(&mut r.a);
+        assert_eq!(r.draws(c, w), (true, false), "hidden while it is there");
+        r.a.ed.undo();
+        crate::isolate::forget_gone(&mut r.a);
+        r.a.ed.commit_walls(vec![(v2(0.0, 6.0), v2(4.0, 6.0))]);
+        assert!(r.walls().contains(&w), "the number is taken again");
+        assert_eq!(r.draws(c, w), (true, true), "saved {saved}");
+        assert!(!r.a.plan.b.vis.temp_on(), "nothing is hidden any more");
+    }
+}
+
+#[test]
 fn one_curtain_panel_hides_and_isolates() {
     let mut r = Rig::new(&[]);
     r.a.ed.add_curtains(&[(v2(0.0, 0.0), v2(6.0, 0.0), 0.0)]);
@@ -587,14 +648,31 @@ impl Rig {
 
     /// A right click at `at`, then what the app does with it: whether the quick menu opened.
     fn right_click_opens_menu(&mut self, at: Pos2) -> bool {
+        let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE };
+        self.opens_menu(at, [(vec![button(true)], 0.02), (vec![button(false)], 0.02)])
+    }
+
+    /// The same with a finger held at `at`.
+    fn long_press_opens_menu(&mut self, at: Pos2) -> bool {
+        let touch = |phase| Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(1), phase, pos: at, force: None };
+        let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        self.opens_menu(at, [
+            (vec![touch(egui::TouchPhase::Start), button(true)], 0.02),
+            (vec![], 1.0),
+            (vec![touch(egui::TouchPhase::End), button(false)], 0.02),
+        ])
+    }
+
+    fn opens_menu<const N: usize>(&mut self, at: Pos2, frames: [(Vec<Event>, f64); N]) -> bool {
         self.a.quick.menu = None;
         self.frame(vec![Event::PointerMoved(at)]);
-        for pressed in [true, false] {
+        for (events, dt) in frames {
             let t = crate::ui_kit::light();
             self.a.prepare_3d(None, &t);
             let input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
-                events: vec![Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE }],
+                time: Some(self.ctx.input(|i| i.time) + dt),
+                events,
                 ..Default::default()
             };
             let a = &mut self.a;
@@ -621,6 +699,55 @@ fn the_right_click_that_ends_a_chain_opens_no_menu() {
     assert!(r.a.ed.chain().is_empty(), "the chain is over");
     r.settle();
     assert!(r.right_click_opens_menu(at), "with no chain the right button is the menu");
+}
+
+/// A tablet has no second button: a finger held in the view does what it does.
+#[test]
+fn a_held_finger_ends_the_chain_and_opens_the_menu() {
+    let mut r = Rig::new(&[]);
+    r.a.view.e3.set_tool(Tool::Create(create::Kind::Wall));
+    r.settle();
+    r.click([0.0, 0.0, 0.0]);
+    r.click([4.0, 0.0, 0.0]);
+    let at = r.screen([4.0, 3.0, 0.0]);
+    assert!(!r.long_press_opens_menu(at), "one press, two effects");
+    assert!(r.a.ed.chain().is_empty(), "the chain is over");
+    // the chain is written when it ends: the wall clicked, none to the finger
+    assert_eq!(r.walls().len(), 1, "the finger draws no wall");
+    let w = &r.a.ed.walls[0];
+    assert!((w.a - v2(0.0, 0.0)).len() < 1e-2 && (w.b - v2(4.0, 0.0)).len() < 1e-2, "{:?} {:?}", w.a, w.b);
+    r.settle();
+    assert!(r.long_press_opens_menu(at), "with no chain the held finger opens the menu");
+}
+
+/// The finger on a selected wall, held or not, then dragged along the wall: only the plain drag moves it.
+#[test]
+fn a_held_finger_leaves_no_drag_under_the_menu() {
+    for held in [true, false] {
+        let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+        let w = r.walls()[0];
+        r.pick(Target::new(Cat::Wall, w));
+        let (from, to) = (r.screen([1.0, 0.0, 3.0]), r.screen([2.5, 0.0, 3.0]));
+        let touch = |phase, pos| Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(1), phase, pos, force: None };
+        let button = |pressed, pos| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        let slide = |k: f32| {
+            let p = from + (to - from) * k;
+            (vec![touch(egui::TouchPhase::Move, p), Event::PointerMoved(p)], 0.02)
+        };
+        let at = |r: &Rig| (r.a.ed.walls[0].a.x, r.a.ed.walls[0].a.y);
+        let before = at(&r);
+        let menu = r.opens_menu(from, [
+            (vec![touch(egui::TouchPhase::Start, from), button(true, from)], 0.02),
+            (vec![], if held { 1.0 } else { 0.02 }),
+            slide(0.3),
+            slide(0.6),
+            slide(1.0),
+            (vec![touch(egui::TouchPhase::End, to), button(false, to)], 0.02),
+        ]);
+        r.settle();
+        assert_eq!(menu, held, "the menu opens for a held finger only");
+        assert_eq!(at(&r) == before, held, "held {held}: {before:?} is {:?}", at(&r));
+    }
 }
 
 #[test]
@@ -657,6 +784,34 @@ fn the_option_bar_leaves_the_view_cube_free() {
     assert!(!bars.is_empty(), "the bar is drawn");
     // touching the zone is no overlap
     assert!(bars.iter().all(|b| !b.shrink(1.0).intersects(cube)), "{bars:?} over {cube:?}");
+}
+
+#[test]
+fn the_option_bar_of_every_kind_of_tool_leaves_the_view_cube_free() {
+    for tool in ["arch.roof", "arch.floor", "arch.column", "str.beam", "mep.duct"] {
+        let mut r = Rig::new(&BOX);
+        assert!(r.a.run(tool), "{tool}");
+        r.settle();
+        let control = ddc_ui::theme::of(&r.ctx).d().control;
+        let cube = crate::view3d::cube::taken(r.a.view.e3.rect.unwrap(), control);
+        let bars: Vec<_> = r.drawn().1.into_iter().filter(|p| p.width() > 600.0 && p.height() < 300.0).collect();
+        assert!(!bars.is_empty(), "{tool}: the bar is drawn");
+        assert!(bars.iter().all(|b| !b.shrink(1.0).intersects(cube)), "{tool}: {bars:?} over {cube:?}");
+    }
+}
+
+/// The view beside the plan may be narrow: the bar is then under the cube, not over it.
+#[test]
+fn the_option_bar_leaves_the_view_cube_free_in_a_narrow_view() {
+    let r = Rig::new(&[]);
+    let control = ddc_ui::theme::of(&r.ctx).d().control;
+    for w in (260..=1000).step_by(20) {
+        let view = egui::Rect::from_min_size(egui::pos2(30.0, 190.0), egui::vec2(w as f32, 700.0));
+        let cube = crate::view3d::cube::taken(view, control);
+        let room = super::bar_room(&r.ctx, view);
+        assert!(!room.shrink(1.0).intersects(cube), "{w}: {room:?} over {cube:?}");
+        assert!(room.width() >= view.width().min(300.0) && room.height() > 300.0, "{w}: {room:?}");
+    }
 }
 
 #[test]
@@ -792,5 +947,203 @@ fn a_broken_gap_rule_is_named_without_properties() {
         r.frame(vec![]);
         // the window ticks this each frame with its tasks
         crate::gap_ui::tick(&mut r.a.ed);
+    }
+}
+
+impl Rig {
+    /// Bodies of the storeys that are not active: whether wall y=0 and the column at (2, 2) are
+    /// drawn, and how many bodies there are.
+    fn away(&mut self) -> (bool, bool, usize) {
+        self.settle();
+        let other = self.a.scene.meshes.iter().filter(|m| crate::scene_ids::is_away(m.element));
+        let boxes: Vec<Aabb> = other.map(|m| ddc_render::scene::mesh_box(m)).collect();
+        let wall = |b: &Aabb| b.max.y < 0.5 && b.max.x - b.min.x > 3.0;
+        let column = |b: &Aabb| b.min.x > 1.5 && b.max.x < 2.5 && b.min.y > 1.5 && b.max.y < 2.5;
+        (boxes.iter().any(wall), boxes.iter().any(column), boxes.len())
+    }
+}
+
+/// What was hidden or isolated on one level is so after another level becomes active.
+#[test]
+fn hidden_and_isolated_things_stay_so_on_another_level() {
+    let mut r = Rig::new(&BOX);
+    let (low, w) = (r.a.ed.level, r.walls()[0]);
+    let c = r.column((2.0, 2.0));
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.set_level(up);
+    let (wall, column, all) = r.away();
+    assert!(wall && column && all >= 5, "{all} bodies");
+    let on_low = |r: &mut Rig, cmd: &str| {
+        r.a.ed.set_level(low);
+        r.settle();
+        r.a.ed.selection = vec![Sel::Wall(w), column_sel(c)];
+        assert!(r.a.run(cmd));
+        r.a.ed.set_level(up);
+    };
+    on_low(&mut r, "mod.hide");
+    let (wall, column, left) = r.away();
+    assert!(!wall && !column && left >= 3 && left < all, "{left} of {all}");
+    // every storey is built anew, the scene keeps its equal bodies of before
+    r.a.ed.model.add_level("Roof", 6.0).unwrap();
+    r.a.ed.reload().unwrap();
+    assert_eq!(r.away(), (false, false, left), "after a rebuild of all storeys");
+    assert!(r.a.run("mod.reveal"));
+    assert_eq!(r.away(), (true, true, all));
+    on_low(&mut r, "mod.isolate");
+    let (wall, column, left) = r.away();
+    assert!(wall && column && left < all - 2, "{left} of {all}");
+    r.a.ed.model.add_level("Attic", 9.0).unwrap();
+    r.a.ed.reload().unwrap();
+    assert_eq!(r.away(), (true, true, left), "after a rebuild of all storeys");
+    assert!(r.a.run("mod.reveal"));
+    // the set of a saved view
+    r.a.view.nav.set_view_hidden([Sel::Wall(w)].into());
+    let (wall, column, _) = r.away();
+    assert!(!wall && column);
+}
+
+#[test]
+fn hiding_the_category_of_a_column_takes_the_columns_of_every_level() {
+    let mut r = Rig::new(&BOX);
+    r.column((2.0, 2.0));
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.set_level(up);
+    let c = r.column((3.0, 2.0));
+    assert!(r.away().1, "the column below shows");
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("view.hide_cat_3d"));
+    let (wall, column, _) = r.away();
+    assert!(wall && !column);
+}
+
+/// The analytical lines and nodes lie over the bodies, in the light and the dark theme, follow
+/// hiding, and go with the same button.
+#[test]
+fn the_analytical_model_is_seen_over_the_bodies() {
+    fn lines(r: &Rig, c: egui::Color32, px: f32) -> Vec<[Pos2; 2]> {
+        fn walk(s: &egui::Shape, c: (egui::Color32, f32), out: &mut Vec<[Pos2; 2]>) {
+            match s {
+                egui::Shape::LineSegment { points, stroke } if (stroke.color, stroke.width) == c => out.push(*points),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, c, out)),
+                _ => {}
+            }
+        }
+        let mut out = vec![];
+        r.shapes.iter().for_each(|s| walk(&s.shape, (c, px), &mut out));
+        out
+    }
+    fn dots(r: &Rig, c: egui::Color32) -> Vec<Pos2> {
+        let of = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Circle(k) if k.fill == c => Some(k.center),
+            _ => None,
+        };
+        r.shapes.iter().filter_map(of).collect()
+    }
+    let [x, y, z] = crate::rebar_scene::AXIS_RGB;
+    let c = egui::Color32::from_rgb(x, y, z);
+    let mut r = Rig::new(&BOX);
+    assert!(lines(&r, c, 2.0).is_empty() && dots(&r, c).is_empty(), "off at first");
+    for dark in [false, true] {
+        r.a.sh.theme.mode = if dark { ddc_ui::Mode::Dark } else { ddc_ui::Mode::Light };
+        assert!(r.a.run("str.analytical"));
+        r.settle();
+        let a = r.a.ed.model.analytical().unwrap();
+        assert_eq!(a.panels.len(), 4);
+        let (n, l) = (dots(&r, c), lines(&r, c, 2.0));
+        let on: std::collections::BTreeSet<usize> = a.panels.iter().flat_map(|p| p.nodes.iter().copied()).collect();
+        assert_eq!(n.len(), on.len(), "dark {dark}: every node is in the picture");
+        assert_eq!(l.len(), a.panels.iter().map(|p| p.nodes.len()).sum::<usize>(), "dark {dark}: every edge");
+        let paper = crate::overlay::pal(dark).paper;
+        assert_eq!(lines(&r, paper, 4.5).len(), l.len(), "dark {dark}: a rim in the colour of the theme");
+        let luma = |c: egui::Color32| 0.2126 * f32::from(c.r()) + 0.7152 * f32::from(c.g()) + 0.0722 * f32::from(c.b());
+        assert!((luma(paper) - luma(c)).abs() > 60.0, "dark {dark}: the line stands out from its rim");
+        for q in on.into_iter().map(|i| a.nodes[i]) {
+            let at = r.screen([q.x, q.y, q.z]);
+            assert!(n.iter().any(|p| (*p - at).length() < 1.0), "dark {dark}: node at {at:?}");
+        }
+        assert!(r.a.run("str.analytical"));
+        r.settle();
+        assert!(lines(&r, c, 2.0).is_empty() && dots(&r, c).is_empty(), "dark {dark}: off again");
+    }
+    assert!(r.a.run("str.analytical"));
+    r.settle();
+    let all = lines(&r, c, 2.0).len();
+    let wall = crate::editor::Sel::Ext(crate::scene_ids::EXT_ANALYTICAL, crate::rebar_scene::an_id("wall", r.walls()[0]));
+    r.a.plan.b.vis.hide(&[wall]);
+    r.settle();
+    assert!(lines(&r, c, 2.0).len() < all, "a hidden element takes its lines along");
+}
+
+/// The line of a wall hides with the wall alone and shows alone with it when it is isolated; the
+/// line of a column follows the column.
+#[test]
+fn an_analytical_line_hides_with_its_element() {
+    use crate::rebar_scene::an_id;
+    let mut r = Rig::new(&BOX);
+    let col = r.column((2.0, 2.0));
+    assert!(r.a.run("str.analytical"));
+    r.settle();
+    let w = r.walls()[0];
+    let line = |id: i64| Sel::Ext(crate::scene_ids::EXT_ANALYTICAL, id);
+    let (wall, other, column) = (line(an_id("wall", w)), line(an_id("wall", r.walls()[1])), line(an_id("column", col)));
+    let shown = |r: &Rig| [wall, other, column].map(|s| r.a.plan.b.vis.visible(&r.a.ed, s));
+    assert_eq!(shown(&r), [true; 3]);
+    r.a.plan.b.vis.hide(&[Sel::Wall(w)]);
+    assert_eq!(shown(&r), [false, true, true], "the wall is hidden");
+    r.a.plan.b.vis.reset();
+    r.a.plan.b.vis.hide(&[column_sel(col)]);
+    assert_eq!(shown(&r), [true, true, false], "the column is hidden");
+    r.a.plan.b.vis.reset();
+    let ed = &r.a.ed;
+    r.a.plan.b.vis.isolate(ed, &[Sel::Wall(w)]);
+    assert_eq!(shown(&r), [true, false, false], "the wall is isolated");
+}
+
+/// Phase filters, view filters and the view range take the line of every kind of element along,
+/// as hide and isolate do, and leave the lines of the others.
+#[test]
+fn an_analytical_line_follows_every_filter_of_its_element() {
+    use crate::isolate::Vis;
+    use crate::rebar_scene::{an_host, an_id};
+    use std::sync::Arc;
+    let mut r = Rig::new(&BOX);
+    let column = r.column((2.0, 2.0));
+    let level = r.a.ed.level;
+    let m = &mut r.a.ed.model;
+    let member_type = m.member_types().unwrap()[0].0;
+    let beam = ddc_model::BeamSpec { level, member_type, a: (0.0, 2.0, 3.0), b: (4.0, 2.0, 3.0), ..Default::default() };
+    let beam = m.add_beam(&beam).unwrap();
+    let (a, b) = ((1.0, 0.5, 0.0), (3.0, 0.5, 3.0));
+    let brace = m.add_brace(&ddc_model::BraceSpec { level, member_type, a, b, start: None, end: None, rotation: 0.0 }).unwrap();
+    let slab_type = m.add_slab_type("S an", &[ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+    let slab = m.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    r.a.ed.reload().unwrap();
+    let ed = &r.a.ed;
+    let kinds = [("column", column), ("beam", beam), ("brace", brace), ("wall", ed.walls[0].id), ("slab", slab)];
+    let line = |(kind, id): (&str, i64)| Sel::Ext(crate::scene_ids::EXT_ANALYTICAL, an_id(kind, id));
+    let shown = |v: &Vis| kinds.map(|k| v.visible(ed, line(k)));
+    assert_eq!(shown(&Vis::default()), [true; 5]);
+    for (i, (kind, id)) in kinds.into_iter().enumerate() {
+        let host = an_host(an_id(kind, id)).expect("the element");
+        let alone: [bool; 5] = std::array::from_fn(|j| j == i);
+        let gone = alone.map(|x| !x);
+        let with = |f: &dyn Fn(&mut Vis)| {
+            let mut v = Vis::default();
+            f(&mut v);
+            shown(&v)
+        };
+        assert_eq!(with(&|v| v.hide(&[host])), gone, "{kind} hidden");
+        assert_eq!(with(&|v| v.isolate(ed, &[host])), alone, "{kind} isolated");
+        assert_eq!(with(&|v| v.phase.hide.extend([host])), gone, "{kind} out of the phase");
+        assert_eq!(with(&|v| Arc::make_mut(&mut v.gfx).hide.extend([host])), gone, "{kind} out by a view filter");
+        let range = |v: &mut Vis| {
+            let mut out = crate::range_layer::RangeLayer::default();
+            out.hide.insert(host);
+            v.range = Some(Arc::new(out));
+        };
+        assert_eq!(with(&range), gone, "{kind} out of the view range");
     }
 }

@@ -185,5 +185,7 @@
  "sch.group_fold": "Ciutkan grup",
  "sch.group_unfold": "Bentangkan grup",
  "sch.partial_tip": "Total sebagian: hanya {n} dari {m} baris yang memiliki nilai. Tanpa nilai: {rows}",
- "sch.partial_total": "{total} ({n} dari {m})"
+ "sch.partial_total": "{total} ({n} dari {m})",
+ "sch.f.empty_zero": "Dihitung nol, tidak ada nilai di: {cols}",
+ "sch.f.empty_note": "Sel yang menghitung nilai kosong sebagai nol: {n}"
 }

@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Tööta oma koopias…",
+ "cmd.file.own_copy.desc": "Salvestab avatud projekti sinu oma koopiana, et saaksid töötada ajal, mil teised kasutavad ühist faili.",
+ "cmd.file.bring_changes": "Vii minu muudatused ühisesse faili…",
+ "cmd.file.bring_changes.desc": "Avab ühise faili ja ühendab selle koopia sellega. Enne näed eelvaadet.",
+ "project.own_copy.hint": "Oma koopias saad kohe töötada ja viia muudatused hiljem ühisesse faili.",
+ "project.changed.title": "Keegi teine on faili muutnud",
+ "project.changed.body": "„{name}“ muutus pärast seda, kui sa selle avasid. Ühenda see versioon enda omaga, salvesta teise nimega või salvesta enda oma ja jäta teine selle kõrvale.",
+ "project.changed.merge": "Ühenda teine versioon…",
+ "project.changed.beside": "Salvesta minu oma, jäta teine kõrvale",
+ "project.bring.no_copy": "Salvesta projekt kõigepealt oma faili.",
+ "project.bring.pick": "Vali ühine fail"
+}

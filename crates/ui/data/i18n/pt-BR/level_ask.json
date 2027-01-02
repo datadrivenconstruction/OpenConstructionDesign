@@ -4,7 +4,7 @@
  "level_ask.level.created": "Nível “{name}” criado",
  "level_ask.level.edited": "Nível “{name}” alterado",
  "level_ask.level.edited_stale": "Nível “{name}” alterado, vista não atualizada: {err}",
- "level_ask.level.last": "O último nível não pode ser excluído",
+ "level_ask.level.last": "O último nível não pode ser excluído. Adicione antes outro nível.",
  "level_ask.level.deleted": "Nível excluído",
  "level_ask.level.has": "{n} elementos estão neste nível ({kinds}). Nada foi excluído.",
  "level_ask.level.title": "Excluir nível “{name}”",

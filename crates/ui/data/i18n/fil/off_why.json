@@ -26,5 +26,7 @@
  "off_why.in_use": "Ginagamit ito",
  "off_why.unsaved": "I-save muna",
  "off_why.read_end": "Basahin muna ang teksto hanggang sa dulo",
- "off_why.read_width": "Palaparin ang window para makita ang buong teksto"
+ "off_why.read_width": "Palaparin ang window para makita ang buong teksto",
+ "off_why.no_sheet": "Magbukas muna ng sheet",
+ "off_why.no_set": "Wala pang set ng sheet"
 }

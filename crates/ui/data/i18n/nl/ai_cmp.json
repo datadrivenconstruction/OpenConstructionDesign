@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Beste afweging",
  "ai.cmp.show": "Tonen",
  "ai.cmp.apply": "Toepassen",
- "ai.cmp.apply_unavailable": "Deze optie kan nog niet worden toegepast",
+ "ai.cmp.apply_unavailable": "Deze optie kan nog niet worden toegepast. Vraag een nieuwe variant.",
  "ai.tab.options": "Opties",
  "ai.cmp.discard": "Weggooien",
  "ai.cmp.rejected": "Weggegooid",

@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Přístup AI agentů",
+ "cmd.ai.mcp_settings": "Připojit AI agenta",
  "mcp.bar.agent": "AI agent {name} · {n} dávek",
  "mcp.bar.auto": "Použít v návrzích bez dotazu",
  "mcp.bar.confirm": "Ptát se i v návrzích",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Vypnuto",
  "mcp.set.state_on": "Naslouchá na {addr}",
  "mcp.set.state_starting": "Spouští se",
- "mcp.set.title": "Přístup AI agentů",
+ "mcp.set.title": "Připojit AI agenta",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Zapněte pro získání tokenu",
  "mcp.set.status": "Stav",
  "mcp.set.access": "Přístup",
  "mcp.set.config": "Konfigurace",
- "mcp.set.policy": "Použití"
+ "mcp.set.policy": "Použití",
+ "start.connect_sub": "Nechte svého AI agenta připravovat návrhy v tomto modelu"
 }

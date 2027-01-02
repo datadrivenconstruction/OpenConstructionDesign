@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Déplace le brouillon dans le dossier _archive à côté du projet. Rien n'est supprimé.",
  "ai.kept.discarded": "Le brouillon conservé a été déplacé dans le dossier _archive à côté du projet.",
  "ai.kept.merge_opened": "Le brouillon conservé est ouvert dans la fenêtre de fusion : vérifiez-le et appliquez-le en une seule étape annulable.",
- "ai.kept.not_applied": "Il n'a pas été appliqué avant la fermeture du projet.",
+ "ai.kept.not_applied": "Il n'a pas été appliqué avant la fermeture du projet. Posez la question à nouveau.",
  "ai.kept.request": "Demande : {text}",
  "ai.kept.stopped": "Son tour s'est arrêté à {what}.",
  "ai.kept.title": "Un brouillon d'une session précédente a été conservé avec le projet : {items} objets, {elements} modifications. {why}",

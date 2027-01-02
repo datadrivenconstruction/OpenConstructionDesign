@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Mit módosíthat az MI-asszisztens és az ügynökök",
+ "ai.access.hint": "Olvasni mindig mindent olvashatnak. A be nem jelölt fajtát nem adják hozzá, nem módosítják és nem törlik; Ön továbbra is szerkesztheti. A projektben tárolódik.",
+ "ai.access.refused": "{what} változatlan marad: az MI-asszisztens és az ügynökök nem módosíthatják ezt a fajtát ({kind}). Engedélyezze az MI-asszisztens beállításaiban, a Projekt oldalon: {setting}"
+}

@@ -11,5 +11,6 @@
  "text_style.bad_number": "Wpisz liczbę od {min} do {max}",
  "text_style.tip.next_ring": "Zamknij ten kontur i zacznij kolejny w tym samym obszarze",
  "text_style.tip.edit_text": "Edytuj tekst w miejscu",
- "text_style.tip.add_leader": "Dodaj linię odniesienia do tego tekstu"
+ "text_style.tip.add_leader": "Dodaj linię odniesienia do tego tekstu",
+ "text_style.tip.drop_leader": "Usuń linię odniesienia z tego tekstu"
 }

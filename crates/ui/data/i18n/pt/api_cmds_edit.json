@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Definir as unidades de apresentação: métricas ou imperiais (pés e polegadas)",
  "api.cmd.insert_mep_fitting": "Inserir um acessório num traçado: transição para outra dimensão ou tampão",
  "api.cmd.edit_circuit": "Editar um circuito: polos, tipo de carga, disjuntor, cabo, cargas",
+ "api.cmd.list_hidden": "Listar o que foi ocultado à mão numa vista",
+ "api.cmd.set_view_hidden": "Ocultar elementos numa vista ou voltar a mostrá-los",
  "api.cmd.set_view_visibility": "Mostrar ou ocultar uma categoria numa vista",
  "api.cmd.set_view_crop": "Definir ou limpar a região de recorte de uma vista",
  "api.cmd.save_view3d": "Guardar uma vista 3D com nome (câmara, estilo e caixa de corte) ou eliminá-la",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Armaduras de todos os elementos de betão",
  "api.cmd.size_foundations": "Fundações sob pilares e paredes a partir das cargas e do solo",
  "api.cmd.size_members": "Secções de pilares e vigas a partir do vão e da carga",
- "api.cmd.verify_values": "Marcar como verificados os valores escritos pelo assistente de IA"
+ "api.cmd.verify_values": "Marcar como verificados os valores escritos pelo assistente de IA",
+ "api.cmd.list_unused": "Limpar não utilizados: Tipos de parede, Tipos de laje, Tipos de secção, Tipos de componente, Famílias, Materiais",
+ "api.cmd.purge_unused": "Limpar não utilizados"
 }

@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Dit argument is niet aan een vlak vergrendeld: er valt niets te ontgrendelen.",
+ "fe.ref.unresolved": "De positie van vlak {name} is niet bekend: herstel eerst de familie. Er is niets gewijzigd.",
  "cmd.mgr.family_editor": "Familie-editor",
  "cmd.mgr.family_new": "Nieuwe familie",
  "cmd.mgr.family_flex": "Flexibele familie",

@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Murs-rideaux",
  "geom_props.kind.stair": "Escaliers",
  "geom_props.kind.railing": "Garde-corps",
- "geom_props.kind.mep_run": "Réseaux MEP",
+ "geom_props.kind.mep_run": "Tronçons MEP",
  "geom_props.kind.room": "Pièces",
  "geom_props.kind.mesh": "Éléments importés",
  "geom_props.kind.mass": "Volumes",

@@ -12,10 +12,12 @@ use serde_json::json;
 use crate::{guarded, progress, Step, EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
 
 pub const USAGE: &str = "ddc site <file.geojson|file.city.json> --out <out.ddc> [--project <in.ddc>] [--crs <EPSG:n|project>]
-         [--kind building|parcel|road|water|green|other] [--lod N] [--name <text>] [--height M] [--force]
+         [--kind building|parcel|road|water|green|other] [--lod N] [--name <text>] [--height M] [--force] [--ignore-ai-access]
     Site context from GeoJSON (parcels, roads, footprints) or CityJSON 1.1/2.0 (LOD1/LOD2 buildings).
     Coordinates are converted to the project's system; a project without a base point gets the
     UTM zone of the data and a base point at the data. The layer is drawn grey in plan and 3D.
+    A project whose assistant settings keep the terrain from the assistant and agents is not
+    written; --ignore-ai-access, for a person at the command line, writes it all the same.
     Exit 0 saved, 2 nothing saved.
 ";
 
@@ -25,6 +27,7 @@ pub struct SiteArgs {
     pub project: Option<PathBuf>,
     pub out: PathBuf,
     pub force: bool,
+    pub ignore_access: bool,
     pub opts: Option<import::Options>,
 }
 
@@ -40,6 +43,7 @@ pub fn parse(argv: &[std::ffi::OsString]) -> Result<(SiteArgs, bool, bool), Stri
             "--json" => json = true,
             "--quiet" => quiet = true,
             "--force" => a.force = true,
+            crate::IGNORE_ACCESS => a.ignore_access = true,
             "--out" => out = Some(PathBuf::from(val("--out")?)),
             "--project" => a.project = Some(PathBuf::from(val("--project")?)),
             "--crs" => o.crs = Some(val("--crs")?),
@@ -81,7 +85,10 @@ fn write(a: &SiteArgs) -> Result<(Option<String>, Vec<String>, String), String> 
     };
     let opts = a.opts.clone().unwrap_or_default();
     let p = import::prepare(&bytes, &name, &opts, &loaded.model)?;
-    p.apply(&mut loaded.model).map_err(|e| e.to_string())?;
+    let access = crate::access_of(&loaded.model, a.ignore_access)?;
+    let work = ddc_model::tool_steps::ToolWork::begin(&loaded.model).map_err(|e| e.to_string())?;
+    access.held(&mut loaded.model, |m| p.apply(m)).map_err(|e| e.to_string())?;
+    work.end(&loaded.model, false).map_err(|e| e.to_string())?;
     let w = crate::run::save(&mut loaded.model, &a.out, a.force)?;
     let c = &p.counts;
     let text = format!(

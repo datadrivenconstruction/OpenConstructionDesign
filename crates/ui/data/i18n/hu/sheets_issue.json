@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": a feliratmező eltakarja 1:{scale} méretarányban, {paper} lapon. Elfér a keretben: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": a feliratmező eltakarja 1:{scale} méretarányban, {paper} lapon. A felsorolt méretarányok és papírméretek egyikébe sem fér be",
  "sheets.paper.warn_heavy": "„{title}”: a modell túl nagy egy nézethez; kihagyott vagy a mögöttük lévőt nem takaró objektumok: {n}",
+ "sheets.paper.warn_simpler": "„{title}”: nagyon nagy modell; egyszerűsítve rajzolt elemek: {n}",
  "sheets.paper.warn_revisions": "Nem látható régebbi módosítások: {n}",
  "sheets.print.hint": "Mezők: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje",
  "sheets.redline.few": "Ehhez a jelöléshez több pont kell",
  "sheets.redline.hint": "Jelölés: kattintson pontokat a lapon, Enter vagy dupla kattintás helyezi el, Esc megszakítja",
- "sheets.redline.need_text": "Előbb írja be a jelölés szövegét a problémák ablakában"
+ "sheets.redline.need_text": "Előbb írja be a jelölés szövegét a problémák ablakában",
+ "sheets.paper.warn_overlap": "„{title}”: a nézetek egymásra rajzolódnak"
 }

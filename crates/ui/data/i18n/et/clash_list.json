@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Parandati {fixed} ristumist {found}-st ühe sammuga",
  "clash_list.fix_all_hint": "Valitud parandus sama süsteemi igale ristumisele läbi sama elemenditüübi; kõigepealt näete arvu ja üks tagasivõtmine taastab kõik",
  "clash_list.fix_all_none": "Selles rühmas pole midagi parandada",
- "clash_list.fix_all_preview": "{fixable} ristumist {found}-st saab parandada, {skipped} jääb"
+ "clash_list.fix_all_preview": "{fixable} ristumist {found}-st saab parandada, {skipped} jääb",
+  "clash_list.show_way": "Näita möödaviiku",
+  "clash_list.way_shown": "Möödaviik on joonistatud; midagi pole veel muudetud."
 }

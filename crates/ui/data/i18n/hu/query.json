@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "a(z) „{key}” mező nem módosítható a kijelölt elemeken",
+ "query.err.cannot_change": "a(z) „{key}” mező nem módosítható a kijelölt elemeken. Válasszon másik mezőt.",
  "query.err.div0": "nullával való osztás",
  "query.err.empty_cond": "üres feltétel",
  "query.err.expect_assign": "„mező=érték” várt",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# szoba",
   "other": "# szoba"
- }
+ },
+ "query.err.no_material": "Nincs „{name}” nevű anyag: átnevezték vagy törölték."
 }

@@ -1,5 +1,6 @@
 {
- "ai_after.tip": "Verificado sobre o que esta Aplicação escreveu: colisões, extremidades de paredes, portas de divisões, elementos apoiados e dimensões das folhas. Clique numa descoberta para a ver.",
+ "ai_after.tip": "Verificado sobre o que esta Aplicação escreveu: colisões, extremidades de paredes, portas de divisões, elementos apoiados e dimensões das pranchas. Clique numa descoberta para a ver.",
  "ai_after.group.room_door": "Divisões sem porta",
- "ai.check.room_no_door": "A divisão {room} não tem porta"
+ "ai.check.room_no_door": "A divisão {room} não tem porta",
+ "ai_after.group.sheet_dims": "Pranchas sem cotas"
 }

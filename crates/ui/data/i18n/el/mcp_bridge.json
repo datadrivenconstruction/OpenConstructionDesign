@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Πρόσβαση πρακτόρων AI",
+ "cmd.ai.mcp_settings": "Σύνδεση πράκτορα AI",
  "mcp.bar.agent": "Πράκτορας AI {name} · {n} ομάδες",
  "mcp.bar.auto": "Εφαρμογή στα προσχέδια χωρίς ερώτηση",
  "mcp.bar.confirm": "Ερώτηση και στα προσχέδια",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Ανενεργό",
  "mcp.set.state_on": "Ακούει στη διεύθυνση {addr}",
  "mcp.set.state_starting": "Εκκίνηση",
- "mcp.set.title": "Πρόσβαση πρακτόρων AI",
+ "mcp.set.title": "Σύνδεση πράκτορα AI",
  "mcp.set.token": "Διακριτικό",
  "mcp.set.token_off": "Ενεργοποιήστε για να λάβετε token",
  "mcp.set.status": "Κατάσταση",
  "mcp.set.access": "Πρόσβαση",
  "mcp.set.config": "Ρυθμίσεις",
- "mcp.set.policy": "Εφαρμογή"
+ "mcp.set.policy": "Εφαρμογή",
+ "start.connect_sub": "Αφήστε τον πράκτορα AI σας να ετοιμάζει προσχέδια σε αυτό το μοντέλο"
 }

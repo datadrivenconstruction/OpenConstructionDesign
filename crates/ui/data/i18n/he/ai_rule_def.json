@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "הפתח הוא {0} מ״מ, והטיפוס שלו {1} מ״מ",
  "ai.check.more": "עוד {0} ממצאים של הכלל הזה לא מופיעים ברשימה",
  "ai.check.integrity": "נתונים פגומים ב-{0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "התנועה לא נבדקה: {a}; הנוסחה אינה תוחמת את המסלול",
  "ai.check.motion_blocked": "התנועה חסומה: {a} × {b}",
  "ai.check.room_above_storey": "גובה החדר {0} מ׳ בקומה שגובהה {1} מ׳",
+ "ai.check.stair_headroom_blocked": "{0} מכסה את המדרגות ללא פתח: אין מספיק גובה ראש",
  "ai.check.stair_no_arrival": "המדרגות מגיעות למקום בלי רצפה: הרצפה הקרובה במרחק {0} מ׳",
  "ai.check.wall_in_opening": "קיר מסתיים בתוך {0}",
  "ai.check.grid_clear": "ציר {0} אינו עובר באף קיר או עמוד",

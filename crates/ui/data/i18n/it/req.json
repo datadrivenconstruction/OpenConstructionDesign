@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Esporta report…",
  "req.exported": "Report salvato",
- "req.failed": "La verifica non è stata eseguita.",
+ "req.failed": "La verifica non è stata eseguita. Riprovare; se si ripete, segnalarlo dalla Guida.",
  "req.fix": "Crea bozza di correzione ({n})",
  "req.fix_prompt": "{n} valori non rispettano i requisiti informativi e hanno una correzione automatica. Esegui check_requirements, prepara apply_fix per i rilievi correggibili ed elenca gli altri per il lavoro manuale. Elementi: {els}",
  "req.fix_tip": "L'assistente IA prepara le correzioni automatiche; non cambia nulla finché non applichi la scheda",

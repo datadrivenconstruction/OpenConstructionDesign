@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "প্রদর্শনের একক নির্ধারণ করুন: মেট্রিক বা ইম্পেরিয়াল (ফুট-ইঞ্চি)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "একটি ভিউতে হাতে লুকানো জিনিসের তালিকা",
+ "api.cmd.set_view_hidden": "একটি ভিউতে উপাদান লুকান বা আবার দেখান",
  "api.cmd.set_view_visibility": "একটি ভিউতে একটি বিভাগ দেখান বা লুকান",
  "api.cmd.set_view_crop": "একটি ভিউয়ের ক্রপ অঞ্চল সেট বা মুছুন",
  "api.cmd.save_view3d": "ক্যামেরা, স্টাইল ও সেকশন বক্স সহ একটি নামযুক্ত ৩ডি ভিউ সংরক্ষণ করুন বা মুছুন",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "সব কংক্রিট সদস্যের রিইনফোর্সমেন্ট",
  "api.cmd.size_foundations": "লোড ও মাটি থেকে কলাম ও দেয়ালের নিচের ভিত্তি",
  "api.cmd.size_members": "স্প্যান ও লোড থেকে কলাম ও বিমের সেকশন",
- "api.cmd.verify_values": "AI সহকারীর লেখা মান যাচাইকৃত হিসেবে চিহ্নিত করুন"
+ "api.cmd.verify_values": "AI সহকারীর লেখা মান যাচাইকৃত হিসেবে চিহ্নিত করুন",
+ "api.cmd.list_unused": "অব্যবহৃত পরিষ্কার: দেয়ালের টাইপ, মেঝের টাইপ, সেকশন টাইপ, কম্পোনেন্ট টাইপ, ফ্যামিলি, উপাদান",
+ "api.cmd.purge_unused": "অব্যবহৃত পরিষ্কার"
 }

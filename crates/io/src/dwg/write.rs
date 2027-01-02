@@ -103,7 +103,19 @@ pub fn write_bytes_named(
     doc: &DxfDocument,
     layouts: &[(&str, &str)],
 ) -> Result<(Vec<u8>, DwgWriteReport), DwgError> {
+    write_bytes_sheets(doc, layouts, &[])
+}
+
+/// [`write_bytes_named`] with the paper of paper-space blocks, width and height in mm: the
+/// layout is set up on that paper, its area the whole sheet at 1:1. A block without one takes
+/// the extents of what it holds.
+pub fn write_bytes_sheets(
+    doc: &DxfDocument,
+    layouts: &[(&str, &str)],
+    papers: &[(&str, [f64; 2])],
+) -> Result<(Vec<u8>, DwgWriteReport), DwgError> {
     let mut w = Writer::new(doc);
+    w.papers = papers.iter().map(|(b, s)| (key(b), *s)).collect();
     w.plan_named(layouts);
     let objs = w.encode();
     w.file(objs)
@@ -236,6 +248,8 @@ struct Writer<'a> {
     paper_name: String,
     /// Further paper spaces: (layout handle, block index, layout name, tab order).
     more_layouts: Vec<(u64, usize, String, u32)>,
+    /// Paper of a paper-space block, mm, by its lower-case name.
+    papers: HashMap<String, [f64; 2]>,
 }
 
 fn key(s: &str) -> String {
@@ -286,6 +300,7 @@ impl<'a> Writer<'a> {
             block_of: HashMap::new(),
             paper_name: String::new(),
             more_layouts: vec![],
+            papers: HashMap::new(),
         }
     }
 
@@ -808,6 +823,7 @@ impl<'a> Writer<'a> {
             0,
             self.blocks[0].rec,
             &model_ext,
+            None,
         ));
         v.push(layout(
             f.layout_paper,
@@ -816,6 +832,7 @@ impl<'a> Writer<'a> {
             1,
             self.blocks[1].rec,
             &paper_ext,
+            self.papers.get(&key(&self.blocks[1].name)).copied(),
         ));
         for (lh, i, name, tab) in &self.more_layouts {
             let ext = self.extents(*i);
@@ -826,6 +843,7 @@ impl<'a> Writer<'a> {
                 *tab,
                 self.blocks[*i].rec,
                 &ext,
+                self.papers.get(&key(&self.blocks[*i].name)).copied(),
             ));
         }
         for b in &self.blocks {
@@ -1550,15 +1568,17 @@ fn mlstyle(h: u64, owner: u64) -> Obj {
     o
 }
 
-fn layout(h: u64, owner: u64, name: &str, tab: u32, rec: u64, ext: &Ext) -> Obj {
+fn layout(h: u64, owner: u64, name: &str, tab: u32, rec: u64, ext: &Ext, sheet: Option<[f64; 2]>) -> Obj {
     let mut o = Obj::object(h, T_LAYOUT, owner);
     let m = &mut o.m;
     let paper = tab > 0;
-    let (lo, hi) = ext.limits(paper);
+    let (lo, hi) = sheet.map_or_else(|| ext.limits(paper), |s| ([0.0; 2], s));
     tv(m, ""); // page setup
     tv(m, "none_device");
     m.bs(if paper { 688 } else { 1712 });
     for v in [7.5, 20.0, 7.5, 20.0] {
+        // a sheet of known paper is drawn from the paper's corner
+        let v = if sheet.is_some() { 0.0 } else { v };
         bd(m, v); // margins
     }
     bd(m, (hi[0] - lo[0]).max(1.0));
@@ -1620,7 +1640,8 @@ fn text_body(m: &mut BitW, pos: [f64; 3], height: f64, rotation_deg: f64, text: 
         m.rd(rot);
     }
     m.rd(fin(height));
-    tv(m, text);
+    // the file holds the text itself, the document its DXF spelling
+    tv(m, &crate::dxf::text::caret_codes(text));
 }
 
 fn lwpoly(m: &mut BitW, x: &dxf::LwPolyline, c: &Common) {
@@ -2221,7 +2242,7 @@ mod tests {
         spec.extend([Bd, Bs]); // elevation, orthographic type
         spec.extend([Bd; 6]); // extents
         for (tab, ext) in [(0u32, Ext::empty()), (1, Ext::empty()), (7, Ext::empty())] {
-            let o = layout(0x40, 0x1F, "Sheet", tab, 0x41, &ext);
+            let o = layout(0x40, 0x1F, "Sheet", tab, 0x41, &ext, None);
             let mut r = Bits::new(&o.m.d);
             r.end = o.m.n;
             let mut at = vec![];
@@ -2240,6 +2261,20 @@ mod tests {
             let order = at[at.len() - 26];
             assert!(at[at.len() - 25] - order <= 10, "tab {tab}: tab order too wide");
         }
+    }
+
+    #[test]
+    fn a_layout_is_set_up_on_the_paper_of_its_sheet() {
+        use super::super::bits::Bits;
+        let o = layout(0x40, 0x1F, "Sheet", 1, 0x41, &Ext::empty(), Some([841.0, 594.0]));
+        let mut r = Bits::new(&o.m.d);
+        r.end = o.m.n;
+        r.bl().unwrap();
+        r.tv_raw().unwrap();
+        r.tv_raw().unwrap();
+        r.bs().unwrap();
+        let v: Vec<f64> = (0..6).map(|_| r.bd().unwrap()).collect();
+        assert_eq!(v, [0.0, 0.0, 0.0, 0.0, 841.0, 594.0], "margins, paper width and height");
     }
 
     #[test]
@@ -2278,6 +2313,18 @@ mod tests {
         for pale in [0xFFFFFF, 0xF0F0F0, 0xFAF0E6] {
             assert_eq!(nearest_aci(pale), 255, "{pale:06X} must not print black");
         }
+    }
+
+    #[test]
+    fn a_text_is_written_without_the_caret_spelling_of_dxf() {
+        let mut w = BitW::default();
+        text_body(&mut w, [0.0; 3], 2.5, 0.0, "x^ J 2^ 3");
+        let mut r = super::super::bits::Bits::new(&w.d);
+        r.rc().unwrap();
+        assert_eq!((r.rd().unwrap(), r.rd().unwrap()), (0.0, 0.0));
+        assert!(r.b().unwrap() && r.b().unwrap());
+        assert_eq!(r.rd().unwrap(), 2.5);
+        assert_eq!(r.tv_raw().unwrap(), b"x^J 2^3".to_vec());
     }
 
     #[test]

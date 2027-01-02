@@ -19,6 +19,7 @@ pub mod pill;
 pub mod report;
 pub(crate) mod web;
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -604,7 +605,24 @@ pub(crate) fn written_file(target: &Path, o: &Outcome) -> PathBuf {
     }
 }
 
-fn finished(a: &mut EditorApp, r: Running, o: Outcome) {
+/// Another project came: what the save cards, the report and the queued press were about is gone.
+pub(crate) fn forget_project(a: &mut EditorApp) {
+    forget_offers(a);
+    let s = &mut a.save;
+    (s.confirm, s.confirm_writes) = (None, false);
+    (s.queued, s.target_unsaved) = (false, false);
+}
+
+/// The strip keeps its words; nothing on it or beside it acts for the project that is gone.
+fn forget_offers(a: &mut EditorApp) {
+    let s = &mut a.save;
+    (s.refusal, s.report, s.report_open) = (None, None, false);
+    if let Some(st) = &mut s.strip {
+        (st.has_report, st.can_use_original, st.can_relocate) = (false, false, false);
+    }
+}
+
+fn finished(a: &mut EditorApp, r: Running, mut o: Outcome) {
     record(a, &r, &o);
     crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
     // an export the person asked for, not a plain Save
@@ -624,8 +642,17 @@ fn finished(a: &mut EditorApp, r: Running, o: Outcome) {
     }
     let warn = o.report.not_written_total > 0
         || o.report.target_changed
-        || o.report.replaced_unknown;
+        || o.report.replaced_unknown
+        // the report lists them: the strip must not look like a whole file
+        || !crate::export_job::left_out(&o.report.warnings).is_empty();
     let source_is_ifc = r.plan.source.as_ref().is_some_and(|s| s.is_ifc);
+    if let Some(note) = crate::export_job::links_note(&a.sh.cat, &a.ed.model) {
+        // every write lists it in the report; an export the person asked for also says it
+        if !r.plan.record {
+            text = format!("{text} \u{b7} {note}");
+        }
+        o.report.warnings.push(note);
+    }
     let mut strip = Strip::new(text, warn, Some(written_file(&r.target, &o)));
     strip.has_report = true;
     strip.can_use_original = r.plan.record && source_is_ifc && !r.plan.over_source;
@@ -694,7 +721,7 @@ pub(crate) fn replace_anyway(a: &mut EditorApp) -> bool {
             let msg = a
                 .sh
                 .cat
-                .tf("save_guard.replace.move_failed", &[("name", name.as_str()), ("error", &e.to_string())]);
+                .tf("save_guard.replace.move_failed", &[("name", name.as_str()), ("error", &e.in_words())]);
             a.sh.toasts.push(Level::Warning, msg, None);
             false
         }
@@ -803,6 +830,7 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
         remove_db_files(&t);
     }
     let ok = matches!(polled, Poll::Done(Ok(_)));
+    let gone = !a.ed.is_same_model(r.mark);
     match polled {
         Poll::Done(Ok(o)) => finished(a, r, o),
         Poll::Done(Err(f)) => {
@@ -817,6 +845,9 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
         Poll::Failed(e) => fail_strip(a, &e, None),
         Poll::Cancelled => status(a, "save.cancelled"),
         Poll::Running => {}
+    }
+    if gone {
+        forget_offers(a);
     }
     if a.save.closing && !ok {
         // the failure strip stays visible; the held close is dropped
@@ -961,7 +992,7 @@ fn toggle_replace_original(a: &mut EditorApp) {
                 *a.save.pill.borrow_mut() = None;
                 status(a, "save.original_off");
             }
-            Err(e) => a.sh.toasts.push(Level::Warning, e.to_string(), None),
+            Err(e) => a.sh.toasts.push(Level::Warning, e.in_words(), None),
         }
     } else {
         ask_use_original(a);
@@ -1746,6 +1777,32 @@ END-ISO-10303-21;
         assert!(a.save.refusal.is_none());
         wait(&mut a);
         assert_eq!(std::fs::read(&t).unwrap(), STEP);
+    }
+
+    #[test]
+    fn the_cards_and_the_queued_save_go_with_their_project() {
+        let (mut a, _, t) = refused("swap_cards", STEP);
+        assert!(a.save.refusal.is_some());
+        a.save.confirm = Some(src(&t, true));
+        a.save.confirm_writes = true;
+        a.save.queued = true;
+        a.ed.new_project().unwrap();
+        crate::project_ui::after_swap(&mut a);
+        assert!(a.save.confirm.is_none() && !a.save.confirm_writes, "the other project's card");
+        assert!(a.save.refusal.is_none() && !a.save.queued);
+    }
+
+    #[test]
+    fn a_save_that_ends_in_another_project_offers_nothing_there() {
+        let (mut a, d) = app("swap_late");
+        edit(&mut a, "L1", 0.0);
+        let t = d.join("x.ifc");
+        assert!(start(&mut a, to(&t)));
+        a.ed.new_project().unwrap();
+        crate::project_ui::after_swap(&mut a);
+        wait(&mut a);
+        assert!(t.is_file());
+        assert!(a.save.report.is_none(), "the other project's report");
     }
 
     #[test]

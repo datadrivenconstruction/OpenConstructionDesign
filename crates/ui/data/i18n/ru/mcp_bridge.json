@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Доступ ИИ-агентов",
+ "cmd.ai.mcp_settings": "Подключить ИИ-агента",
  "mcp.bar.agent": "ИИ-агент {name} · пакетов: {n}",
  "mcp.bar.auto": "Применять в черновиках без вопросов",
  "mcp.bar.confirm": "Спрашивать и в черновиках",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Выключен",
  "mcp.set.state_on": "Слушает {addr}",
  "mcp.set.state_starting": "Запуск",
- "mcp.set.title": "Доступ ИИ-агентов",
+ "mcp.set.title": "Подключить ИИ-агента",
  "mcp.set.token": "Токен",
  "mcp.set.token_off": "Включите, чтобы получить токен",
  "mcp.set.status": "Состояние",
  "mcp.set.access": "Доступ",
  "mcp.set.config": "Конфиг",
- "mcp.set.policy": "Применение"
+ "mcp.set.policy": "Применение",
+ "start.connect_sub": "Ваш ИИ-агент готовит черновики в этой модели"
 }

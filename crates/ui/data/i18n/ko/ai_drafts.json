@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "초안을 프로젝트 옆의 _archive 폴더로 옮깁니다. 아무것도 삭제하지 않습니다.",
  "ai.kept.discarded": "보관한 초안을 프로젝트 옆의 _archive 폴더로 옮겼습니다.",
  "ai.kept.merge_opened": "보관한 초안이 병합 창에 열려 있습니다. 거기에서 확인하고 실행 취소 한 단계로 적용하세요.",
- "ai.kept.not_applied": "프로젝트를 닫기 전에 적용되지 않았습니다.",
+ "ai.kept.not_applied": "프로젝트를 닫기 전에 적용되지 않았습니다. 다시 질문하세요.",
  "ai.kept.request": "요청: {text}",
  "ai.kept.stopped": "해당 차례는 {what}에서 중지되었습니다.",
  "ai.kept.title": "이전 세션의 초안이 프로젝트와 함께 보관되었습니다: 항목 {items}개, 변경 {elements}건. {why}",

@@ -7,7 +7,7 @@
  "browser.place": "Постави на лист",
  "sheets.tab": "Лист · {number} {name}",
  "sheets.err.no_number": "Номерът на листа е празен",
- "sheets.err.not_created": "листът не е създаден",
+ "sheets.err.not_created": "листът не е създаден. Опитайте отново; ако се повтори, съобщете от „Помощ“.",
  "sheets.default_set": "Издание",
  "sheets.default_name": "Лист",
  "sheets.print.none": "няма листове за печат",

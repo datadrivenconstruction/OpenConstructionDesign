@@ -11,7 +11,7 @@
  "ai.ctx.cat.curtain_wall": "Gardinväggar",
  "ai.ctx.cat.slab": "Bjälklag",
  "ai.ctx.cat.room": "Rum",
- "ai.ctx.cat.mep_run": "VVS- och el-dragningar",
+ "ai.ctx.cat.mep_run": "Installationsdragningar",
  "ai.ctx.cat.comp": "Komponenter",
  "ai.ctx.cat.col": "Pelare",
  "ai.ctx.cat.beam": "Balkar",

@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "{row}. sor: nincs {part} nevű rajzrész",
  "dwg_layers.err.value": "{part}: a név, a szín vagy a vastagság nem olvasható",
  "cmd.view.dwg_layers": "DWG-rétegek…",
- "cmd.view.dwg_layers.desc": "Megadja a réteg nevét és a vonalvastagságot a DWG-rajz minden részéhez."
+ "cmd.view.dwg_layers.desc": "Megadja a réteg nevét és a vonalvastagságot a DWG-rajz minden részéhez.",
+ "dwg_layers.by_category": "Kategória szerint",
+ "dwg_layers.by_category_note": "Üres név esetén a rajzrész rétege marad. A szürke kitöltések itt megtartják árnyalatukat.",
+ "dwg_layers.col.category": "Kategória",
+ "dwg_layers.band.cut": "{category}, metszetben",
+ "dwg_layers.band.view": "{category}, nézetben",
+ "dwg_layers.presets": "Kész táblázatok:",
+ "dwg_layers.preset.category": "Kategória szerint",
+ "dwg_layers.preset.weight": "Vonalvastagság szerint",
+ "dwg_layers.links_left": "A hivatkozott modellek nem kerülnek a DWG-be, sem geometriaként, sem hivatkozásként: {names}"
 }

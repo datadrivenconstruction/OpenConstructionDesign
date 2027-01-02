@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI 에이전트 접근",
+ "cmd.ai.mcp_settings": "AI 에이전트 연결",
  "mcp.bar.agent": "AI 에이전트 {name} · 배치 {n}개",
  "mcp.bar.auto": "묻지 않고 초안에 적용",
  "mcp.bar.confirm": "초안에서도 묻기",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "꺼짐",
  "mcp.set.state_on": "{addr}에서 수신 중",
  "mcp.set.state_starting": "시작 중",
- "mcp.set.title": "AI 에이전트 접근",
+ "mcp.set.title": "AI 에이전트 연결",
  "mcp.set.token": "토큰",
  "mcp.set.token_off": "토큰을 받으려면 켜세요",
  "mcp.set.status": "상태",
  "mcp.set.access": "접근",
  "mcp.set.config": "설정",
- "mcp.set.policy": "적용"
+ "mcp.set.policy": "적용",
+ "start.connect_sub": "AI 에이전트가 이 모델에서 초안을 만들게 합니다"
 }

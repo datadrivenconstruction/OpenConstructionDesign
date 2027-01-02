@@ -27,7 +27,7 @@
  "ai.settings.plan_confirm": "Bundan ko‘pini qamrab oladigan rejadan oldin so‘rash",
  "ai.settings.unit_items": "element",
  "ai.settings.spent": "Bu loyihada hozircha sarflangan: {n}",
- "ai.settings.discard": "Bekor qilish",
+ "ai.settings.discard": "Tashlab yuborish",
  "ai.settings.spent_reset": "Tiklash",
  "ai.settings.consent_grant": "Bu loyihaga {host} manziliga yuborishga ruxsat berish",
  "cmd.ai.limits.unlimited": "SI: aylanishda chegara yo‘q",

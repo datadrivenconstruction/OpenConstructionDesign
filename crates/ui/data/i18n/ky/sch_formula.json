@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Шыптар",
  "sch.cat.stairs": "Баспалдактар",
  "sch.cat.railings": "Тосмолор",
- "sch.cat.mep_runs": "MEP трассалары",
+ "sch.cat.mep_runs": "MEP линиялары",
  "sch.cat.components": "Компоненттер",
  "sch.cat.rebar": "Арматура",
  "sch.cat.ramps": "Пандустар",
@@ -185,5 +185,7 @@
  "sch.group_fold": "Топту жыйноо",
  "sch.group_unfold": "Топту жайуу",
  "sch.partial_tip": "Жарым-жартылай жыйынтык: {m} саптын {n} даанасында гана маани бар. Маанисиз: {rows}",
- "sch.partial_total": "{total} ({n} / {m})"
+ "sch.partial_total": "{total} ({n} / {m})",
+ "sch.f.empty_zero": "Нөл деп эсептелди, мааниси жок: {cols}",
+ "sch.f.empty_note": "Бош маанини нөл деп эсептеген уячалар: {n}"
 }

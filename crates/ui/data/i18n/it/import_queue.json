@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "In coda dietro l'operazione in corso: {n}",
- "import_queue.queue_full": "La coda è piena, {n} file non sono stati aggiunti",
+ "import_queue.queue_full": "La coda è piena, {n} file non sono stati aggiunti. Aggiungere il resto dopo l'importazione di questi.",
  "import_queue.changed": "{name} è stato aggiornato dopo la creazione di questo progetto. Aperto il progetto precedente.",
  "import_queue.import_again": "Importa di nuovo",
  "import_queue.kept": "L'importazione completata viene conservata",

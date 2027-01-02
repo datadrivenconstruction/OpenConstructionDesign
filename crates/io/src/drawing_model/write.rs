@@ -592,6 +592,7 @@ impl Writer<'_> {
             } else {
                 t.text.clone()
             };
+            let text = crate::dxf::caret_escape(&text);
             if let Some(name) = &t.fmt.style {
                 self.text_style(name);
             }

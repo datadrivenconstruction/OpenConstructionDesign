@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Ровный шаг",
  "curtain_edit.cwe.line_v": "Добавить вертикальную линию",
  "curtain_edit.cwe.line_h": "Добавить горизонтальную линию",
+ "curtain_edit.cwe.locked": "Линия закреплена, снимите замок, чтобы переместить её",
  "curtain_edit.cwe.line_hint": "Щелчок по панели добавляет линию, щелчок по линии удаляет её",
  "curtain_edit.cwe.segment": "Отрезок: {dir} линия {line} · {idx}",
  "curtain_edit.cwe.dir.v": "верт.",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "Нет отрезка {seg}",
  "curtain_edit.cwe.grid_line": "Линия сетки на {at} вне стены или совпадает с другой линией",
  "curtain_edit.cwe.line_border": "Линия {line} — граница или не существует",
- "curtain_edit.cwe.line_move": "Линию {line} нельзя переместить на {at}",
+ "curtain_edit.cwe.line_move": "Линию {line} нельзя переместить на {at}. Выберите место между соседними линиями.",
  "curtain_edit.cwe.tilt": "Наклон должен быть в пределах ±60°",
- "curtain_edit.cwe.border_remove": "Граничные отрезки нельзя удалять",
+ "curtain_edit.cwe.border_remove": "Граничные отрезки нельзя удалять. Выберите внутренний отрезок.",
  "curtain_edit.cwe.segment_present": "Отрезок {seg} уже есть",
  "curtain_edit.cwe.no_line": "Нет линии {line}",
  "curtain_edit.cwe.not_adjacent": "Ячейки не соприкасаются",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Панель двери должна доходить до низа стены",
  "curtain_edit.cw.frame_material": "Материал рам",
  "curtain_edit.cw.frame_default": "По умолчанию (алюминий)",
- "curtain_edit.cw.frame_material_hint": "Материал импостов и рамы; по умолчанию алюминий"
+ "curtain_edit.cw.frame_material_hint": "Материал импостов и рамы; по умолчанию алюминий",
+ "curtain_edit.cw.regrid": "Линии сетки, правленные вручную, заменены ({what}); отброшено ручных правок: {n}"
 }

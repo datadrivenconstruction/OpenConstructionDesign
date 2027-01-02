@@ -1063,6 +1063,47 @@ fn cut_openings(h: &House) -> Vec<String> {
 /// A wall that runs 1.2 m out from under the eave, across the slopes.
 const ACROSS: (P, P) = ((5.0, 8.0), (5.0, -1.5));
 
+/// The roof decides where it cut the wall: past the roof the wall stands up over a window, under
+/// the slope the window is refused and the wall stays as it is.
+#[test]
+fn a_window_is_placed_past_the_roof_and_not_through_it() {
+    let mut h = house(0.38, 0.2);
+    let w = h.wall(ACROSS.0, ACROSS.1, 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    let top = h.top(w).unwrap();
+    let low = ddc_geom::top::min_height(&top, 4.0, 4.6);
+    let before = h.rows();
+    let through = window(4.0, 0.6, low - 0.5, 1.2);
+    assert!(h.m.add_opening_typed(w, &through, Default::default(), None).is_err());
+    assert_eq!(h.rows(), before, "a refusal leaves nothing behind");
+    h.m.add_opening_typed(w, &window(8.4, 0.6, 5.0, 1.2), Default::default(), None).unwrap();
+    assert!(cut_openings(&h).is_empty(), "{:?}", cut_openings(&h));
+}
+
+/// A window with its head at 6.2 past the roof edge: moved or copied 0.3 m on along the wall its
+/// stretch stands up there too; 7.4 m back, under the slope, both are refused.
+#[test]
+fn a_window_is_moved_past_the_roof_and_not_under_its_slope() {
+    let mut h = house(0.38, 0.2);
+    let w = h.wall(ACROSS.0, ACROSS.1, 9.0);
+    h.roof(&SQUARE, &[1, 3], 35.0, 0.3);
+    let ts = [crate::Target::Opening(h.m.add_opening(w, &window(8.4, 0.3, 5.0, 1.2)).unwrap())];
+    let before = h.rows();
+    assert!(h.m.move_elements(&ts, (0.0, 7.4)).is_err());
+    assert!(h.m.copy_elements(&ts, &[(0.0, 7.4)]).is_err());
+    assert_eq!(h.rows(), before);
+    for copy in [false, true] {
+        if copy {
+            h.m.copy_elements(&ts, &[(0.0, -0.3)]).unwrap();
+        } else {
+            h.m.move_elements(&ts, (0.0, -0.3)).unwrap();
+        }
+        assert!(cut_openings(&h).is_empty(), "copy {copy}: {:?}", cut_openings(&h));
+        h.m.undo().unwrap();
+        assert_eq!(h.rows(), before, "copy {copy}: one undo step");
+    }
+}
+
 /// A window past the roof that does not fit under the roof edge: its stretch keeps the height of
 /// the wall, the rest is trimmed as without it. In whatever order the parts are drawn.
 #[test]

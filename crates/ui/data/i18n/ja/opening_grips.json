@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "反転しました: {n}",
  "opening_grips.flip.none": "反転するドアまたは窓を選択してください",
  "opening_grips.flip.fail": "反転しませんでした: {why}",
- "opening_grips.overlap": "別の開口部と重なります"
+ "opening_grips.overlap": "別の開口部と重なります",
+ "opening_grips.space": "等間隔に配置",
+ "opening_grips.space.no": "同じ壁のドアか窓を3つ以上選択してください（両端の2つの間に収まること）",
+ "opening_grips.flip.hint": "Space: 開く側 · F: 吊元",
+ "opening_grips.butts": "壁 {wall} が開口の位置でこの壁に取り付いています"
 }

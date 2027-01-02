@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Tegnevisning «{name}» slettet",
  "drafting_view.err": "Tegnevisning: {e}",
  "drafting_view.name_taken": "Det finnes allerede en tegnevisning med navnet «{name}»",
- "drafting_view.name_empty": "Navnet kan ikke være tomt",
+ "drafting_view.name_empty": "Navnet kan ikke være tomt. Skriv et navn.",
  "drafting_view.stale": "Utført, men visningen ble ikke oppdatert: {e}",
  "drafting_view.delete_ask": "Slette «{name}» og de {n} merknadene?",
  "drafting_view.delete_yes": "Slett",

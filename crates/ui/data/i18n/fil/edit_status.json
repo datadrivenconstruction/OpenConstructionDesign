@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Pader {id}: layer {l}, piyesa {k}: {e}",
  "edit_status.diag.filler": "Pampuno sa joint: {e}",
  "edit_status.corner.pinned": "Naka-pin ang pader #{id}: nanatili ito at bukas ang kanto",
+ "edit_status.corner.pinned_beam": "Naka-pin ang biga #{id}: nanatili ito at hindi na nakapatong sa inilipat",
  "edit_status.corner.join_off": "Hindi puwedeng magdugtong dito ang pader #{id}: nanatili ito at bukas ang kanto",
  "edit_status.corner.no_room": "Mapuputol ng pader #{id} ang nakakabit na elemento o mawawala ito: nanatili ito at bukas ang kanto",
- "edit_status.corner.pinned_hosted": "May naka-pin na elemento sa pader #{id}: nanatili ito at bukas ang kanto"
+ "edit_status.corner.pinned_hosted": "May naka-pin na elemento sa pader #{id}: nanatili ito at bukas ang kanto",
+ "edit_status.corner.curved": "Hindi sumusunod ang pader #{id} sa nakakurbang pader: nanatili ito at bukas ang kanto",
+ "edit_status.corner.off_end": "Pader #{id}: hindi na umaabot dito ang pader na pinagtatapusan nito at bukas ang dugtungan",
+ "cmd.edit.select_left": "Piliin ang mga pader na bukas ang dugtungan",
+ "edit_status.opening.above_top": "Lampas sa tuktok ng pader nito ang butas #{id}",
+ "edit_status.corner.grouped": "Kabilang sa grupo ang pader #{id}: nanatili ito at bukas ang kanto",
+ "edit_status.corner.grouped_beam": "Kabilang sa grupo ang biga #{id}: nanatili ito at hindi na nakapatong sa inilipat"
 }

@@ -268,8 +268,9 @@ pub fn font_definitions_for_lang(face: UiFont, lang: crate::i18n::Lang) -> egui:
     fd
 }
 
-/// Installs the bundled fonts once per context. Returns false on the pass that installed them:
-/// the named weights exist only from the next pass, so the caller skips drawing (and discards).
+/// Installs the bundled fonts once per context. Returns false on the pass that installed the
+/// first set: the named weights exist only from the next pass, so the caller skips drawing (and
+/// discards). A later set replaces one that still draws: such a pass is drawn and discarded.
 pub fn install_fonts(ctx: &egui::Context) -> bool {
     install_fonts_for(ctx, UiFont::Sans)
 }
@@ -283,15 +284,18 @@ pub fn install_fonts_for(ctx: &egui::Context, face: UiFont) -> bool {
     // its font set differs; a text in another script adds its face
     let lang = crate::i18n::current();
     let key = (face, crate::i18n_fonts::full_key(lang, crate::i18n_fonts::extra(ctx)));
-    if ctx.data(|d| d.get_temp::<(UiFont, u16)>(id)) == Some(key) {
+    let was = ctx.data(|d| d.get_temp::<(UiFont, u16)>(id));
+    if was == Some(key) {
         return true;
     }
     let mut fd = font_definitions_for_lang(face, lang);
     crate::i18n_fonts::add_extra(&mut fd, key.1);
     ctx.set_fonts(fd);
     ctx.data_mut(|d| d.insert_temp(id, key));
+    crate::i18n_fonts::replaced(ctx);
     ctx.request_discard("ddc fonts installed");
-    false
+    // egui closes a menu no pass draws, so an undrawn pass would lose it
+    was.is_some()
 }
 
 /// Headless context (tests, probes) with every kit family bound before the first drawn pass:

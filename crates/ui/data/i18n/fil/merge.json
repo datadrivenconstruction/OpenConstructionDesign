@@ -7,7 +7,7 @@
  "merge.working": "Binabasa ang {file} at hinahanap ang karaniwang batayan…",
  "merge.no_base": "Walang karaniwang batayan ang mga file na ito kaya hindi sila mapagsasama. Dapat parehong galing sa kopya ng iisang proyektong ginawa gamit ang bersyong ito o mas bago.",
  "merge.newer": "Na-save ang file na ito ng mas bagong bersyon. I-update ang application para mapagsama ito.",
- "merge.damaged": "Sira ang file na ito at hindi mabasa.",
+ "merge.damaged": "Sira ang file na ito at hindi mabasa. Magbukas ng mas naunang naka-save na kopya.",
  "merge.failed": "Nabigo ang pagsasama: {e}",
  "merge.nothing": "Walang papagsamahin: nasa modelo mo na ang lahat mula sa file na ito.",
  "merge.total": "Kabuuan",

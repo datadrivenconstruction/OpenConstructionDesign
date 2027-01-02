@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Контуры показывают новые слои. Стыки, помещения и объёмы обновятся после подтверждения изменения.",
+ "type_layers.draft_limit": "Предпросмотр: {n} из {of} элементов",
  "type_layers.layer.insert": "Вставить слой ниже",
  "type_layers.layer.delete": "Удалить слой",
  "type_layers.layer.delete_last": "В типе должен остаться хотя бы один слой",

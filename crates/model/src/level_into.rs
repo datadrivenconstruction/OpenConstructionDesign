@@ -71,6 +71,14 @@ pub(crate) fn carry(db: &Connection, mut inv: Inv, id: i64, to: i64, dz: f64) ->
     for t in ["steel_conn", "elec_cable", "dim"] {
         if !on(db, t, id)?.is_empty() {
             inv = inv.restore(db, t, "level", id)?;
+            if t == "dim" {
+                // an element tagged on both plans keeps the tag of the plan that stays
+                db.execute(
+                    "DELETE FROM dim WHERE level=?2 AND kind='tag' \
+                     AND refs IN (SELECT refs FROM dim WHERE level=?1 AND kind='tag')",
+                    [to, id],
+                )?;
+            }
             db.execute(&format!("UPDATE {t} SET level=?1 WHERE level=?2"), [to, id])?;
         }
     }

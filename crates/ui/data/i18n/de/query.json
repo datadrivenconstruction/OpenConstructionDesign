@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "Feld „{key}“ kann bei den ausgewählten Elementen nicht geändert werden",
+ "query.err.cannot_change": "Feld „{key}“ kann bei den ausgewählten Elementen nicht geändert werden. Wählen Sie ein anderes Feld.",
  "query.err.div0": "Division durch null",
  "query.err.empty_cond": "leere Bedingung",
  "query.err.expect_assign": "erwartet „Feld=Wert“",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# Raum",
   "other": "# Räume"
- }
+ },
+ "query.err.no_material": "Kein Material „{name}“: umbenannt oder gelöscht."
 }

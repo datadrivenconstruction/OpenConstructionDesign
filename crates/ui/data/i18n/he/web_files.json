@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} נמצא בתיקיית ההורדות. שמרו אותו: הקובץ הזה הוא הפרויקט שלכם.",
+ "web_files.saved": "{name} נמסר לדפדפן להורדה. שמרו את הקובץ: הוא הפרויקט שלכם.",
  "web_files.opened": "נפתח: {name}",
  "web_files.read_failed": "לא ניתן לקרוא את {name}: {why}",
  "web_files.too_big": "גודל {name} הוא {size} מ״ב והדפדפן מקבל עד {max} מ״ב. פתחו אותו בתוכנת שולחן העבודה.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "נכתב קובץ IFC חדש מתוך הפרויקט. מה שיש בקובץ המקור ואין בפרויקט הזה לא יופיע בו.",
  "web_files.original.missing": "קובץ המקור {name} אינו זמין לדף. בחרו אותו והשינויים שלכם ייכתבו לתוכו.",
  "web_files.original.other": "{name} אינו הקובץ שממנו נפתח הפרויקט הזה, או שהוא השתנה מאז.",
- "web_files.original.cannot": "אי אפשר לכתוב את השינויים האלה לתוך {name}."
+ "web_files.original.cannot": "אי אפשר לכתוב את השינויים האלה לתוך {name}. שמרו אותם כקובץ חדש.",
+ "web_files.only_desktop": "בתוכנת שולחן העבודה. לחצו להורדה.",
+ "web_files.only_desktop_ribbon": "בתוכנת שולחן העבודה."
 }

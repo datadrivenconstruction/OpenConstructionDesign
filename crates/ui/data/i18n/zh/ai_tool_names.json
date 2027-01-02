@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "正在准备规则更改",
  "ai.tool.set_value_source": "正在设置取值来源",
  "ai.tool.set_view_crop": "正在设置视图裁剪",
+ "ai.tool.list_hidden": "正在查看视图隐藏的内容",
+ "ai.tool.set_view_hidden": "正在视图中隐藏元素",
  "ai.tool.set_view_visibility": "正在设置视图可见性",
  "ai.tool.site_context": "正在查看场地环境",
  "ai.tool.size_foundations": "正在确定基础尺寸",

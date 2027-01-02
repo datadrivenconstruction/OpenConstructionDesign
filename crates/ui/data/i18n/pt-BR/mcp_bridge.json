@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Acesso do agente de IA",
+ "cmd.ai.mcp_settings": "Conectar agente de IA",
  "mcp.bar.agent": "Agente de IA {name} · {n} lotes",
  "mcp.bar.auto": "Aplicar nos rascunhos sem perguntar",
  "mcp.bar.confirm": "Perguntar também nos rascunhos",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Desligado",
  "mcp.set.state_on": "Escutando em {addr}",
  "mcp.set.state_starting": "Iniciando",
- "mcp.set.title": "Acesso do agente de IA",
+ "mcp.set.title": "Conectar agente de IA",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Ligue para obter um token",
  "mcp.set.status": "Status",
  "mcp.set.access": "Acesso",
  "mcp.set.config": "Configuração",
- "mcp.set.policy": "Aplicação"
+ "mcp.set.policy": "Aplicação",
+ "start.connect_sub": "Deixe seu agente de IA preparar rascunhos neste modelo"
 }

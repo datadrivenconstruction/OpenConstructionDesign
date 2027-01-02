@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Ei pituus: vanha arvo säilytetään. Anna luku ja halutessasi yksikkö, esimerkiksi 2500 tai 8'-2\"",
+ "units.err.tiny": "{v} on hyvin pieni. Jos tarkoitat sitä, kirjoita yksikkö luvun perään ({a} tai {b})",
+ "units.err.two_readings": "Voidaan lukea kahdella tavalla: piste {a} tai pituus {b}. Kirjoita koordinaattien väliin ;",
  "ui.scale.set": "Käyttöliittymän mittakaava: {pct} %",
  "cmd.ui.scale_up": "Suurenna käyttöliittymän mittakaava",
  "cmd.ui.scale_down": "Pienennä käyttöliittymän mittakaava"

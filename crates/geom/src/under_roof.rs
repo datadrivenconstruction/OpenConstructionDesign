@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::mesh::Mesh;
 use crate::mesh_ops::triangulate_region;
-use crate::poly::{area, centroid, clip_convex, clip_half, convex_pieces, perimeter};
+use crate::poly::{area, centroid, clip_convex, clip_half, perimeter};
 use crate::{v2, v3, V2, V3};
 
 /// Plane z = a·x + b·y + c.
@@ -106,7 +106,7 @@ pub(crate) fn pieces(ring: &[V2]) -> Vec<Vec<V2>> {
         r.reverse();
     }
     // a ring that turns left at every corner may still wind twice; a roof face or a room never does
-    let v = if is_convex(&r) { vec![r] } else { convex_pieces(&r) };
+    let v = if is_convex(&r) { vec![r] } else { crate::roof::ears(&r).into_iter().map(|t| t.map(|i| r[i]).to_vec()).collect() };
     v.into_iter()
         .map(|mut p| {
             if area(&p) < 0.0 {
@@ -589,6 +589,25 @@ mod tests {
         assert!(m.is_watertight());
         assert!((m.volume() - want).abs() < 1e-5, "mesh {} vs {want}", m.volume());
         assert!(m.positions.iter().all(|p| p.z >= 3.0 - 1e-9));
+    }
+
+    /// The roof of an L plan whose wing is as long as wide, 30 degrees and 0.08 m thick, over a
+    /// room that takes in the yard of 6.0 x 4.3 m: there its ceiling stays at 10 m.
+    #[test]
+    fn a_room_beside_the_wing_of_a_roof_keeps_its_height_over_the_yard() {
+        let ell = [(0.0, 0.0), (10.3, 0.0), (10.3, 4.6), (4.3, 4.6), (4.3, 8.9), (0.0, 8.9)];
+        let s = Some(30.0);
+        // the four faces of the underside from the floor, and 258 over the yard
+        let want = 250.991979 + 6.0 * 4.3 * 10.0;
+        for turn in 0..24 {
+            let (sin, cos) = (turn as f64 * 0.26).sin_cos();
+            let turned = |p: &(f64, f64)| v2(cos * p.0 - sin * p.1, sin * p.0 + cos * p.1);
+            let ring = ell.iter().map(turned).collect();
+            let roof = crate::roof::Footprint { ring, slopes: vec![s, s, None, None, s, s], overhang: 0.0, base_z: 3.0, mansard: None }.build().unwrap();
+            let room: Vec<V2> = [(0.0, 0.0), (10.3, 0.0), (10.3, 8.9), (0.0, 8.9)].iter().map(turned).collect();
+            let u = under_roof(&[room], 0.0, 10.0, &[roof.lids(0.08)]).unwrap();
+            assert!((u.volume() - want).abs() < 1e-4, "turn {turn}: {} vs {want}", u.volume());
+        }
     }
 
     #[test]

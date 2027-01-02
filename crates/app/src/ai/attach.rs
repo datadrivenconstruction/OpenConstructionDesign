@@ -68,7 +68,10 @@ pub fn load(path: &Path, id: u32) -> Result<AttachData, String> {
 
 pub fn from_bytes(name: &str, bytes: Vec<u8>, id: u32) -> Result<AttachData, String> {
     let kind = attach::detect(name, &bytes).ok_or("this kind of file cannot be attached")?;
-    let ex = attach::extract(kind, &bytes)?;
+    let mut ex = attach::extract(kind, &bytes)?;
+    if kind == Kind::Ifc {
+        ex.notes.push("the chat reads only storey and space names from an IFC. Ask the person which: import it (elements become editable; the chat shows an Import button for it) or link it (stays a reference, File menu)".into());
+    }
     let image = match kind {
         Kind::Image => Some(super::reference::from_bytes(&bytes)?),
         // a drawing page without text says nothing in words: its picture is the content
@@ -183,6 +186,15 @@ pub fn context_block(files: &[Arc<AttachData>], req: &Requirements) -> String {
         s.push_str("\nRead them with attachments_read; trace drawings with underlay_trace; read a plan picture or PDF page into walls and openings with plan_from_image.");
     }
     if !confirmed.is_empty() {
+        s.push_str("\nWork a long list in steps. Before saying it is done, call attachments_list and tell the person what against_model shows. A name not found may be among the rooms matching no row: check those before building.");
+        let clash = conflicts(&confirmed);
+        if !clash.is_empty() {
+            s.push_str("\nThe sources disagree. Before building ask the person once, naming both values and their sources:");
+            for line in clash {
+                s.push_str("\n- ");
+                s.push_str(&line);
+            }
+        }
         s.push_str("\nRequirements confirmed by the person:");
         for f in &confirmed {
             s.push_str("\n- ");
@@ -190,6 +202,117 @@ pub fn context_block(files: &[Arc<AttachData>], req: &Requirements) -> String {
         }
     }
     s
+}
+
+/// Values two sources give for one thing, both named with their sources.
+fn conflicts(facts: &[Fact]) -> Vec<String> {
+    let key = |f: &Fact| match f.kind {
+        // heights, norms, limits and scales may well differ from place to place
+        FactKind::Site | FactKind::Storeys | FactKind::TotalArea => Some((kind_order(f.kind), String::new())),
+        FactKind::Room => Some((kind_order(f.kind), f.label.trim().to_lowercase())),
+        _ => None,
+    };
+    // "12 m2" and "12 m\u{b2}" are one area
+    let said = |f: &Fact| facts::numbers(&facts::fold_digits(&f.value)).first().map(|n| n.0);
+    let same = |a: &Fact, b: &Fact| match (a.kind, said(a), said(b)) {
+        (FactKind::Site, ..) => a.value == b.value,
+        (_, Some(x), Some(y)) => x == y,
+        _ => a.value == b.value,
+    };
+    let mut out = vec![];
+    for (i, a) in facts.iter().enumerate() {
+        let Some(k) = key(a) else { continue };
+        let other = facts[i + 1..].iter().find(|b| {
+            // one file may list two rooms of a name, or the area of two parts
+            let one_file = matches!(a.kind, FactKind::Room | FactKind::TotalArea) && a.src.file == b.src.file;
+            key(b).as_ref() == Some(&k) && !same(a, b) && !one_file
+        });
+        if let Some(b) = other {
+            out.push(format!("{} <> {}", fact_line(a), fact_line(b)));
+        }
+    }
+    out.truncate(10);
+    out
+}
+
+/// What was asked against what is built, for the requirements a model can be measured by.
+fn tick(m: &ddc_model::Model, facts: &[Fact]) -> Vec<String> {
+    let rows = || -> rusqlite::Result<Vec<(String, f64, i64)>> {
+        let mut st = m.sql().prepare("SELECT r.name, COALESCE(q.area, 0), r.level FROM room r LEFT JOIN room_qty q ON q.room=r.id ORDER BY r.id")?;
+        let all = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect();
+        all
+    };
+    let rooms = match rows() {
+        Ok(r) => r,
+        Err(e) => return vec![format!("rooms could not be read: {e}")],
+    };
+    let close = |want: f64, got: f64| (got - want).abs() <= (want * 0.05).max(0.5);
+    // "Meeting-room" and "meeting room" are one name
+    // a dot counts only inside a number: "W.C." is "WC", "Office 1.1" is not "Office 11"
+    let key = |s: &str| {
+        let c: Vec<char> = s.chars().collect();
+        let digit = |i: Option<usize>| i.and_then(|i| c.get(i)).is_some_and(char::is_ascii_digit);
+        let kept = c.iter().enumerate().filter(|(i, x)| x.is_alphanumeric() || **x == '.' && digit(i.checked_sub(1)) && digit(Some(i + 1)));
+        kept.flat_map(|x| x.1.to_lowercase()).collect::<String>()
+    };
+    let mut taken = vec![false; rooms.len()];
+    // the person edits the value on the card: every number compared is read from it
+    let said = |f: &Fact| facts::numbers(&facts::fold_digits(&f.value)).first().map(|n| n.0);
+    let mut out = vec![];
+    for f in facts {
+        let line = match (f.kind, said(f)) {
+            (FactKind::Room, area) => {
+                let want = key(&f.label);
+                // "Office 1" answers a row "Office", never a row "Office 10" or the reverse
+                let same = |n: &str| {
+                    let n = key(n);
+                    n == want || (!want.ends_with(char::is_numeric) && n.trim_end_matches(|c: char| c.is_numeric() || c == '.') == want)
+                };
+                let mut found: Vec<f64> = vec![];
+                for (r, taken) in rooms.iter().zip(&mut taken) {
+                    if same(&r.0) {
+                        *taken = true;
+                        found.push(r.1);
+                    }
+                }
+                let count = f.count.unwrap_or(1) as usize;
+                let off: Vec<String> =
+                    found.iter().filter(|a| area.is_some_and(|w| !close(w, **a))).map(|a| format!("{a:.1} m2")).collect();
+                if found.len() < count {
+                    format!("not found by name: room {} ({} of {count})", f.label, found.len())
+                } else if !off.is_empty() {
+                    format!("differs: room {} asked {}, built {}", f.label, f.value, off.join(", "))
+                } else {
+                    format!("built: room {} {}", f.label, f.value)
+                }
+            }
+            (FactKind::TotalArea, Some(want)) => {
+                let got: f64 = rooms.iter().map(|r| r.1).sum();
+                let word = if close(want, got) { "built" } else { "differs" };
+                format!("{word}: total area asked {}, rooms hold {got:.1} m2", f.value)
+            }
+            (FactKind::Storeys, _) => {
+                // a parapet level holds walls and no room
+                let sql = if rooms.is_empty() { "SELECT count(DISTINCT level) FROM wall" } else { "SELECT count(DISTINCT level) FROM room" };
+                let got: i64 = m.sql().query_row(sql, [], |r| r.get(0)).unwrap_or(0);
+                let word = if said(f) == Some(got as f64) { "built" } else { "differs" };
+                let with = if rooms.is_empty() { "walls" } else { "rooms" };
+                format!("{word}: storeys asked {}, levels with {with} {got}", f.value)
+            }
+            _ => continue,
+        };
+        out.push(line);
+    }
+    // another word or language for the same room is for the reader to see, not to build twice
+    if facts.iter().any(|f| f.kind == FactKind::Room) {
+        let rest: Vec<String> =
+            rooms.iter().zip(&taken).filter(|r| !r.1).map(|(r, _)| format!("{} {:.1} m2", fmt::text(&r.0), r.1)).collect();
+        if !rest.is_empty() {
+            let more = if rest.len() > 20 { format!(" and {} more", rest.len() - 20) } else { String::new() };
+            out.push(format!("rooms matching no row: {}{more}", rest[..rest.len().min(20)].join(", ")));
+        }
+    }
+    out
 }
 
 pub fn size_text(n: u64) -> String {
@@ -288,6 +411,10 @@ pub fn attachments_list(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, 
     let req: Vec<J> = c.requirements.iter().map(|f| J::String(fact_line(f))).collect();
     o.put("requirements_confirmed", &json!(!req.is_empty()));
     o.list("requirements", &req);
+    let against: Vec<J> = tick(&c.ed.model, &c.requirements).into_iter().map(J::String).collect();
+    if !against.is_empty() {
+        o.list("against_model", &against);
+    }
     Ok(Done {
         reply: o.finish(),
         images: vec![],
@@ -376,25 +503,33 @@ pub fn attachments_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, S
 }
 
 /// The lines of an attached dxf, dwg or vector PDF page, and the attachment's name.
-fn underlay_of(c: &Core, a: &J) -> Result<(ddc_io::drawing_model::Underlay, String), String> {
+fn underlay_of(c: &Core, a: &J) -> Result<(ddc_io::drawing_model::Underlay, String, Option<f64>), String> {
     use ddc_io::drawing_model::Underlay;
     let f = shared(c, id_of(a)?)?;
     let bytes = f.bytes.clone().filter(|_| f.kind.is_drawing()).ok_or("only a dxf, dwg or pdf attachment can be traced")?;
+    let mut guessed = None;
     let u = match f.kind {
-        Kind::Dxf => {
-            let doc = ddc_io::dxf::read_bytes(&bytes).map_err(|e| e.0)?;
-            Underlay::from_dxf_auto(&doc).0
-        }
-        Kind::Dwg => {
-            let doc = ddc_io::dwg::read_bytes(&bytes).map_err(|e| e.to_string())?;
-            Underlay::from_dxf_auto(&doc).0
+        Kind::Dxf | Kind::Dwg => {
+            let doc = if f.kind == Kind::Dwg {
+                ddc_io::dwg::read_bytes(&bytes).map_err(|e| e.to_string())?
+            } else {
+                ddc_io::dxf::read_bytes(&bytes).map_err(|e| e.0)?
+            };
+            match super::plan_read::unit_given(a)? {
+                Some(unit) => Underlay::from_dxf(&doc, unit),
+                None => {
+                    let (u, unit) = Underlay::from_dxf_auto(&doc);
+                    guessed = doc.unit_meters().is_none().then_some(unit);
+                    u
+                }
+            }
         }
         _ => {
             use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
             let page = a["page"].as_u64().unwrap_or(1).max(1) as usize - 1;
             let ratio = match (a["scale"].as_f64(), &f.ex.scale) {
                 (Some(r), _) if r > 0.0 => r,
-                (_, Some(s)) => s.ratio,
+                (_, Some(s)) if s.page == page => s.ratio,
                 _ => return Err("the sheet scale is unknown: pass scale as N of 1:N".into()),
             };
             let doc = PdfFile::parse(&bytes).map_err(|e| e.to_string())?;
@@ -406,14 +541,14 @@ fn underlay_of(c: &Core, a: &J) -> Result<(ddc_io::drawing_model::Underlay, Stri
             Underlay::from_pdf(&pg, &opt).map_err(|e| e.to_string())?
         }
     };
-    Ok((u, f.name.clone()))
+    Ok((u, f.name.clone(), guessed))
 }
 
 
 /// Walls traced from an attached drawing go into the draft as one create item.
 pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     use ddc_io::drawing_model::{propose, wall_types, Memory, ProposeOptions};
-    let (u, name) = underlay_of(c, a)?;
+    let (u, name, guessed) = underlay_of(c, a)?;
     let types = wall_types(&c.ed.model).map_err(|e| e.to_string())?;
     let wp = propose(&u, &types, &ProposeOptions::default(), &Memory::default());
     let min = a["min_confidence"].as_f64().unwrap_or(0.5).clamp(0.0, 1.0);
@@ -500,7 +635,12 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         added.push(super::tools_write::create_raw(c, &call(format!("{title}: rooms"), "room", rooms), cx)?.1);
     }
     let all = super::tools_write::merged(added).ok_or("nothing traced")?;
-    Ok(super::tools_write::reply(c, &all))
+    let mut done = super::tools_write::reply(c, &all);
+    if let Some(unit) = guessed {
+        let note = json!({"metres": unit, "note": "the drawing states no unit: check one known length with the person, if wrong give px_per_m"});
+        done.reply.text = super::modify_cmds::with_json(&done.reply.text, "unit_guessed", &note);
+    }
+    Ok(done)
 }
 
 /// Draft items one detail conversion may make.
@@ -546,7 +686,7 @@ fn not_kept(u: &ddc_io::drawing_model::Underlay, unusable: usize) -> String {
 /// The drawing's lines, polylines, arcs and texts as detail items in a level's plan, as Convert
 /// to detail does with an underlay: one draft item per 200, one undo step on Apply.
 pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let (u, name) = underlay_of(c, a)?;
+    let (u, name, guessed) = underlay_of(c, a)?;
     let off = a["offset"].as_array().map_or([0.0, 0.0], |v| {
         [v.first().and_then(J::as_f64).unwrap_or(0.0), v.get(1).and_then(J::as_f64).unwrap_or(0.0)]
     });
@@ -616,6 +756,10 @@ pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         return Ok(done);
     }
     let mut o = Out::new(c.max_chars);
+    if let Some(unit) = guessed {
+        o.put("unit_guessed_m", &json!(unit));
+        o.put("unit_note", &json!("the drawing states no unit: check one known length with the person"));
+    }
     o.put("lines", &json!(lines));
     o.put("texts", &json!(texts));
     o.put("items", &json!(parts));
@@ -629,6 +773,90 @@ pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_value_edited_on_the_card_is_what_is_compared() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let src = facts::SourceRef { file: "brief.txt".into(), page: None, region: "line 1".into() };
+        let floors = Fact { kind: FactKind::Storeys, label: String::new(), value: "0".into(), area_m2: None, count: Some(2), src };
+        assert!(tick(&m, &[floors])[0].starts_with("built: storeys asked 0"));
+    }
+
+    #[test]
+    fn the_reply_of_a_trace_names_a_guessed_unit() {
+        let line = |y: u32| format!("0\nLINE\n8\n0\n10\n0\n20\n{y}\n11\n5000\n21\n{y}\n");
+        let text = format!("0\nSECTION\n2\nENTITIES\n{}{}0\nENDSEC\n0\nEOF\n", line(0), line(200));
+        let dxf = from_bytes("plan.dxf", text.into_bytes(), 3).unwrap();
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "trace_unit");
+        run.set_attachments(vec![Arc::new(dxf)]);
+        let out = run.call("underlay_trace", &json!({"title": "trace", "why": "walls", "id": 3, "min_confidence": 0}));
+        assert!(!out.is_error && out.text.contains("unit_guessed"), "{}", out.text);
+        assert!(underlay_of(run.core_mut(), &json!({"id": 3, "px_per_m": 1000})).unwrap().2.is_none());
+    }
+
+    #[test]
+    fn a_trace_keeps_to_the_page_of_the_scale_and_names_a_guessed_unit() {
+        let text = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n5000\n21\n0\n0\nENDSEC\n0\nEOF\n";
+        let dxf = from_bytes("plan.dxf", text.as_bytes().to_vec(), 3).unwrap();
+        let mut pdf = dxf.clone();
+        pdf.id = 4;
+        pdf.kind = Kind::Pdf;
+        pdf.ex.scale = Some(ddc_io::attach::SheetScale { ratio: 100.0, page: 0, src: ddc_io::attach::ScaleSrc::Dimensions(3) });
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "trace_page");
+        run.set_attachments(vec![Arc::new(dxf), Arc::new(pdf)]);
+        let c = run.core_mut();
+        assert!(underlay_of(c, &json!({"id": 3})).unwrap().2.is_some());
+        let e = underlay_of(c, &json!({"id": 4, "page": 2})).err().unwrap();
+        assert!(e.contains("sheet scale is unknown"), "{e}");
+    }
+
+    #[test]
+    fn two_sources_that_disagree_are_named_with_both_values() {
+        let fact = |kind, label: &str, value: &str, file: &str| {
+            let src = facts::SourceRef { file: file.into(), page: None, region: "line 1".into() };
+            Fact { kind, label: label.into(), value: value.into(), area_m2: None, count: None, src }
+        };
+        let got = conflicts(&[
+            fact(FactKind::Storeys, "", "2", "brief.txt"),
+            fact(FactKind::Room, "Office", "12 m2", "rooms.csv"),
+            fact(FactKind::Room, "Office", "14 m2", "rooms.csv"),
+            fact(FactKind::Storeys, "", "3", "plan.pdf"),
+            fact(FactKind::TotalArea, "", "120 m2", "brief.txt"),
+            fact(FactKind::TotalArea, "", "120 m\u{b2}", "plan.pdf"),
+        ]);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].contains("2 [brief.txt") && got[0].contains("3 [plan.pdf"), "{got:?}");
+    }
+
+    #[test]
+    fn requirements_are_ticked_off_against_the_model() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let db = m.sql();
+        for (id, name, area) in [(1, "Office 1", 12.0), (2, "Office 10", 20.0), (3, "Meeting-room", 30.0), (4, "Büro", 9.0)] {
+            let sql = "INSERT INTO room(id, level, name, number, px, py, height) VALUES (?1, ?2, ?3, '', 0, 0, 3)";
+            db.execute(sql, rusqlite::params![id, level, name]).unwrap();
+            db.execute("INSERT INTO room_qty VALUES (?1, ?2, 0, 0, '')", rusqlite::params![id, area]).unwrap();
+        }
+        let src = facts::SourceRef { file: "brief.txt".into(), page: None, region: "line 1".into() };
+        let room = |label: &str, area: f64| {
+            let value = format!("{area} m2");
+            Fact { kind: FactKind::Room, label: label.into(), value, area_m2: Some(area), count: None, src: src.clone() }
+        };
+        let floors = Fact { kind: FactKind::Storeys, label: String::new(), value: "2".into(), area_m2: None, count: Some(2), src: src.clone() };
+        let got = tick(&m, &[room("Office 1", 12.0), room("meeting room", 30.0), room("Kitchen", 8.0), floors]);
+        let want = [
+            "built: room Office 1 12 m2",
+            "built: room meeting room 30 m2",
+            "not found by name: room Kitchen (0 of 1)",
+            "differs: storeys asked 2, levels with rooms 1",
+            "rooms matching no row: Office 10 20.0 m2, Büro 9.0 m2",
+        ];
+        assert_eq!(got, want);
+    }
 
     fn dxf() -> AttachData {
         let text = ddc_io::drawing_model::fixture::sample_plan_text(0);

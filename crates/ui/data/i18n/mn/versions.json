@@ -13,7 +13,7 @@
  "versions.list_failed": "Хувилбаруудыг уншиж чадсангүй: {e}",
  "versions.newest": "{time} (шинэ)",
  "versions.no_elements": "элемент байхгүй",
- "versions.not_found": "Энэ хувилбар хадгалагдахаа больсон",
+ "versions.not_found": "Энэ хувилбар хадгалагдахаа больсон. Өөр хувилбар сонгоно уу.",
  "versions.pair": "{newer}-ийг {older}-тай харьцуулж байна",
  "versions.reading": "Хадгалсан хувилбаруудыг уншиж байна…",
  "versions.restore": "Сэргээх",

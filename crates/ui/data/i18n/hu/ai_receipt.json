@@ -20,7 +20,7 @@
  "ai.receipt.promote": "Működőképessé tétel",
  "ai.receipt.promote.tip": "A vázlatcsaládot működő családdá alakítja (egy visszavonási lépés)",
  "ai.receipt.promoted": "A család mostantól működőképes",
- "ai.receipt.promote_failed": "A családot nem lehetett működőképessé tenni",
+ "ai.receipt.promote_failed": "A családot nem lehetett működőképessé tenni. Próbálja újra; ha megismétlődik, jelentse a Súgóból.",
  "cmd.ai.receipt_undo": "Utolsó MI-terv visszavonása",
  "ai.receipt.play": "Építés lejátszása",
  "ai.receipt.play.tip": "Nézze, ahogy ez a módosítás felépül, a kamera követi",

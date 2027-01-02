@@ -85,6 +85,7 @@
  "wprof.err.outside": "Punkter skal ligge mellem væggens start og slut.",
  "wprof.err.few": "Konturen skal have mindst tre punkter, der omslutter et areal.",
  "wprof.err.cross": "Konturen krydser sig selv. Flyt et punkt, så kanterne ikke krydser hinanden.",
+ "wprof.err.curved": "Der kan endnu ikke skæres en niche i en krum væg. Fjern nichen fra omridset, eller lad væggen være lige.",
  "wprof.err.model": "Profilen blev ikke anvendt: {e}",
  "why.what": "Hvad det er",
  "why.what.text": "{what}, nummer {id}.",

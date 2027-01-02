@@ -12,5 +12,6 @@
  "area_scheme.empty": "اس سطح پر ابھی کوئی علاقہ نہیں۔ پہلا بنائیں۔",
  "hint.scheme_area.first": "علاقے کے خاکے کا پہلا نقطہ",
  "hint.scheme_area.pick": "علاقہ بنانے کے لیے دیواروں کے بند گھیرے کے اندر کلک کریں",
- "tool.scheme_area": "اسکیم کا علاقہ"
+ "tool.scheme_area": "اسکیم کا علاقہ",
+ "area_scheme.not_counted": "شمار نہیں (صحن، خلا)"
 }

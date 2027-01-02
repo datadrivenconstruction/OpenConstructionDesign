@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Disse ændringer er ældre end filen: den blev gemt efter dem. Ved gendannelse åbnes de som en separat kopi, og filen forbliver, som den er.",
  "recover.untitled_note": "Dette projekt er aldrig blevet gemt",
- "recover.file_missing": "Projektfilen blev ikke fundet",
+ "recover.file_missing": "Projektfilen blev ikke fundet. Vælg en anden kopi, eller åbn filen fra disken.",
  "recover.banner": "Ikke-gemt arbejde fra en tidligere session blev fundet for {name}",
  "recover.banner_review": "Gennemse",
  "recover.later_archived": "Udskudt {n} gange: øjebliksbilleder flyttet til arkivet"

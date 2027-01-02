@@ -11,5 +11,6 @@
  "text_style.bad_number": "{min} से {max} तक संख्या लिखें",
  "text_style.tip.next_ring": "यह कंटूर बंद करें और उसी क्षेत्र में दूसरा शुरू करें",
  "text_style.tip.edit_text": "टेक्स्ट वहीं संपादित करें",
- "text_style.tip.add_leader": "इस टेक्स्ट में लीडर लाइन जोड़ें"
+ "text_style.tip.add_leader": "इस टेक्स्ट में लीडर लाइन जोड़ें",
+ "text_style.tip.drop_leader": "इस टेक्स्ट से लीडर लाइन हटाएं"
 }

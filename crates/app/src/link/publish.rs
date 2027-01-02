@@ -256,7 +256,7 @@ pub fn package_draft(ed: &mut Editor, d: DraftArgs) -> Result<(Vec<u8>, Vec<Elem
 /// Element rows of a `.ddc` model (a parent the page has as a model, not as a package).
 pub fn rows_of_model(bytes: &[u8]) -> Result<Vec<ElementRow>, PubError> {
     let perr = |m: String| PubError { kind: "parent", msg: m, details: None };
-    let m = ddc_model::Model::from_bytes(bytes).map_err(|e| perr(e.to_string()))?;
+    let m = ddc_model::Model::project_from_bytes(bytes).map_err(|e| perr(e.to_string()))?;
     let mut ed = Editor::new_in_memory().map_err(|e| perr(e.to_string()))?;
     ed.replace_model(m).map_err(|e| perr(e.to_string()))?;
     let (_, rows) = parts(&mut ed, &mut vec![], &mut vec![], &mut |_| {})?;

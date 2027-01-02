@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} basamak (toplam {m})",
  "tool.stair.err_split": "Her kolda en az 2 basamak olmalı: ilk kolda {n} / {m}",
  "tool.stair.err_comfort": "Basamak yüksekliği ve basış konfor kuralını (2R + T) bozuyor",
- "tool.stair.err_input": "Merdiven boyutu aralık dışında: genişliği, yüksekliği ve sahanlığı kontrol edin"
+ "tool.stair.err_input": "Merdiven boyutu aralık dışında: genişliği, yüksekliği ve sahanlığı kontrol edin",
+ "tool.stair.no_well": "Üstteki döşemede boşluk açılmadı; elle kesin ({why})."
 }

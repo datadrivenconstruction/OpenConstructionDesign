@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "مقاس خاص {0} مم؛ النوع {1} مم",
  "props.multi.title": {
   "one": "# عنصر",
   "other": "# عنصراً",

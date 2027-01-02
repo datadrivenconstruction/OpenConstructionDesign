@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "কার্টেন ওয়াল",
  "geom_props.kind.stair": "সিঁড়ি",
  "geom_props.kind.railing": "রেলিং",
- "geom_props.kind.mep_run": "MEP লাইন",
+ "geom_props.kind.mep_run": "MEP রান",
  "geom_props.kind.room": "রুম",
  "geom_props.kind.mesh": "আমদানি করা উপাদান",
  "geom_props.kind.mass": "ভর",

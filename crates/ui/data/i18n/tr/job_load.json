@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Dosya ayrıştırılıyor",
  "job.stage.check": "Proje denetleniyor",
+ "job.stage.requant": "Metraj yeniden hesaplanıyor",
  "job.stage.done": "Tamam",
  "job.kind.wall": "Duvarlar",
  "job.kind.opening": "Kapı ve pencereler",

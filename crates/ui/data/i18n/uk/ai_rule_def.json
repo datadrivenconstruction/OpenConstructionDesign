@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Отвір {0} мм, а його тип {1} мм",
  "ai.check.more": "Ще {0} знахідок цього правила не показано",
  "ai.check.integrity": "Пошкоджені дані в {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Рух не перевірено: {a}; формула не обмежує шлях",
  "ai.check.motion_blocked": "Рух заблоковано: {a} × {b}",
  "ai.check.room_above_storey": "Висота приміщення {0} м за висоти поверху {1} м",
+ "ai.check.stair_headroom_blocked": "{0} перекриває сходи без отвору: висоти над головою бракує",
  "ai.check.stair_no_arrival": "Сходи приходять туди, де немає підлоги: найближча підлога за {0} м",
  "ai.check.wall_in_opening": "Стіна закінчується всередині {0}",
  "ai.check.grid_clear": "Вісь {0} не проходить через жодну стіну чи колону",

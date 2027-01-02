@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Ei liigutatud, ava või joonistatud ülaserv ei mahuks: {walls}",
  "boundary_link.follow.columns": "Koos põrandaga liigutatud poste: {n}",
  "boundary_link.follow.columns_kept": "Ei liigutatud, postile ei jääks kõrgust: {columns}",
- "boundary_link.follow.blocked": "Põrand {slab} ei saa seinale {wall} järgneda: selle kontuur muutuks vigaseks"
+ "boundary_link.follow.blocked": "Põrand {slab} ei saa seinale {wall} järgneda: selle kontuur muutuks vigaseks",
+ "boundary_link.follow.grouped": "Ei liigutatud, rühma osa: {items}"
 }

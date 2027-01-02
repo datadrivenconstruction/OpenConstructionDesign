@@ -14,7 +14,7 @@ use crate::export::{self, Format};
 use crate::load;
 
 pub(crate) const PICTURES: [&str; 3] = ["view_snapshot", "render_plan", "render_3d"];
-const EXPORTS: [&str; 4] = ["export_ifc", "export_pdf", "export_xlsx", "export_energy"];
+pub(crate) const EXPORTS: [&str; 5] = ["export_ifc", "export_pdf", "export_xlsx", "export_energy", "export_dwg"];
 const SAVES: [&str; 2] = ["request_apply", "save_project"];
 
 /// Length and time of a file, to tell the one this run wrote from somebody else's.
@@ -47,7 +47,8 @@ impl Files<'_> {
     }
 
     /// The project with the queued work into `out`; with everything undone again, the project
-    /// as it was, so that `out` never keeps discarded work.
+    /// as it was, so that `out` never keeps discarded work. Above the limit for deletions, saving
+    /// waits for a person.
     pub(crate) fn write(&mut self, live: &LiveProject, out: &Path) -> Result<(), String> {
         match self.input {
             Some(i) if live.queued() == 0 => {
@@ -58,7 +59,7 @@ impl Files<'_> {
                     return Err(format!("{}: {e}", out.display()));
                 }
             }
-            _ => live.save_copy(out)?,
+            _ => live.save_unconfirmed(out)?,
         }
         *self.saved = Saved { stamp: stamp(out), current: true };
         Ok(())
@@ -170,17 +171,19 @@ fn export_path(folder: &Path, stem: &str, exts: &[&str], asked: Option<&str>) ->
 
 fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) -> Result<ToolOutcome, String> {
     ddc_ai::mcp::tools::validate(name, args)?;
-    if !args["sheets"].is_null() {
-        return Err("choosing sheets needs the editor window; without sheets every sheet is printed".into());
-    }
-    let asked = args["file"].as_str();
+    let asked = args[if name == "export_dwg" { "path" } else { "file" }].as_str();
     let asked_ext = asked.and_then(|f| Path::new(f).extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let book = args["kind"].as_str().unwrap_or("workbook").trim().to_lowercase();
     let (fmt, exts): (_, &[&str]) = match name {
         "export_ifc" => ("ifc", &["ifc"]),
         "export_pdf" => ("pdf", &["pdf"]),
-        "export_xlsx" if args["kind"].as_str().is_none_or(|k| k == "model") => ("xlsx", &["xlsx"]),
-        "export_xlsx" if args["kind"].as_str() == Some("estimate") => ("estimate", &["xlsx"]),
-        "export_xlsx" => return Err("only the model workbook and the estimate are written without the editor".into()),
+        "export_dwg" => ("dwg", &["dwg"]),
+        "export_xlsx" if book == "workbook" || book == "model" => ("xlsx", &["xlsx"]),
+        "export_xlsx" if book == "estimate" => ("estimate", &["xlsx"]),
+        "export_xlsx" if book.starts_with("schedule:") => {
+            return Err("one schedule as a file needs the editor window; kind workbook writes the tables of the whole model, and the tool schedule reads one".into())
+        }
+        "export_xlsx" => return Err(format!("kind {book}: use workbook or estimate")),
         _ if asked_ext.as_deref() == Some("idf") => ("idf", &["idf"]),
         _ => ("gbxml", &["gbxml", "xml", "idf"]),
     };
@@ -197,6 +200,10 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     let fmt = Format::parse(fmt)?;
     if export::is_sheet_format(fmt) {
         export::add_auto_sheets(&mut loaded.model)?;
+    }
+    let numbers: Vec<&str> = args["sheets"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if !numbers.is_empty() {
+        export::only_sheets(&loaded.model, &numbers)?;
     }
     let _links = ddc_app::schedule::linked::home_of(files.input);
     let warnings = export::write_from(&loaded.model, fmt, &out, Some(&snap.path), false);
@@ -259,12 +266,17 @@ fn picture(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) 
         }
     };
     let (yaw, pitch) = camera(args);
-    let size = args["max_px"].as_u64().map(|v| v as u32);
+    use ddc_app::ai::render_req::{Picture, MAX_PIXELS, MAX_SIDE};
+    let asked = args["picture"].as_str().filter(|_| plan.is_none()).map(|s| Picture::parse(s, MAX_SIDE, MAX_PIXELS)).transpose()?;
+    let frame = match asked {
+        Some(p) => (Some(p.w), Some(p.h), Some(p.clear)),
+        None => (args["max_px"].as_u64().map(|v| v as u32), None, None),
+    };
     let what = match &plan {
         Some(l) => format!("plan of {l}"),
         None => format!("3D from yaw {yaw} deg, pitch {pitch} deg"),
     };
-    let (png, width, height) = crate::render::png(&snap.path, plan, yaw, pitch, size)?;
+    let (png, width, height) = crate::render::png(&snap.path, plan, yaw, pitch, frame)?;
     let ignored: Vec<&str> = ["region", "scale", "underlay", "target", "highlight", "labels"]
         .into_iter()
         .filter(|k| !args[*k].is_null())
@@ -296,7 +308,9 @@ pub(crate) fn once(last: &mut String, reply: &mut String) {
 /// An argument error said to a client that has no command line.
 pub(crate) fn for_client(name: &str, error: &str) -> String {
     let said = error.replace(&format!("ddc tool show {name}"), &format!("describe_tool {{\"name\":\"{name}\"}} shows the arguments"));
-    if said.contains("ddc ") {
+    // a file such as house.ddc in the reason is no command
+    let command = |(i, _): (usize, &str)| !said[..i].ends_with(|c: char| c.is_alphanumeric() || ".-_".contains(c));
+    if said.match_indices("ddc ").any(command) {
         return format!("{name}: not available on a server without the editor window; find_tools searches the tools that are");
     }
     said
@@ -353,6 +367,9 @@ mod tests {
         }
         assert!(for_client("x", "x: bad (ddc tool show x)").contains("describe_tool"));
         assert!(!for_client("x", "x: run ddc open in.ddc").contains("ddc "));
+        assert!(!for_client("x", "x: `ddc open in.ddc` writes it").contains("ddc "));
+        let reason = "x: C:/work/house.ddc is not a project file";
+        assert_eq!(for_client("x", reason), reason, "a file name is no command");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

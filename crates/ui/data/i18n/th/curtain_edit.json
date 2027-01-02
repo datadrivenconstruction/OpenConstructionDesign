@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "ระยะห่างเท่ากัน",
  "curtain_edit.cwe.line_v": "เพิ่มเส้นแนวตั้ง",
  "curtain_edit.cwe.line_h": "เพิ่มเส้นแนวนอน",
+ "curtain_edit.cwe.locked": "เส้นถูกล็อกอยู่ ปลดล็อกก่อนจึงจะย้ายได้",
  "curtain_edit.cwe.line_hint": "คลิกแผงเพื่อเพิ่มเส้น คลิกเส้นเพื่อลบออก",
  "curtain_edit.cwe.segment": "ส่วน: {dir} เส้น {line} · {idx}",
  "curtain_edit.cwe.dir.v": "แนวตั้ง",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "ไม่มีส่วน {seg}",
  "curtain_edit.cwe.grid_line": "เส้นกริดที่ {at} อยู่นอกผนังหรือซ้ำกับเส้นอื่น",
  "curtain_edit.cwe.line_border": "เส้น {line} เป็นขอบหรือไม่มีอยู่",
- "curtain_edit.cwe.line_move": "ไม่สามารถย้ายเส้น {line} ไปที่ {at} ได้",
+ "curtain_edit.cwe.line_move": "ไม่สามารถย้ายเส้น {line} ไปที่ {at} ได้ เลือกตำแหน่งระหว่างเส้นข้างเคียง",
  "curtain_edit.cwe.tilt": "มุมเอียงต้องอยู่ภายใน ±60°",
- "curtain_edit.cwe.border_remove": "ไม่สามารถลบส่วนขอบได้",
+ "curtain_edit.cwe.border_remove": "ไม่สามารถลบส่วนขอบได้ เลือกช่วงด้านใน",
  "curtain_edit.cwe.segment_present": "มีส่วน {seg} อยู่แล้ว",
  "curtain_edit.cwe.no_line": "ไม่มีเส้น {line}",
  "curtain_edit.cwe.not_adjacent": "เซลล์ไม่อยู่ติดกัน",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "แผงประตูต้องลงไปถึงด้านล่างของผนัง",
  "curtain_edit.cw.frame_default": "ค่าเริ่มต้น (อะลูมิเนียม)",
  "curtain_edit.cw.frame_material": "วัสดุวงกบ",
- "curtain_edit.cw.frame_material_hint": "วัสดุของแนวกรอบและวงกบ ค่าเริ่มต้นแสดงเป็นอะลูมิเนียม"
+ "curtain_edit.cw.frame_material_hint": "วัสดุของแนวกรอบและวงกบ ค่าเริ่มต้นแสดงเป็นอะลูมิเนียม",
+ "curtain_edit.cw.regrid": "แทนที่เส้นกริดที่แก้ไขด้วยมือแล้ว ({what}); การแก้ไขด้วยมือที่ถูกตัดออก: {n}"
 }

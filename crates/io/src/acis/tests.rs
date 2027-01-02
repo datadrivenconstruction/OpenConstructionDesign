@@ -292,6 +292,22 @@ fn solids_of_a_drawing_reach_the_model() {
     assert!((lo.0.abs() + lo.1.abs()) < 1e-9 && (hi.0 - 10.0).abs() < 1e-9 && (hi.1 - 2.0).abs() < 1e-9);
 }
 
+#[test]
+fn a_solid_the_drawing_hides_does_not_become_a_mesh() {
+    let with = |code: i32, v: &str| {
+        let mut s = solid(&cuboid(1000.0, 2000.0, 3000.0));
+        let Entity::Unknown(r) = &mut s else { unreachable!() };
+        r.retain(|p| p.code != code);
+        r.insert(1, Pair::new(code, v));
+        s
+    };
+    let mut d = doc(vec![with(8, "0"), with(60, "1"), with(8, "Off")], vec![]);
+    d.layers = vec![dxf::Layer { name: "OFF".into(), flags: 1, color: 7, linetype: "CONTINUOUS".into(), extra: vec![] }];
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let rep = dxf::import_into(&mut m, &d).unwrap();
+    assert_eq!((rep.solids, rep.polylines, meshes(&m).len()), (1, 1, 1), "{rep:?}");
+}
+
 /// A family made of an imported solid holds nothing but its body: it is edited in place and
 /// exploded, one undo step each.
 #[test]

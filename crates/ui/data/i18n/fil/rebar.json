@@ -57,7 +57,7 @@
  "rebar.host.wall": "Pader",
  "rebar.host.slab": "Plato",
  "rebar.host.footing": "Pundasyon",
- "rebar.host.raft": "Raft",
+ "rebar.host.raft": "Slab ng pundasyon",
  "rebar.host.strip_footing": "Strip footing",
  "rebar.host.pile": "Pile",
  "rebar.host.brace": "Pansuporta",

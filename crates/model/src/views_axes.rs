@@ -12,7 +12,7 @@ use std::f64::consts::FRAC_PI_2;
 type P = (f64, f64);
 
 /// The angle to the nearest of the two plan directions, within an eighth of a turn, radians.
-fn apart(a: f64) -> f64 {
+pub(crate) fn apart(a: f64) -> f64 {
     a - (a / FRAC_PI_2).round() * FRAC_PI_2
 }
 
@@ -55,7 +55,7 @@ pub fn turned(p: P, t: f64) -> P {
 }
 
 /// `p` turned by `-t`, exactly along x or y where it runs so within a millimetre.
-fn straightened(a: P, b: P, t: f64) -> (P, P) {
+pub(crate) fn straightened(a: P, b: P, t: f64) -> (P, P) {
     const FLAT: f64 = 1e-3;
     let (mut a, mut b) = (turned(a, -t), turned(b, -t));
     if t != 0.0 && (a.1 - b.1).abs() < FLAT {
@@ -139,6 +139,26 @@ impl<'a> Square<'a> {
                 (*a, *b) = (turned(*a, self.turn), turned(*b, self.turn));
             }
         }
+    }
+}
+
+/// The axis chains of a level without cut walls (a frame): they span the grid itself, along the
+/// direction it stands in.
+pub(crate) fn frame_chains(prims: &mut Vec<ViewPrim>) {
+    let ends: Vec<(P, P)> = prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Grid { a, b, .. } => Some((*a, *b)),
+            _ => None,
+        })
+        .collect();
+    let turn = building_turn(ends.iter().copied());
+    let mut bbox = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for q in ends.iter().flat_map(|e| [e.0, e.1]).map(|q| turned(q, -turn)) {
+        bbox = [bbox[0].min(q.0), bbox[1].min(q.1), bbox[2].max(q.0), bbox[3].max(q.1)];
+    }
+    if bbox[0].is_finite() {
+        Square { turn, walls: Cow::Borrowed(&[]), bbox }.grid_chains(prims);
     }
 }
 

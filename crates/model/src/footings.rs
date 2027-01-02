@@ -580,6 +580,52 @@ pub(crate) fn sync_hosts(db: &Connection, members: &[Built]) -> Result<Inv, Erro
     Ok(inv)
 }
 
+const HOSTED: [(&str, &str, &str); 2] = [("iso_footing", "col", "col"), ("strip_footing", "wall", "wall")];
+
+/// Footings standing on the level of their column or wall, with that level, taken before an edit.
+pub(crate) fn on_host_level(db: &Connection) -> Result<Vec<(&'static str, i64, i64)>, Error> {
+    let mut out = vec![];
+    for (table, column, host) in HOSTED {
+        if !crate::rebar::has_table(db, table)? {
+            continue;
+        }
+        let mut st = db.prepare_cached(&format!(
+            "SELECT f.id, f.level FROM {table} f JOIN {host} h ON h.id=f.{column} WHERE f.level=h.level"
+        ))?;
+        for row in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+            let (id, level) = row?;
+            out.push((table, id, level));
+        }
+    }
+    Ok(out)
+}
+
+/// A footing of [`on_host_level`] whose host was taken to another level goes there too, in the
+/// same step. A pinned one, one moved by itself and one drawn on a level of its own stay.
+pub(crate) fn follow_host_level(db: &Connection, held: &[(&'static str, i64, i64)]) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    let pins = crate::rebar::has_table(db, "el_pin")?;
+    for &(table, id, was) in held {
+        let Some((_, column, host)) = HOSTED.into_iter().find(|h| h.0 == table) else {
+            continue;
+        };
+        let q = format!(
+            "SELECT h.level FROM {table} f JOIN {host} h ON h.id=f.{column} WHERE f.id=?1 AND f.level=?2 AND h.level<>?2"
+        );
+        let mut st = db.prepare_cached(&q)?;
+        let mut rows = st.query([id, was])?;
+        let Some(level) = rows.next()?.map(|r| r.get::<_, i64>(0)).transpose()? else {
+            continue;
+        };
+        if pins && crate::groups::is_pinned_in(db, table, id)? {
+            continue;
+        }
+        inv = inv.restore(db, table, "id", id)?;
+        db.execute(&format!("UPDATE {table} SET level=?2 WHERE id=?1"), params![id, level])?;
+    }
+    Ok(inv)
+}
+
 /// Strip footings of a spline wall when its arc chain is rewritten (`old` pieces, then `new`):
 /// a reused wall row keeps its footing ([`sync_hosts`] moves it), a new piece gets a copy of the
 /// footing of the last footed old piece, a dropped piece takes its footing along. Returns the
@@ -1586,6 +1632,44 @@ mod tests {
     }
 
     #[test]
+    fn a_footing_goes_to_the_new_level_of_its_column_and_the_old_one_is_freed() {
+        let (mut m, l0, l1) = setup();
+        let l2 = m.add_level("L2", 6.0).unwrap();
+        let c = column_at(&mut m, l0, l1, (0.0, 0.0), 0.0);
+        let f = m.add_footing(&FootingSpec { column: Some(c), ..template(l0) }).unwrap();
+        let mut s = m.column(c).unwrap();
+        s.level = l1;
+        s.top_level = Some(l2);
+        m.update_column(c, &s).unwrap();
+        assert_eq!(m.footing(f).unwrap().level, l1);
+        assert!(m.level_contents(l0).unwrap().is_empty(), "{:?}", m.level_contents(l0).unwrap());
+        m.undo().unwrap();
+        assert_eq!(m.footing(f).unwrap().level, l0);
+        m.update_column(c, &s).unwrap();
+        m.delete_level(l0).unwrap();
+        assert!(m.struct_quantities("footing", f).unwrap().volume > 0.0);
+    }
+
+    #[test]
+    fn a_footing_moved_by_itself_or_pinned_keeps_its_level() {
+        let (mut m, l0, l1) = setup();
+        let l2 = m.add_level("L2", 6.0).unwrap();
+        let c = column_at(&mut m, l0, l1, (0.0, 0.0), 0.0);
+        let f = m.add_footing(&FootingSpec { column: Some(c), ..template(l0) }).unwrap();
+        let mut own = m.footing(f).unwrap();
+        own.level = l1;
+        m.update_footing(f, &own).unwrap();
+        assert_eq!(m.footing(f).unwrap().level, l1, "the edit of the footing is kept");
+        m.undo().unwrap();
+        m.pin(&[("iso_footing", f)]).unwrap();
+        let mut s = m.column(c).unwrap();
+        s.level = l1;
+        s.top_level = Some(l2);
+        m.update_column(c, &s).unwrap();
+        assert_eq!(m.footing(f).unwrap().level, l0, "pinned");
+    }
+
+    #[test]
     fn stepped_footing_follows_column_and_undo() {
         let (mut m, l0, l1) = setup();
         let t = m.add_catalog_member_type("R 400x400").unwrap();
@@ -1720,6 +1804,16 @@ mod tests {
         near(lo.z, -0.5, "bottom");
         m.undo().unwrap();
         assert!(m.struct_ids("strip_footing", None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_footing_under_a_wall_stays_when_its_level_is_merged_away() {
+        let (mut m, l0, l1) = setup();
+        let w = walls(&mut m, l1, &[((0.0, 0.0), (5.0, 0.0))]);
+        m.strip_footings_under_walls(&w, 0.6, 0.5, CONCRETE).unwrap();
+        near(bbox(&m, "strip_footing").1.z, 3.0, "top at wall base");
+        m.delete_level_into(l1, l0).unwrap();
+        near(bbox(&m, "strip_footing").1.z, 3.0, "still under the wall");
     }
 
     #[test]

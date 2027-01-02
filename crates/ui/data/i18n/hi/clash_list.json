@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "{found} में से {fixed} क्रॉसिंग एक चरण में ठीक की गईं",
  "clash_list.fix_all_hint": "एक ही तरह के तत्व से गुज़रने वाली एक ही सिस्टम की हर क्रॉसिंग पर चुना गया समाधान; पहले संख्या दिखती है, और एक बार पूर्ववत करने से सब लौट आता है",
  "clash_list.fix_all_none": "इस समूह में ठीक करने के लिए कुछ नहीं",
- "clash_list.fix_all_preview": "{found} में से {fixable} क्रॉसिंग ठीक की जा सकती हैं, {skipped} वैसी ही रहेंगी"
+ "clash_list.fix_all_preview": "{found} में से {fixable} क्रॉसिंग ठीक की जा सकती हैं, {skipped} वैसी ही रहेंगी",
+  "clash_list.show_way": "घुमावदार रास्ता दिखाएँ",
+  "clash_list.way_shown": "घुमावदार रास्ता बना दिया गया है; अभी कुछ नहीं बदला है।"
 }

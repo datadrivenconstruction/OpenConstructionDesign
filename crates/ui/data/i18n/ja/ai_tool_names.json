@@ -81,6 +81,8 @@
  "ai.tool.set_georef": "ジオリファレンスを設定中",
  "ai.tool.set_project_units": "プロジェクト単位を設定中",
  "ai.tool.set_display_units": "表示単位を設定中",
+ "ai.tool.list_hidden": "ビューの非表示要素を確認中",
+ "ai.tool.set_view_hidden": "ビューの要素を非表示にしています",
  "ai.tool.set_view_visibility": "ビューの表示を設定中",
  "ai.tool.list_groups": "グループを確認中",
  "ai.tool.list_boundary_links": "境界リンクを確認中",

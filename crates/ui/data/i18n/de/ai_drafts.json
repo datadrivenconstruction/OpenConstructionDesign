@@ -7,7 +7,7 @@
  "ai.kept.merge_opened": "Der aufbewahrte Entwurf ist im Zusammenführen-Fenster geöffnet: dort prüfen und als ein Rückgängig-Schritt übernehmen.",
  "ai.kept.discarded": "Der aufbewahrte Entwurf wurde in den Ordner _archive neben dem Projekt verschoben.",
  "ai.kept.stopped": "Sein Durchgang stoppte an {what}.",
- "ai.kept.not_applied": "Er wurde vor dem Schließen des Projekts nicht übernommen.",
+ "ai.kept.not_applied": "Er wurde vor dem Schließen des Projekts nicht übernommen. Fragen Sie erneut.",
  "ai.kept.title": "Ein Entwurf aus einer früheren Sitzung wurde mit dem Projekt aufbewahrt: {items} Punkte, {elements} Änderungen. {why}",
  "ai.kept.request": "Anfrage: {text}",
  "ai.kept.apply": "Prüfen und übernehmen",

@@ -7,5 +7,15 @@
  "sheets.dup.none": "Көшіру үшін парақты ашыңыз",
  "sheets.dup.copy": "көшірме",
  "cmd.view.sheet_duplicate.short": "Көріністерімен көшіру",
- "cmd.view.sheet_duplicate_title.short": "Титул блогын көшіру"
+ "cmd.view.sheet_duplicate_title.short": "Титул блогын көшіру",
+ "sheets.move.to": "Параққа жылжыту",
+ "sheets.move.done": "{number} парағына жылжытылды",
+ "sheets.overlap": "{number} парағы: бос орын жоқ, ол бар нәрсенің үстіне түсті",
+ "sheets.split.sheets": "Жаңа парақтарға",
+ "sheets.rev.also": "Осы ревизиясы бар, атауы бірге өзгеретін басқа парақтар: {n}",
+ "sheets.rev.renamed": "Ревизия {n} парақта қайта аталды. Ол жіберіліп қойған болса, болдырмаңыз.",
+ "sheets.rev.left": "Өзгеріссіз, онда кейінгі ревизия бар: {sheets}.",
+ "sheets.rev.shared": "{sheets} парағымен ортақ көріністегі бұлт белгісін сақтайды: ол парақта сол белгімен өз түзетуі бар.",
+ "sheets.print.markups": "Ашық белгілер",
+ "sheets.print.levels_missing": "Ешбір парақта жоспары жоқ: {levels}"
 }

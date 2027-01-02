@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "KRS-navn",
  "data_export.info.crs_vertical": "Vertikal datum",
  "data_export.web.saved": "Downloadet: {file}",
- "data_export.web.desktop": "Ikke tilgængelig i browseren endnu: brug desktopprogrammet"
+ "data_export.web.desktop": "Ikke tilgængelig i browseren endnu: brug desktopprogrammet",
+ "data_export.links_left": "Linkede modeller er ikke i filen: {names}",
+ "data_export.left.items": "Ikke skrevet: {what}",
+ "data_export.left.rebar": "Armeringssæt ikke skrevet: {n}",
+ "data_export.left.cut": "Udskæring ikke skrevet: {what}",
+ "data_export.left.open": "Legemet er ikke lukket: {what}"
 }

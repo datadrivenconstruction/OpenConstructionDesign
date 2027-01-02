@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI агентын хандалт",
+ "cmd.ai.mcp_settings": "AI агент холбох",
  "mcp.bar.agent": "AI агент {name} · {n} багц",
  "mcp.bar.auto": "Ноорогт асуулгүйгээр хэрэгжүүлэх",
  "mcp.bar.confirm": "Ноорогт ч асуух",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Унтраалттай",
  "mcp.set.state_on": "{addr} дээр сонсож байна",
  "mcp.set.state_starting": "Эхэлж байна",
- "mcp.set.title": "AI агентын хандалт",
+ "mcp.set.title": "AI агент холбох",
  "mcp.set.token": "Токен",
  "mcp.set.token_off": "Токен авахын тулд асаана уу",
  "mcp.set.status": "Төлөв",
  "mcp.set.access": "Хандалт",
  "mcp.set.config": "Тохиргоо",
- "mcp.set.policy": "Хэрэгжүүлэлт"
+ "mcp.set.policy": "Хэрэгжүүлэлт",
+ "start.connect_sub": "AI агент тань энэ загварт ноорог бэлтгэг"
 }

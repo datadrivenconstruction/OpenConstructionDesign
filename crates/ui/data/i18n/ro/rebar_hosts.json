@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Placă",
  "rebar_hosts.kind.footing": "Fundație izolată",
  "rebar_hosts.kind.raft": "Placă de fundație",
+ "rebar_hosts.kind.strip_footing": "Fundație continuă",
  "rebar_hosts.n.column": {
   "one": "# stâlp",
   "few": "# stâlpi",
@@ -36,6 +37,11 @@
   "one": "# radier",
   "few": "# radiere",
   "other": "# de radiere"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# fundație continuă",
+  "few": "# fundații continue",
+  "other": "# de fundații continue"
  },
  "rebar_hosts.mixed_note": "Stâlpii și grinzile primesc bare și etrieri; pereții, plăcile și fundațiile primesc plasă. Selectează un singur grup pentru a adăuga armătură.",
  "rebar_hosts.why.mixed": "Selecția amestecă stâlpi sau grinzi cu pereți, plăci sau fundații. Selectează un singur grup.",

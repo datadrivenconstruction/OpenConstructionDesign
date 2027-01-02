@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Đang chờ sau tác vụ đang chạy: {n}",
- "import_queue.queue_full": "Hàng đợi đã đầy, {n} tệp chưa được thêm",
+ "import_queue.queue_full": "Hàng đợi đã đầy, {n} tệp chưa được thêm. Thêm phần còn lại sau khi nhập xong các tệp này.",
  "import_queue.changed": "{name} đã được cập nhật sau khi dự án này được tạo. Đã mở dự án trước đó.",
  "import_queue.import_again": "Nhập lại",
  "import_queue.kept": "Bản nhập đã hoàn tất được giữ lại",

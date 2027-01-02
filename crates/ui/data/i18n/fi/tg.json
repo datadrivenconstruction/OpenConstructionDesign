@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numerointi",
  "hint.distribute.pick": "Jaa: valitse ovi tai ikkuna · Esc — poistu",
  "hint.distribute.set": "Jaa: kirjoita määrä, Enter — käytä · Välilyönti — tasainen/askel · Esc — toinen aukko",
- "hint.tag.first": "Tunniste: napsauta ovea, ikkunaa, seinää tai huonetta · vedä tunnistetta · Delete — poista · Esc — poistu",
+ "hint.tag.first": "Tunniste: napsauta ovea, ikkunaa, seinää, kalustetta tai huonetta · vedä tunnistetta · Delete — poista · Esc — poistu",
  "hint.number.first": "Numerointi: napsauta elementtejä järjestyksessä, numero kasvaa · Esc — poistu",
  "dt.equal": "Tasainen",
  "dt.step": "Askel",

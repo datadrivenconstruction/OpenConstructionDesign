@@ -57,7 +57,7 @@
  "rebar.host.wall": "جدار",
  "rebar.host.slab": "بلاطة",
  "rebar.host.footing": "أساس",
- "rebar.host.raft": "لبشة",
+ "rebar.host.raft": "بلاطة أساس",
  "rebar.host.strip_footing": "أساس شريطي",
  "rebar.host.pile": "خازوق",
  "rebar.host.brace": "دعامة",

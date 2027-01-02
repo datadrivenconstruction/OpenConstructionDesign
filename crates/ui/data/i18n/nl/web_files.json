@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} staat in uw downloadmap. Bewaar het: dit bestand is uw project.",
+ "web_files.saved": "{name} is aan de browser gegeven om te downloaden. Bewaar het bestand: het is uw project.",
  "web_files.opened": "Geopend: {name}",
  "web_files.read_failed": "{name} kon niet worden gelezen: {why}",
  "web_files.too_big": "{name} is {size} MB, de browser neemt hoogstens {max} MB aan. Open het in het desktopprogramma.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Vanuit het project wordt een nieuw IFC-bestand geschreven. Wat het origineel bevat en dit project niet, staat er niet in.",
  "web_files.original.missing": "De pagina heeft het origineel {name} niet bij de hand. Kies het en uw wijzigingen komen erin.",
  "web_files.original.other": "{name} is niet het bestand waaruit dit project is geopend, of het is sindsdien gewijzigd.",
- "web_files.original.cannot": "Deze wijzigingen kunnen niet in {name} worden geschreven."
+ "web_files.original.cannot": "Deze wijzigingen kunnen niet in {name} worden geschreven. Sla ze op als nieuw bestand.",
+ "web_files.only_desktop": "In het desktopprogramma. Klik om het te downloaden.",
+ "web_files.only_desktop_ribbon": "In het desktopprogramma."
 }

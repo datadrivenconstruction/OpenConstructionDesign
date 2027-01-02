@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Токтотуу",
  "sheets.print.build_stopped": "Барак түзүү токтотулду",
  "sheets.print.retry": "Кайра түзүү",
- "sheets.print.build_failed": "Алдын ала көрүнүштү түзүү мүмкүн болгон жок"
+ "sheets.print.build_failed": "Алдын ала көрүнүштү түзүү мүмкүн болгон жок",
+ "sheets.print.not_to_scale": "Масштабда эмес",
+ "sheets.print.fitted": "{paper} форматына {pct} % кылып батырылды: барактарда жазылган масштабдарды бул басмадан өлчөөгө болбойт.",
+ "sheets.print.tiles": "100 % сактап, бир нече бетке бөлүү",
+ "sheets.print.tiled": "100 % болгондо: {paper} барактары: {n}, бири-бирин {mm} мм жабат.",
+ "sheets.print.own_paper": "Барактын кагазына басуу",
+ "sheets.print.ink": "Түстөр",
+ "sheets.print.ink_grey": "Боз түстүн реңктери",
+ "sheets.print.ink_black": "Ак-кара"
 }

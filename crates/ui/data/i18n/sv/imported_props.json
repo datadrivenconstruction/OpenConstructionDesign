@@ -19,6 +19,6 @@
  "imported_props.done": "{key} satt på {n} element",
  "imported_props.err.name": "Egenskapsnamnet är tomt: inget skrevs",
  "imported_props.err.number": "“{text}” är inte ett ändligt tal: inget skrevs",
- "imported_props.err.locked": "Det här värdet kan inte redigeras här",
+ "imported_props.err.locked": "Det här värdet kan inte redigeras här. Ändra det i källfilen.",
  "imported_props.err.failed": "Egenskapen skrevs inte: {error}"
 }

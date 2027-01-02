@@ -5,6 +5,7 @@
 //! What fails without an automatic fix stays listed for manual work. Passing only says the
 //! listed information is there and well-formed: it is not proof of code compliance.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, Entry, PanelUi};
@@ -436,7 +437,7 @@ pub fn load(rq: &mut Reqs, ed: &mut Editor, cat: &Catalog, path: &Path) {
             let n = rules.len();
             match save_step(ed, rules) {
                 Ok(()) => Loaded::Saved { n, sheet },
-                Err(e) => Loaded::Refused(Refusal::Read(e.to_string())),
+                Err(e) => Loaded::Refused(Refusal::Read(e.in_words())),
             }
         }
         Err(r) => Loaded::Refused(r),
@@ -493,7 +494,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                         st.checks.reqs.reset();
                         st.checks.reqs.loaded = None;
                     }
-                    Err(e) => st.error = Some(AiError::Internal(e.to_string())),
+                    Err(e) => st.error = Some(AiError::Internal(e.in_words())),
                 },
                 ReqOffer::Export => {
                     let r = requirements_report(&app.ed.model, &CheckScope::All)

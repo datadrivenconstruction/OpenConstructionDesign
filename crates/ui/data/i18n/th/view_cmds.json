@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "ยังไม่มีสคริปต์",
  "view_cmds.scripts.empty_hint": "สคริปต์คือไฟล์การแก้ไข (ซองข้อมูล JSON) เพิ่มด้วยเพิ่มสคริปต์ ไฟล์จะถูกคัดลอกไปยังโฟลเดอร์นี้",
  "view_cmds.scripts.pick": "เลือกสคริปต์ในรายการ",
- "view_cmds.scripts.blocked": "ไม่สามารถอ่านสคริปต์นี้ได้",
+ "view_cmds.scripts.blocked": "ไม่สามารถอ่านสคริปต์นี้ได้ เลือกสคริปต์อื่น",
  "view_cmds.scripts.unreadable": "ยังไม่ได้อ่านสคริปต์: {e}",
  "view_cmds.scripts.group": "{title}: การดำเนินการ {n} รายการ",
  "view_cmds.scripts.counts": "สร้าง {new} เปลี่ยน {changed} ลบ {deleted}",

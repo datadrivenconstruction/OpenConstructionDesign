@@ -30,6 +30,8 @@ struct Walk<'a> {
     /// Upper-case block name to "holds a solid, itself or through its inserts".
     holds: HashMap<String, bool>,
     layers: HashMap<&'a str, [u8; 3]>,
+    /// Layers the file has frozen.
+    frozen: std::collections::HashSet<String>,
     inserts: usize,
     tris: usize,
     /// Named block placed in model space around the entities read now.
@@ -50,6 +52,7 @@ pub(crate) fn scene(doc: &DxfDocument, to_m: f64) -> Scene {
                 Some((l.name.as_str(), exact.map(true_rgb).or_else(|| aci_rgb(l.color))?))
             })
             .collect(),
+        frozen: crate::dxf::lower::frozen_layers(doc),
         inserts: 0,
         tris: 0,
         block: None,
@@ -71,6 +74,9 @@ impl<'a> Walk<'a> {
     fn list(&mut self, list: &'a [Entity], at: &Xf, from: Option<&Common>, stack: &mut Vec<String>) {
         for e in list {
             if stack.is_empty() && crate::dxf::lower::in_paper(e) {
+                continue;
+            }
+            if crate::dxf::lower::unseen(e, &self.frozen, from.is_some()).is_some() {
                 continue;
             }
             match e {

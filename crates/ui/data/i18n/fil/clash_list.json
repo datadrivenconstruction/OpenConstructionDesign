@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Naayos ang {fixed} sa {found} tawiran sa isang hakbang",
  "clash_list.fix_all_hint": "Ang napiling ayos para sa bawat tawiran ng parehong system sa parehong uri ng elemento; makikita muna ang bilang, at isang undo ang magbabalik sa lahat",
  "clash_list.fix_all_none": "Walang aayusin sa pangkat na ito",
- "clash_list.fix_all_preview": "{fixable} sa {found} tawiran ang maaayos, {skipped} ang mananatili"
+ "clash_list.fix_all_preview": "{fixable} sa {found} tawiran ang maaayos, {skipped} ang mananatili",
+  "clash_list.show_way": "Ipakita ang daang paikot",
+  "clash_list.way_shown": "Naiguhit ang daang paikot; wala pang nabago."
 }

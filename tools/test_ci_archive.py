@@ -65,6 +65,15 @@ class Shards(unittest.TestCase):
     def tearDown(self):
         ci_shard.TIMING_FILE = self.file
 
+    def test_the_window_layout_tests_are_in_the_gate(self):
+        names = ["layout_contract::turned::turned_windows_5", "layout_contract::turned::turned_windows_6",
+                 "layout_contract::these_dialogs_do_not_read_the_global_language", "layout_fold::x", "layout_looks_tests::x",
+                 "layout_contract::keys_tests::the_layer_table_is_mirrored_with_its_columns_in_line"]
+        found = [u for u in ci_shard.tier_units(APP, "fast") if u[0] == "lib:layout"]
+        self.assertEqual(len(found), 1)
+        for n in names:
+            self.assertTrue(any(f in n for f in ci_shard.LIB_GROUPS["ddc-app"]["lib:layout"]), n)
+
     def test_sharded_crate_runs_what_cargo_ran(self):
         man = {"ddc-app": {"pkg": APP, "exes": EXES, "bins": {}}}
         for tier in ("fast", "generator", "heavy", "all"):

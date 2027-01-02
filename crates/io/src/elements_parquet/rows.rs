@@ -111,7 +111,7 @@ const SPECS: &[Spec] = &[
         ifc: "IfcOpeningElement",
         disc: "architecture",
         tkey: "opening",
-        sql: "SELECT o.id, w.level, o.kind, o.kind, NULL, o.width, o.width*o.height, NULL, NULL, NULL, \
+        sql: "SELECT o.id, w.level, o.kind, o.kind, NULL, o.width, COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height), NULL, NULL, NULL, \
               NULL,NULL,NULL,NULL,NULL,NULL, o.kind, o.width, o.height \
               FROM opening o JOIN wall w ON w.id=o.wall ORDER BY o.id",
     },
@@ -413,10 +413,10 @@ fn run_length(points: &str) -> Option<f64> {
     })
 }
 
-/// Mass of an element of one material: volume times the density of the material, when both are known.
-fn weight_of(material: Option<&str>, volume: Option<f64>) -> Option<f64> {
-    let w = ddc_model::density(material?)? * volume?;
-    w.is_finite().then_some(w)
+/// Mass of an element of one material, when its volume and density are known.
+fn mass_of(m: &Model, material: Option<&str>, volume: Option<f64>) -> Result<Option<ddc_model::Mass>, String> {
+    let (Some(name), Some(v)) = (material, volume) else { return Ok(None) };
+    Ok(m.mass_of(name, v).map_err(err)?.filter(|x| x.kg.is_finite()))
 }
 
 fn in_ring(r: &[(f64, f64)], x: f64, y: f64) -> bool {
@@ -502,6 +502,8 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
         m.level_list().map_err(err)?.into_iter().map(|(id, n, z)| (id, (n, z))).collect();
     let mut rooms: HashMap<i64, Vec<(String, Vec<Vec<(f64, f64)>>)>> = HashMap::new();
     let mut seen: HashMap<String, (String, i64)> = HashMap::new();
+    // elements whose weight rests on a density guessed from the name
+    let mut guessed: std::collections::HashSet<(String, i64)> = Default::default();
     let prov = crate::provenance::read(m, |_, _| true);
     let faces = m.wall_face_areas().map_err(err)?;
 
@@ -669,7 +671,11 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
                     weight_kg: if matches!(sp.cat, "wall" | "slab" | "roof" | "ceiling") {
                         None // layered: no single material
                     } else {
-                        weight_of(s(&v[4]).as_deref(), vol)
+                        let mass = mass_of(m, s(&v[4]).as_deref(), vol)?;
+                        if mass.is_some_and(|x| x.guessed) {
+                            guessed.insert((sp.table.to_string(), id));
+                        }
+                        mass.map(|x| x.kg)
                     },
                     count: Some(1),
                     bbox,
@@ -856,14 +862,17 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
     for r in out.rows.iter_mut() {
         let shell = seen.get(&r.key).and_then(|t| meas.get(t)).copied();
         let mut by_mesh = false;
+        let mut by_name = r.weight_kg.is_some() && seen.get(&r.key).is_some_and(|t| guessed.contains(t));
         if let (None, Some(Shell::Closed(v))) = (r.volume_m3, shell) {
             r.volume_m3 = Some(v);
             by_mesh = true;
             if r.weight_kg.is_none() {
-                r.weight_kg = weight_of(r.material.as_deref(), r.volume_m3);
+                let mass = mass_of(m, r.material.as_deref(), r.volume_m3)?;
+                by_name = mass.is_some_and(|x| x.guessed);
+                r.weight_kg = mass.map(|x| x.kg);
             }
         }
-        note_missing(r, shell, by_mesh);
+        note_missing(r, shell, by_mesh, by_name);
     }
     Ok(out)
 }
@@ -918,12 +927,12 @@ fn layered_weight(ls: &[&crate::takeoff::LayerRow]) -> Result<f64, String> {
     Ok(sum)
 }
 
-fn note_missing(r: &mut ElementRow, shell: Option<Shell>, by_mesh: bool) {
+fn note_missing(r: &mut ElementRow, shell: Option<Shell>, by_mesh: bool, by_name: bool) {
     let reasons: Vec<(&str, &str)> = ["length_m", "area_m2", "volume_m3", "weight_kg"]
         .into_iter()
         .filter_map(|c| missing_reason(r, c, shell).map(|x| (c, x)))
         .collect();
-    if reasons.is_empty() && !by_mesh {
+    if reasons.is_empty() && !by_mesh && !by_name {
         return;
     }
     let mut o = r
@@ -936,6 +945,9 @@ fn note_missing(r: &mut ElementRow, shell: Option<Shell>, by_mesh: bool) {
     }
     if by_mesh {
         o.insert("DDC_QtyBy.volume_m3".into(), serde_json::json!("mesh"));
+    }
+    if by_name {
+        o.insert("DDC_QtyBy.weight_kg".into(), serde_json::json!("density_guessed"));
     }
     r.props = Some(serde_json::Value::Object(o).to_string());
 }

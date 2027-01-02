@@ -6,5 +6,7 @@
  "ribbon.types.none": "Tässä projektissa ei ole vielä tyyppejä",
  "ribbon.types.wall": "Seinätyypit",
  "ribbon.types.window": "Ikkunatyypit",
- "ribbon.unpin": "Poista pikakäyttötyökaluriviltä"
+ "ribbon.unpin": "Poista pikakäyttötyökaluriviltä",
+ "ribbon.types.no_size": "Tyypillä {name} ei ole vielä mittoja: uudet osat saavat koon {size}",
+ "ribbon.types.gone": "Tyyppiä {name} ei enää ole projektissa: työkalu käyttää nyt tyyppiä {other}"
 }

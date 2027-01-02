@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Скриптів ще немає",
  "view_cmds.scripts.empty_hint": "Скрипт — це файл змін (JSON-обгортка). Додайте його кнопкою «Додати скрипт»; він буде скопійований до цієї папки.",
  "view_cmds.scripts.pick": "Оберіть скрипт у списку",
- "view_cmds.scripts.blocked": "Цей скрипт не можна прочитати",
+ "view_cmds.scripts.blocked": "Цей скрипт не можна прочитати. Виберіть інший скрипт.",
  "view_cmds.scripts.unreadable": "Скрипт не прочитано: {e}",
  "view_cmds.scripts.group": "{title}: операцій — {n}",
  "view_cmds.scripts.counts": "створює {new}, змінює {changed}, видаляє {deleted}",

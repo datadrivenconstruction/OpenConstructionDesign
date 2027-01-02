@@ -41,6 +41,33 @@ pub fn sun_dir(azimuth: f64, altitude: f64) -> Vec3 {
     Vec3::new(az.sin() * alt.cos(), az.cos() * alt.cos(), alt.sin())
 }
 
+/// A sun given by the compass (place and time, direction, sky preset) turned into the plan's
+/// axes by the project's true north. Not for the studio light.
+pub fn turn_sun(mut u: FrameUniforms, north_deg: f64) -> FrameUniforms {
+    let [x, y, ..] = u.light_dir;
+    let (x, y) = ddc_model::true_north::plan_dir(north_deg, (f64::from(x), f64::from(y)));
+    (u.light_dir[0], u.light_dir[1]) = (x as f32, y as f32);
+    u
+}
+
+/// Towards the sun (east, north, up) at a place by its clock.
+pub fn place_sun(lat: f64, lon: f64, date: &str, hour: f64, tz: f64, dst: bool) -> Vec3 {
+    let day = u32::from(day_of_year(date).unwrap_or(172));
+    let year = date.get(..4).and_then(|y| y.parse().ok()).unwrap_or(ddc_io::site::sun::REF_YEAR);
+    let d = ddc_io::site::sun::sun_at_place(lat, lon, year, day, hour, tz, dst).dir();
+    Vec3::new(d[0] as f32, d[1] as f32, d[2] as f32)
+}
+
+/// The settings with the ground counted as the scene is, from the level it was built at.
+pub fn over_level(r: &ViewRender, elevation: f64) -> std::borrow::Cow<'_, ViewRender> {
+    match r.ground {
+        Ground::Height(z) if elevation != 0.0 => {
+            std::borrow::Cow::Owned(ViewRender { ground: Ground::Height(z - elevation), ..r.clone() })
+        }
+        _ => std::borrow::Cow::Borrowed(r),
+    }
+}
+
 /// The frame of the realistic style with the settings `r`; `sky` is the one of the view bar.
 /// The default settings give the frame as it was.
 pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameUniforms {
@@ -48,10 +75,7 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
     let own_sun = r.sun != SunSetting::Sky;
     let mut u = match &r.sun {
         SunSetting::Sky => u,
-        SunSetting::Place { lat, date, hour, .. } => {
-            let day = day_of_year(date).unwrap_or(172);
-            u.with_sun(ddc_render::sun::SunAt { latitude: *lat as f32, day, hour: *hour as f32 })
-        }
+        SunSetting::Place { lat, lon, date, hour, tz, dst } => u.with_sun_dir(place_sun(*lat, *lon, date, *hour, *tz, *dst)),
         SunSetting::Angle { azimuth, altitude } => u.with_sun_dir(sun_dir(*azimuth, *altitude)),
     };
     if own_sun || r.turbidity.is_some() || r.shadow_softness != d.shadow_softness {
@@ -176,9 +200,49 @@ pub fn set_lens(cam: &mut OrbitCamera, r: &ViewRender) {
     }
 }
 
+/// [`set_lens`] after a settings change: a focal length taken back (0, reset, undo) gives the
+/// view its own angle again, unless a saved view has set another one since.
+pub fn lens_changed(cam: &mut OrbitCamera, was: Option<f64>, r: &ViewRender) {
+    match was {
+        Some(mm) if r.focal_mm.is_none() => {
+            if (cam.fov_y - fov_of(mm)).abs() < 1e-5 {
+                cam.fov_y = OrbitCamera::default().fov_y;
+            }
+        }
+        _ => set_lens(cam, r),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_compass_sun_follows_the_true_north_of_the_project() {
+        let r = ViewRender { sun: SunSetting::Angle { azimuth: 90.0, altitude: 0.0 }, ..ViewRender::default() };
+        let u = apply(FrameUniforms::new(&OrbitCamera::default(), 1.0, None), &r, None);
+        // true north a quarter turn counter-clockwise from the plan's +y: east is the plan's +y
+        let t = turn_sun(u, 90.0);
+        assert!(t.light_dir[0].abs() < 1e-5 && t.light_dir[1] < -0.999, "{:?}", t.light_dir);
+        assert_eq!(turn_sun(u, 0.0).light_dir, u.light_dir);
+    }
+
+    /// The picture's sun and the sun of the shadow-hours analysis point the same way.
+    #[test]
+    fn the_shown_sun_is_the_sun_of_the_shadow_analysis() {
+        let (azimuth, altitude) = (135.0_f64, 30.0_f64);
+        let (az, alt) = (azimuth.to_radians(), altitude.to_radians());
+        let map = [az.sin() * alt.cos(), az.cos() * alt.cos(), alt.sin()];
+        let r = ViewRender { sun: SunSetting::Angle { azimuth, altitude }, ..ViewRender::default() };
+        for north in [0.0, 90.0, -30.0] {
+            let u = apply(FrameUniforms::new(&OrbitCamera::default(), 1.0, None), &r, None);
+            let shown = turn_sun(u, north).light_dir;
+            let want = ddc_io::site::sun::to_project(map, north);
+            for k in 0..3 {
+                assert!((f64::from(-shown[k]) - want[k]).abs() < 1e-5, "north {north}: {shown:?} against {want:?}");
+            }
+        }
+    }
 
     #[test]
     fn dates_and_directions() {
@@ -265,11 +329,39 @@ mod tests {
         assert!(parse_words(&ViewRender::default(), "ground=sea").is_err());
     }
 
+    /// Working on another level does not lift the ground with it.
+    #[test]
+    fn the_ground_stays_at_its_height_on_every_level() {
+        let r = parse_words(&ViewRender::default(), "ground=-1.5").unwrap();
+        let u = FrameUniforms::new(&OrbitCamera::default(), 1.0, None);
+        let z = |level: f64| apply(u, &over_level(&r, level), None).view;
+        assert_eq!(z(0.0), u.with_ground_at(-1.5).view);
+        assert_eq!(z(3.0), u.with_ground_at(-4.5).view);
+        let auto = ViewRender::default();
+        assert_eq!(*over_level(&auto, 3.0), auto);
+    }
+
     #[test]
     fn words_set_the_settings() {
         let r = parse_words(&ViewRender::default(), "ev=1 curve=aces sun=270/8 dof=6/2 vertical=on").unwrap();
         assert_eq!((r.ev, r.curve.as_str(), r.vertical_correction, r.dof), (1.0, "aces", true, Some((6.0, 2.0))));
         assert_eq!(parse_words(&r, "reset").unwrap(), ViewRender::default());
         assert!(parse_words(&r, "glow=2").is_err());
+    }
+}
+
+#[cfg(test)]
+mod lens_tests {
+    use super::*;
+
+    #[test]
+    fn a_focal_length_taken_back_gives_the_usual_angle_again() {
+        let mut cam = OrbitCamera::default();
+        let usual = cam.fov_y;
+        let wide = ViewRender { focal_mm: Some(18.0), ..ViewRender::default() };
+        lens_changed(&mut cam, None, &wide);
+        assert!(cam.fov_y > usual);
+        lens_changed(&mut cam, wide.focal_mm, &ViewRender::default());
+        assert_eq!(cam.fov_y, usual);
     }
 }

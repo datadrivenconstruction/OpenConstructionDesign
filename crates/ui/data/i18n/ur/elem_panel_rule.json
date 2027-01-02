@@ -1,5 +1,6 @@
 {
  "elem.panel_select_wall": "دیوار منتخب کریں",
  "cmd.elem.panel_select_wall": "دیوار منتخب کریں",
+ "cmd.elem.show_subject": "دکھائیں",
  "elem.left_in_place": "اپنی جگہ چھوڑا: {kinds}۔ پینل اپنی دیوار سے وابستہ ہوتا ہے؛ ماس اور تشریحات خود حذف ہو جاتی ہیں۔"
 }

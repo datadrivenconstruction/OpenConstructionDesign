@@ -18,7 +18,7 @@
  "joint.note.cases": "Casos de carga sem coeficientes: ainda não há combinação de estado limite.",
  "joint.note.suspect": "O cálculo do pórtico é duvidoso: verifique cargas e apoios.",
  "joint.note.welds": "As soldas não são verificadas.",
- "joint.note.unmet": "Estes parafusos ou soldas não suportam o momento nesta disposição.",
+ "joint.note.unmet": "Estes parafusos ou soldas não suportam o momento nesta disposição. Altere os parafusos, as soldas ou a disposição.",
  "joint.basis": "Preliminar, não é uma verificação de projeto. Distribuição elástica por parafusos e solda; flexão da chapa, efeito de alavanca e rotura de bloco não são verificados. Compare EN 1993-1-8, 3.6.1, 3.12 e 4.5.3.3. Um engenheiro qualificado verifica a ligação.",
  "joint.err.kind": "Este tipo de ligação ainda não tem verificação de resistência.",
  "joint.err.no_loads": "Não há cargas: adicione primeiro um caso de carga.",

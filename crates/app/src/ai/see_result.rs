@@ -209,7 +209,7 @@ fn look_on(c: &mut Core, can_see: bool, last: bool, before: Option<&Marks>, ctl:
         } else {
             Target::All
         };
-        let req = Render3d { target, yaw: Some(215.0), pitch: Some(30.0), ortho: false, max_px: SEEN_PX };
+        let req = Render3d { target, yaw: Some(215.0), pitch: Some(30.0), ortho: false, max_px: SEEN_PX, picture: None };
         render_off::view3d(&c.ed, c.view.units, &req)
             .map(|r| r.out.image)
             .map_err(|e| format!("no offscreen render: {}", fmt::text(&e)))
@@ -340,6 +340,9 @@ mod tests {
     #[test]
     fn a_stop_during_the_look_ends_the_look_and_keeps_the_step() {
         let fx = crate::geom_props::tests::fixture();
+        // the first call fills the form caches: only a warmed one counts like those that follow
+        let o = PureRun::of_editor(&fx.ed, "see_result_warm").call("create_elements", &walls());
+        assert!(!o.is_error, "{}", o.text);
         let mut whole = PureRun::of_editor(&fx.ed, "see_result_whole");
         let c0 = cancel::checks();
         let o = whole.call("create_elements", &walls());

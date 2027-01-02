@@ -6,9 +6,10 @@
  "level.err_edit": "Razina nije promijenjena: {e}",
  "level.edited": "Razina \"{name}\" promijenjena",
  "level.edited_stale": "Razina \"{name}\" promijenjena, pogled nije osvježen: {e}",
- "level.last": "Posljednja razina ne može se obrisati",
+ "level.last": "Posljednja razina ne može se obrisati. Najprije dodajte još jednu razinu.",
  "level.deleted": "Razina obrisana",
  "level.not_empty": "Razina nije prazna: prvo obrišite njezine elemente",
  "level.err_delete": "Razina nije obrisana: {e}",
- "level.left_behind": "Nije prilagođeno novoj visini etaže: {list}"
+ "level.left_behind": "Nije prilagođeno novoj visini etaže: {list}",
+ "level.inserted": "Umetnuta etaža „{name}”; etaže podignute za {h}: {n}"
 }

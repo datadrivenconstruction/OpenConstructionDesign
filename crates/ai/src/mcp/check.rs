@@ -36,7 +36,8 @@ pub fn local_token() -> Option<Secret> {
     }
 }
 
-const KEY_NAME: &str = "ddc mcp check";
+/// The client name of the check itself: never counted as a client that connected.
+pub const KEY_NAME: &str = "ddc mcp check";
 const PROTOCOL: &str = "2025-06-18";
 const MAX_BODY: u64 = crate::limits::MCP_REPLY.n();
 /// A list longer than this costs an agent real context: the report names the short list.
@@ -326,7 +327,7 @@ pub fn run(port: u16, token: Option<&Secret>, wait: Duration) -> Report {
         Got::Reply { status: 200, body, .. } => {
             let text = body["result"]["content"][0]["text"].as_str().unwrap_or("");
             let refused = body["result"]["isError"].as_bool().unwrap_or(false);
-            if refused && text.contains("editor_not_taking_calls") {
+            if refused && ["editor_not_taking_calls", "editor_running_long_operation"].iter().any(|r| text.contains(r)) {
                 r.step("editor", false, t, "the editor window did not take the call");
                 return r.end(Verdict::EditorNotTaking, not_taking, tools, bytes);
             }

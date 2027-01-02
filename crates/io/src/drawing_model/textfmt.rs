@@ -117,6 +117,7 @@ fn mtext_content(t: &UText) -> String {
     } else {
         t.text.clone()
     };
+    let src = crate::dxf::caret_escape(&src);
     let mut out = String::with_capacity(src.len() + 8);
     let mut it = src.chars().peekable();
     while let Some(ch) = it.next() {
@@ -204,6 +205,15 @@ mod tests {
         let mut c = Common::on_layer("A-TEXT");
         c.extra = pairs.iter().map(|(k, v)| Pair::new(*k, *v)).collect();
         c
+    }
+
+    #[test]
+    fn a_caret_of_the_text_itself_reads_back() {
+        let text = |s: &str| Entity::Text(Text { common: Common::on_layer("0"), pos: [0.0; 3], height: 200.0, text: s.into(), rotation: 0.0, style: None });
+        let u = Underlay::from_dxf(&doc_of(text("x^ J")), UNIT);
+        assert_eq!(u.texts[0].text, "x^J");
+        let again = to_dxf(&u, &Placement::file(UNIT)).0;
+        assert_eq!(Underlay::from_dxf(&again, UNIT).texts[0].text, "x^J");
     }
 
     fn doc_of(e: Entity) -> DxfDocument {

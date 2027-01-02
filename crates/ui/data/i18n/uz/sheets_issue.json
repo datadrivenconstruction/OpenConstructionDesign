@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda asosiy yozuv uni yopib turadi. Ramkaga sigʻadi: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda asosiy yozuv uni yopib turadi. Roʻyxatdagi hech bir masshtab yoki qogʻozga sigʻmaydi",
  "sheets.paper.warn_heavy": "\"{title}\": model bitta ko‘rinish uchun juda katta; chizilmagan yoki orqasidagini yashirmaydigan obyektlar: {n}",
+ "sheets.paper.warn_simpler": "\"{title}\": model juda katta; soddalashtirib chizilgan komponentlar: {n}",
  "sheets.paper.warn_revisions": "Ko'rsatilmagan eski reviziyalar: {n}",
  "sheets.print.hint": "Maydonlar: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang",
  "sheets.redline.few": "Bu belgilashga ko'proq nuqta kerak",
  "sheets.redline.hint": "Belgilash: varaqda nuqtalarni bosing, Enter yoki ikki marta bosish joylashtiradi, Esc bekor qiladi",
- "sheets.redline.need_text": "Avval muammolar oynasida belgilash matnini kiriting"
+ "sheets.redline.need_text": "Avval muammolar oynasida belgilash matnini kiriting",
+ "sheets.paper.warn_overlap": "«{title}»: ko'rinishlar bir-birining ustiga chizilgan"
 }

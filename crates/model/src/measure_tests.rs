@@ -787,3 +787,20 @@ fn a_dimension_point_does_not_follow_elements() {
     assert!(!pinned(Anchor::Point([0.0; 3])).follows());
     assert!(pinned(face(1, 1)).follows());
 }
+
+#[test]
+fn a_measurement_does_not_move_onto_the_wall_that_took_the_number() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let w = walls(&m, lv);
+    let s = spec(MeasureKind::Clear, lv, &[face(w[1], 1), face(w[3], 1)], &m);
+    let id = m.add_measure(&s).unwrap();
+    let t: i64 = m.sql().query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    m.delete_wall(w[3]).unwrap();
+    let far = crate::WallSpec { a: (10.0, 0.0), b: (10.0, 4.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    assert_eq!(m.add_wall(&far).unwrap(), w[3], "the number is given out again");
+    let now = m.measure_value(id).unwrap();
+    assert!(!matches!(now, Value::Ok(_)), "{now:?}");
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert!(matches!(m.measure_value(id).unwrap(), Value::Ok(_)));
+}

@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI এজেন্ট অ্যাক্সেস",
+ "cmd.ai.mcp_settings": "AI এজেন্ট সংযুক্ত করুন",
  "mcp.bar.agent": "AI এজেন্ট {name} · {n}টি ব্যাচ",
  "mcp.bar.auto": "ড্রাফটে জিজ্ঞাসা ছাড়া প্রয়োগ",
  "mcp.bar.confirm": "ড্রাফটেও জিজ্ঞাসা করুন",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "বন্ধ",
  "mcp.set.state_on": "{addr}-এ শুনছে",
  "mcp.set.state_starting": "শুরু হচ্ছে",
- "mcp.set.title": "AI এজেন্ট অ্যাক্সেস",
+ "mcp.set.title": "AI এজেন্ট সংযুক্ত করুন",
  "mcp.set.token": "টোকেন",
  "mcp.set.token_off": "টোকেন পেতে চালু করুন",
  "mcp.set.status": "অবস্থা",
  "mcp.set.access": "অ্যাক্সেস",
  "mcp.set.config": "কনফিগ",
- "mcp.set.policy": "প্রয়োগ"
+ "mcp.set.policy": "প্রয়োগ",
+ "start.connect_sub": "আপনার AI এজেন্টকে এই মডেলে খসড়া করতে দিন"
 }

@@ -109,6 +109,9 @@ pub struct AreaReport {
     pub total: f64,
 }
 
+/// Class of a space with no floor: a courtyard or a void.
+pub(crate) const OPEN: &str = "open";
+
 struct Rules {
     classes: BTreeMap<String, (Vec<String>, Vec<String>)>,
     external: Vec<String>,
@@ -168,10 +171,21 @@ pub(crate) fn class_by_words(name: &str) -> String {
     let n = name.to_lowercase();
     // spaces outside the walls first: "Living room balcony" is a balcony
     let by_word = |c: &String| r.classes[c].1.iter().any(|w| n.contains(w.as_str()));
+    // these take a room out of the areas: only the word itself, alone or with a number or letter
+    let only = |w: &str| {
+        n.trim().strip_prefix(w).is_some_and(|rest| {
+            let mark = rest.trim_matches(|c: char| !c.is_alphanumeric());
+            !rest.starts_with(char::is_alphanumeric)
+                && (mark.chars().count() <= 1 || mark.chars().all(|c| c.is_ascii_digit()))
+        })
+    };
+    if r.classes.get(OPEN).is_some_and(|(_, words)| words.iter().any(|w| only(w))) {
+        return OPEN.to_string();
+    }
     r.external
         .iter()
         .find(|c| by_word(*c))
-        .or_else(|| r.classes.keys().find(|c| by_word(*c)))
+        .or_else(|| r.classes.keys().find(|c| *c != OPEN && by_word(*c)))
         .cloned()
         .unwrap_or_else(|| r.other.clone())
 }
@@ -213,7 +227,7 @@ impl Model {
     /// Outer outlines of the walls of a storey, openings bridged: one ring per separate building.
     pub fn storey_outlines(&self, level: i64) -> Result<Vec<Vec<(f64, f64)>>, Error> {
         let z: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))?;
-        let polys = crate::walls::room_wall_polys(&self.db, level, z)?;
+        let polys = crate::walls::own_wall_polys(&self.db, level, z)?;
         let a = ddc_geom::rooms::arrange(&polys, Tol::default());
         Ok(outermost(&a.outlines).into_iter().map(|o| o.iter().map(|p| (p.x, p.y)).collect()).collect())
     }
@@ -221,7 +235,7 @@ impl Model {
     /// The walls of a storey from above, one ring each, openings bridged.
     pub fn wall_shapes(&self, level: i64) -> Result<Vec<Vec<(f64, f64)>>, Error> {
         let z: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))?;
-        let polys = crate::walls::room_wall_polys(&self.db, level, z)?;
+        let polys = crate::walls::own_wall_polys(&self.db, level, z)?;
         Ok(polys.iter().map(|o| o.iter().map(|p| (p.x, p.y)).collect()).collect())
     }
 }
@@ -239,23 +253,84 @@ fn outermost(all: &[Vec<V2>]) -> Vec<&Vec<V2>> {
         .collect()
 }
 
+/// The courtyards and voids of a storey: (room, outline, area). A DIN 277 category given by hand
+/// makes the room a floor again.
+pub(crate) fn open_rooms(m: &Model, level: i64) -> Result<Vec<(i64, Vec<V2>, f64)>, Error> {
+    let mut st = m.db.prepare_cached(
+        "SELECT r.id, r.name, q.area, q.rings FROM room r JOIN room_qty q ON q.room=r.id WHERE r.level=?1 ORDER BY r.id",
+    )?;
+    let rows: Vec<(i64, String, f64, Option<String>)> = st
+        .query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    let off = m.not_counted()?;
+    let mut out = vec![];
+    for (id, name, area, rings) in rows {
+        if class_by_words(&name) != OPEN || crate::left_out(&off, "room", id) || m.area_category(id)?.is_some() {
+            continue;
+        }
+        let ring = crate::din277::parse_rings(rings.as_deref()).into_iter().next();
+        if let Some(ring) = ring {
+            out.push((id, ring.into_iter().map(|p| ddc_geom::v2(p.0, p.1)).collect(), area));
+        }
+    }
+    Ok(out)
+}
+
+/// A room that is in no area, for the list every area table and card shows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NotCounted {
+    pub room: i64,
+    pub level: i64,
+    pub level_name: String,
+    pub number: String,
+    pub name: String,
+    pub area: f64,
+}
+
+impl Model {
+    /// The courtyards and voids that are left out of the areas, storey by storey.
+    pub fn rooms_not_counted(&self) -> Result<Vec<NotCounted>, Error> {
+        let mut out = vec![];
+        for (level, level_name, _) in self.level_list()? {
+            for (room, _, area) in open_rooms(self, level)? {
+                let (number, name) = self.db.query_row("SELECT number, name FROM room WHERE id=?1", [room], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })?;
+                out.push(NotCounted { room, level, level_name: level_name.clone(), number, name, area });
+            }
+        }
+        Ok(out)
+    }
+}
+
 /// Footprint of the storey: (gross, gross_internal), None without a closed outline.
 pub(crate) fn footprint(m: &Model, level: i64, elevation: f64) -> Result<Option<(f64, f64)>, Error> {
     const ON: f64 = 1e-3;
-    let polys = crate::walls::room_wall_polys(&m.db, level, elevation)?;
+    // a wall of another level closes rooms here, but the floor area is that of its own storey
+    let polys = crate::walls::own_wall_polys(&m.db, level, elevation)?;
     let a = ddc_geom::rooms::arrange(&polys, Tol::default());
     let outer = outermost(&a.outlines);
     if outer.is_empty() {
         return Ok(None);
     }
-    let gross: f64 = outer.iter().map(|o| signed_area(o).abs()).sum();
-    // a wall stands on the outline when one of its edges lies on it
+    // courtyards and voids inside the outline are no floor
+    let open: Vec<(Vec<V2>, f64)> = open_rooms(m, level)?
+        .into_iter()
+        .filter(|(_, r, _)| {
+            let p = ddc_geom::rooms::interior_point(&[r.as_slice()]);
+            p.is_some_and(|p| outer.iter().any(|o| ddc_geom::predicates::point_in_ring(p, o) > 0))
+        })
+        .map(|(_, r, a)| (r, a))
+        .collect();
+    let gross: f64 = outer.iter().map(|o| signed_area(o).abs()).sum::<f64>() - open.iter().map(|o| o.1).sum::<f64>();
+    let faces: Vec<&[V2]> = outer.iter().map(|o| o.as_slice()).chain(open.iter().map(|o| o.0.as_slice())).collect();
+    // a wall stands on the outline, or on a courtyard, when one of its edges lies on it
     let wall: f64 = polys
         .iter()
         .filter(|p| {
             (0..p.len()).any(|i| {
                 let (s, e) = (p[i], p[(i + 1) % p.len()]);
-                outer
+                faces
                     .iter()
                     .any(|o| dist_to_ring(s, o) < ON && dist_to_ring(e, o) < ON)
             })
@@ -312,7 +387,10 @@ impl Model {
                 total: 0.0,
             };
             let mut uses: BTreeMap<String, UseArea> = BTreeMap::new();
-            for (id, number, rname, net) in rows.into_iter().filter(|r| !crate::left_out(&off, "room", r.0)) {
+            let open: Vec<i64> = open_rooms(self, level)?.into_iter().map(|o| o.0).collect();
+            for (id, number, rname, net) in
+                rows.into_iter().filter(|r| !crate::left_out(&off, "room", r.0) && !open.contains(&r.0))
+            {
                 let p = match (&purpose, self.param_value_of_def(&purpose, id)?) {
                     (Some(_), Some(PVal::Text(t))) => Some(t),
                     _ => None,

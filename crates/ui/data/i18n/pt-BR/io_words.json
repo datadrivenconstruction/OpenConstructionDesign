@@ -4,12 +4,14 @@
  "io.w.door": "Porta",
  "io.w.window": "Janela",
  "io.w.weights_unit": "Os pesos podem estar na unidade do arquivo: importe-o novamente",
+ "io.w.ifcImpOlderVersion": "Este projeto vem de uma versão mais antiga, por isso não se sabe qual lado alterou estas zonas e circuitos ({n}). Os seus são mantidos até você decidir.",
  "io.w.room": "Ambiente",
  "io.w.xl_read_only": "Somente leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas.",
  "io.w.fixed_point": "ponto fixo",
  "io.w.ifcImpStoreysFlat": "pisos: os posicionamentos são planos, níveis obtidos do atributo Elevation",
  "io.w.ifcLoadsAdded": "o arquivo foi gravado a partir deste projeto ou de uma cópia dele; estes não foram encontrados aqui e são adicionados: {list}",
  "io.w.ifcImpByHeight": "{n} {class}: em nenhum pavimento do arquivo, colocados em um pavimento pela altura",
+ "io.w.ifcImpKeptStraight": "{n} paredes mantidas retas: têm nichos ou furos no contorno e não podem ser curvadas ({list})",
  "io.w.ifcImpOpenJoints": "{n} locais: trechos de tubulação ou duto se encontram sem conexão no arquivo, mantidos como trechos separados com uma junta aberta e sem adicionar cotovelo (para unir dois, limpe a propriedade {property} deles)",
  "io.w.ifcImpStatusIn": "status {status} no arquivo",
  "io.w.ifcImpBuiltIn": "construído em {phase} segundo o arquivo",
@@ -20,6 +22,10 @@
  "io.w.ifcImpAdded": "{n} elementos novos do arquivo foram adicionados",
  "io.w.ifcImpRemoved": "{n} elementos que o arquivo não contém mais foram removidos",
  "io.w.ifcImpOwnAgain": "{n} elementos deste arquivo foram exportados deste projeto e agora estão em duplicidade: o arquivo não tem vínculo com eles. Desfaça a importação ou exclua um dos dois conjuntos",
+ "io.w.ifcImpNorthNotTaken": "O arquivo indica o norte geográfico a {deg} graus da direção para cima da planta; o projeto mantém o próprio norte",
  "io.w.ifcImpKeptHere": "{n} valores permanecem como estão aqui; o arquivo indica outros: {list}",
- "io.w.u_typical": "Contém valores típicos, verifique: {materials}"
+ "io.w.u_typical": "Contém valores típicos, verifique: {materials}",
+ "io.w.ifcImpSurveyOff": "O ponto topográfico {name} do arquivo não foi importado: a georreferência do projeto o coloca a {dist} m do lugar indicado no arquivo",
+ "io.w.ifcImpSurveyOwn": "O ponto topográfico {name} do arquivo não foi importado: o projeto tem seus próprios pontos topográficos",
+ "io.w.ifcImpSurveyNoSystem": "O ponto topográfico {name} do arquivo não foi importado: nenhum sistema de coordenadas está indicado"
 }

@@ -1628,6 +1628,15 @@ fn a_group_head_counts_only_the_kind_it_is_named_after() {
     assert!(!has_text(&o, &head(5)), "{:?}", o.texts);
 }
 
+/// A stopped or failed turn says that its draft is not in the model.
+#[test]
+fn a_stopped_turn_says_what_is_in_the_model() {
+    let ed = Editor::new_in_memory().unwrap();
+    let p = plan(&ed, 2, false, false);
+    assert_eq!(chat::standing_key(Some(p.as_ref())), "ai.status.tip.draft");
+    assert_eq!(chat::standing_key(None), "ai.state.idle.hint");
+}
+
 fn owned(p: Arc<PlanView>) -> PlanView {
     Arc::try_unwrap(p).ok().expect("one owner")
 }

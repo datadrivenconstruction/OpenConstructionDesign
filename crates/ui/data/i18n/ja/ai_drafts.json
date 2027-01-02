@@ -7,7 +7,7 @@
  "ai.kept.merge_opened": "保存された下書きをマージウィンドウで開きました。そこで確認し、1つの元に戻す操作として適用してください。",
  "ai.kept.discarded": "保存された下書きをプロジェクト横の _archive フォルダーへ移動しました。",
  "ai.kept.stopped": "そのターンは{what}で止まりました。",
- "ai.kept.not_applied": "プロジェクトを閉じる前に適用されませんでした。",
+ "ai.kept.not_applied": "プロジェクトを閉じる前に適用されませんでした。もう一度質問してください。",
  "ai.kept.title": "以前のセッションの下書きがプロジェクトと共に保存されています: 項目 {items}、変更 {elements}。{why}",
  "ai.kept.request": "依頼: {text}",
  "ai.kept.apply": "確認して適用",

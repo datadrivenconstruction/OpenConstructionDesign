@@ -1,0 +1,25 @@
+# Cut plane below the sills, above the doors, and a deep view: working plan and sheet.
+size 1800x1300
+scale 1
+sample-demo house
+mode select
+quiet
+fit
+frames 6
+drawing-set basic
+wait 3
+ai-tool set_view_props {"title":"x","view":"level:1","cut":0.5}
+frames 8
+shot cut_low.png
+set-pdf range_low-{lang}.pdf
+ai-tool set_view_props {"title":"x","view":"level:1","cut":2.6}
+frames 8
+shot cut_high.png
+set-pdf range_high-{lang}.pdf
+ai-tool set_view_props {"title":"x","view":"level:1","cut":1.2}
+frames 8
+shot cut_mid.png
+set-pdf range_mid-{lang}.pdf
+run view.range
+frames 6
+shot window.png

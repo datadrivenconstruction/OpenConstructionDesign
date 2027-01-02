@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Bu argument tekislikka bog‘lanmagan: ajratadigan narsa yo‘q.",
+ "fe.ref.unresolved": "{name} tekisligining o‘rni noma’lum: avval oilani tuzating. Hech narsa o‘zgartirilmadi.",
  "cmd.mgr.family_editor": "Oila muharriri",
  "cmd.mgr.family_new": "Yangi oila",
  "cmd.mgr.family_flex": "Flex oila",

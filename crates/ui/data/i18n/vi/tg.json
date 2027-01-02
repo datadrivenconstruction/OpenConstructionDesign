@@ -3,7 +3,7 @@
  "cmd.ann.number": "Đánh số",
  "hint.distribute.pick": "Phân bố: chọn cửa đi hoặc cửa sổ · Esc — thoát",
  "hint.distribute.set": "Phân bố: nhập số lượng, Enter — áp dụng · Space — bằng nhau/theo bước · Esc — lỗ mở khác",
- "hint.tag.first": "Nhãn: nhấn vào cửa đi, cửa sổ, tường hoặc phòng · kéo nhãn · Delete — xóa · Esc — thoát",
+ "hint.tag.first": "Nhãn: nhấn vào cửa đi, cửa sổ, tường, đồ nội thất hoặc phòng · kéo nhãn · Delete — xóa · Esc — thoát",
  "hint.number.first": "Đánh số: nhấn vào các phần tử theo thứ tự, số sẽ tăng dần · Esc — thoát",
  "dt.equal": "Bằng nhau",
  "dt.step": "Bước",

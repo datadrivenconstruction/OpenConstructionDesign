@@ -28,7 +28,7 @@ stdio  The editor's MCP server for an AI client that starts a program and speaks
        is closed, and then offers one tool, connection_status, that says what is wrong. The tools
        of the editor appear when it runs. A second tool, open_project_file, takes a path and serves
        the whole list on that file without the editor. --core lists ten tools, --compact the core tools and
-       find_tools, describe_tool, use_tool.
+       find_tools, describe_tool, read_tool, use_tool.
        With --project or --out no editor is needed: the same tools work on a copy of the project
        (--out alone: a new empty one). The handshake is answered at once, and changes are saved by
        themselves to --out (default <project>-agent.ddc beside the project). An existing file is

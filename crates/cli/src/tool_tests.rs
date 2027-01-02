@@ -207,3 +207,10 @@ fn a_run_with_out_that_saved_nothing_says_that_no_file_was_written() {
     assert!(text.contains("nothing was written to"), "{text}");
 }
 
+
+#[test]
+fn the_version_tools_say_what_a_command_line_does_instead() {
+    for n in ["list_versions", "compare_versions", "save_version"] {
+        assert!(why_not_here(n).contains("--out"), "{n}: {}", why_not_here(n));
+    }
+}

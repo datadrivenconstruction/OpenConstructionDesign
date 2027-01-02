@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Korjattiin {fixed}/{found} risteämää yhdellä kertaa",
  "clash_list.fix_all_hint": "Valittu korjaus jokaiselle saman järjestelmän risteämälle saman elementtityypin läpi; näet määrän ensin, ja yksi kumoaminen palauttaa kaiken",
  "clash_list.fix_all_none": "Tässä ryhmässä ei ole korjattavaa",
- "clash_list.fix_all_preview": "{fixable}/{found} risteämää voidaan korjata, {skipped} jää"
+ "clash_list.fix_all_preview": "{fixable}/{found} risteämää voidaan korjata, {skipped} jää",
+  "clash_list.show_way": "Näytä kiertotie",
+  "clash_list.way_shown": "Kiertotie on piirretty; mitään ei ole vielä muutettu."
 }

@@ -7,5 +7,15 @@
  "sheets.dup.none": "Otevřete list, který chcete duplikovat",
  "sheets.dup.copy": "kopie",
  "cmd.view.sheet_duplicate.short": "Duplikovat s pohledy",
- "cmd.view.sheet_duplicate_title.short": "Duplikovat razítko"
+ "cmd.view.sheet_duplicate_title.short": "Duplikovat razítko",
+ "sheets.move.to": "Přesunout na list",
+ "sheets.move.done": "Přesunuto na list {number}",
+ "sheets.overlap": "List {number}: není volné místo, překrývá to, co na něm je",
+ "sheets.split.sheets": "Přesunout na nové listy",
+ "sheets.rev.also": "Další listy s touto revizí, které se také přejmenují: {n}",
+ "sheets.rev.renamed": "Revize přejmenována na {n} listech. Pokud už byla odeslána, vraťte změnu zpět.",
+ "sheets.rev.left": "Beze změny, následuje tam pozdější revize: {sheets}.",
+ "sheets.rev.shared": "Obláček v pohledu sdíleném s {sheets} si ponechá značku: ten výkres pod ní má vlastní revizi.",
+ "sheets.print.markups": "Otevřené připomínky",
+ "sheets.print.levels_missing": "Na žádném výkresu není půdorys: {levels}"
 }

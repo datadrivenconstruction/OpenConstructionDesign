@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Förbereder en regeländring",
  "ai.tool.set_value_source": "Anger källan för ett värde",
  "ai.tool.set_view_crop": "Anger vyns beskärning",
+ "ai.tool.list_hidden": "Tittar på vad vyn döljer",
+ "ai.tool.set_view_hidden": "Döljer element i en vy",
  "ai.tool.set_view_visibility": "Anger vyns synlighet",
  "ai.tool.site_context": "Granskar platskontexten",
  "ai.tool.size_foundations": "Dimensionerar fundamenten",

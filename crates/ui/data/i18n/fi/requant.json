@@ -18,5 +18,7 @@
  "requant.recalc": "Laske uudelleen",
  "requant.moved": "Siirtyneet elementit: {n}",
  "requant.old.curtain": "Verhoseinät näyttävät jo uudet luvut; “Laske uudelleen” näyttää, mikä muuttui.",
+ "requant.old.steel": "Teräsosat näyttävät jo profiilitaulukoiden mukaiset painot.",
+ "requant.old.steel_kept": "Teräksen painoja ei laskettu uudelleen, ja ne ovat edelleen vanhemman version painoja.",
  "requant.totals": "Summat ennen ja jälkeen"
 }

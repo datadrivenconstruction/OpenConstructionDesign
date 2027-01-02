@@ -5,7 +5,7 @@
  "cmdl.hint": "Buyruq yoki qisqartma (WA, DO, MV, RO, ?), nuqta #x;y, @dx;dy, d<burchak. Ctrl+J: AI yordamchisiga so'rang",
  "cmdl.hint_ai": "Model haqida so'rang yoki o'zgartirish so'rang. Ctrl+J: buyruqlarga qaytish",
  "cmdl.sent": "AI yordamchisiga yuborildi",
- "cmdl.failed": "Bu yerda “{text}” ni bajarib bo'lmadi",
+ "cmdl.failed": "Bu yerda “{text}” ni bajarib bo'lmadi. Bu buyruqni joriy ko‘rinishda yoki tanlovda ishlatib bo‘lmaydi.",
  "cmdl.no_tool": "Avval chizish buyrug'ini boshlang, so'ng uning nuqtalarini kiriting",
  "cmdl.unknown": "“{text}” buyrug'i yo'q. Ctrl+J uni AI yordamchisiga yuboradi",
  "cmdl.bad": "“{text}” ni o'qib bo'lmadi: {e}",

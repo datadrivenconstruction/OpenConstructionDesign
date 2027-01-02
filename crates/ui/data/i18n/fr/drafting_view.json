@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Vue de dessin « {name} » supprimée",
  "drafting_view.err": "Vue de dessin : {e}",
  "drafting_view.name_taken": "Une vue de dessin nommée « {name} » existe déjà",
- "drafting_view.name_empty": "Le nom ne peut pas être vide",
+ "drafting_view.name_empty": "Le nom ne peut pas être vide. Saisissez un nom.",
  "drafting_view.stale": "Terminé, mais la vue n'a pas été actualisée : {e}",
  "drafting_view.delete_ask": "Supprimer « {name} » et ses {n} annotations ?",
  "drafting_view.delete_yes": "Supprimer",

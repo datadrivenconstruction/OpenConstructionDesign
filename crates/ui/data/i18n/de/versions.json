@@ -19,7 +19,7 @@
  "versions.confirm.body": "Die Projektdatei wird durch die Version von {time} ersetzt und neu geöffnet. Die aktuelle Datei wird vorher als Version gespeichert; deren Wiederherstellung macht dies rückgängig.",
  "versions.restored": "Version von {time} wiederhergestellt; die vorherige Datei ist als Version gespeichert",
  "versions.restore_failed": "Die Version konnte nicht wiederhergestellt werden: {e}",
- "versions.not_found": "Diese Version ist nicht mehr gespeichert",
+ "versions.not_found": "Diese Version ist nicht mehr gespeichert. Wählen Sie eine andere Version.",
  "versions.list_failed": "Die Versionen konnten nicht gelesen werden: {e}",
  "versions.pair": "{newer} verglichen mit {older}",
  "versions.why.no_file": "Noch keine gespeicherte Datei: Versionen werden ab dem ersten Speichern abgelegt",

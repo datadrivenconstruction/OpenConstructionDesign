@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” terbuka di jendela OpenConstructionDesign lain, sehingga tidak dapat ditulis. Tutup di sana atau pilih nama lain.",
  "project.newer.title": "File dari versi yang lebih baru",
  "project.newer.body": "Proyek ini disimpan oleh versi OpenConstructionDesign yang lebih baru (format {found}, versi ini membaca hingga {supported}). Perbarui program untuk membukanya. File tidak diubah.",
+ "project.newer.page": "File ini disimpan oleh versi yang lebih baru. Muat ulang halaman untuk membukanya. File tidak diubah.",
  "project.damaged.title": "File rusak",
  "project.damaged.body": "Proyek tidak dapat dibaca: {detail}. File tidak diubah.",
  "project.damaged.prev": "Salinan sebelumnya: {name}, disimpan {date}. Dibuka hanya-baca; Simpan akan meminta nama baru.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Hapus versi yang dipilih secara permanen? Dipilih: {n}. Tekan tombol sekali lagi.",
  "project.kept_review.empty": "Tidak ada versi yang disimpan.",
  "project.kept_review.done": "Versi yang dihapus: {n}. Masih ada karena digunakan atau berubah: {left}.",
- "project.values_withdrawn": "Nilai tidak lagi disertakan untuk: {fields}. Harap masukkan nilai Anda di Nilai desain."
+ "project.values_withdrawn": "Nilai tidak lagi disertakan untuk: {fields}. Harap masukkan nilai Anda di Nilai desain.",
+ "project.rooms_not_counted": "Tidak dihitung dalam luas karena namanya: {names}, total {area}. Versi sampai 2.1.5 menghitungnya. Agar sebuah ruang dihitung, tambahkan satu kata pada namanya."
 }

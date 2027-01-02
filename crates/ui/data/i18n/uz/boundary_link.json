@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Surilmadi, ochiqlik yoki chizilgan tepa sig‘masdi: {walls}",
  "boundary_link.follow.columns": "Qavat bilan birga surilgan ustunlar: {n}",
  "boundary_link.follow.columns_kept": "Surilmadi, ustunda balandlik qolmasdi: {columns}",
- "boundary_link.follow.blocked": "{slab} qavati {wall} devoriga ergasha olmaydi: uning konturi yaroqsiz bo‘lib qoladi"
+ "boundary_link.follow.blocked": "{slab} qavati {wall} devoriga ergasha olmaydi: uning konturi yaroqsiz bo‘lib qoladi",
+ "boundary_link.follow.grouped": "Surilmadi, guruh qismi: {items}"
 }

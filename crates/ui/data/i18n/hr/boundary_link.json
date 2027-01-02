@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Nisu pomaknuti, otvor ili nacrtani vrh ne bi stao: {walls}",
  "boundary_link.follow.columns": "Stupovi pomaknuti s podom: {n}",
  "boundary_link.follow.columns_kept": "Nisu pomaknuti, stupu ne bi ostala visina: {columns}",
- "boundary_link.follow.blocked": "Pod {slab} ne može pratiti zid {wall}: njegov bi obris bio neispravan"
+ "boundary_link.follow.blocked": "Pod {slab} ne može pratiti zid {wall}: njegov bi obris bio neispravan",
+ "boundary_link.follow.grouped": "Nije pomaknuto, dio grupe: {items}"
 }

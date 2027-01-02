@@ -4,6 +4,7 @@
 //! live preview on a light sheet and on a dark background, «Choose file…», «Remove», and the
 //! choice to start every new project with the same logo.
 
+use crate::fault::Said as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -247,7 +248,7 @@ pub(super) fn set(app: &mut EditorApp, logo: Option<Logo>) {
         m.set_project_logo(bytes.as_deref()).map(|_| ())
     }));
     if let Err(e) = app.ed.run_op(f) {
-        let msg = app.sh.cat.tf("branding.failed", &[("error", &e.to_string())]);
+        let msg = app.sh.cat.tf("branding.failed", &[("error", &e.in_words())]);
         app.sh.toasts.push(ddc_ui::notify::Level::Warning, msg, None);
         return;
     }
@@ -274,7 +275,7 @@ fn keep_default(app: &mut EditorApp, dir: &Path, png: &[u8]) -> bool {
     let Err(e) = crate::logo_ui::save_default(dir, png) else {
         return true;
     };
-    let msg = app.sh.cat.tf("branding.failed", &[("error", &e.to_string())]);
+    let msg = app.sh.cat.tf("branding.failed", &[("error", &e.in_words())]);
     app.sh.toasts.push(ddc_ui::notify::Level::Warning, msg, None);
     false
 }

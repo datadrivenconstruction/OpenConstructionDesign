@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Строка {row}: нет части чертежа {part}",
  "dwg_layers.err.value": "{part}: не удалось прочитать имя, цвет или толщину",
  "cmd.view.dwg_layers": "Слои DWG…",
- "cmd.view.dwg_layers.desc": "Задаёт имя слоя и толщину линии для каждой части чертежа DWG."
+ "cmd.view.dwg_layers.desc": "Задаёт имя слоя и толщину линии для каждой части чертежа DWG.",
+ "dwg_layers.by_category": "По категориям",
+ "dwg_layers.by_category_note": "Пустое имя оставляет слой части чертежа. Серые заливки здесь сохраняют свой тон.",
+ "dwg_layers.col.category": "Категория",
+ "dwg_layers.band.cut": "{category}, в разрезе",
+ "dwg_layers.band.view": "{category}, в проекции",
+ "dwg_layers.presets": "Готовые таблицы:",
+ "dwg_layers.preset.category": "По категориям",
+ "dwg_layers.preset.weight": "По толщине линий",
+ "dwg_layers.links_left": "Связанные модели не записываются в DWG ни геометрией, ни ссылками: {names}"
 }

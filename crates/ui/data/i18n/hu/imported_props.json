@@ -19,6 +19,6 @@
  "imported_props.done": "{key} beállítva {n} elemen",
  "imported_props.err.name": "A tulajdonságnév üres: nem íródott semmi",
  "imported_props.err.number": "„{text}” nem véges szám: nem íródott semmi",
- "imported_props.err.locked": "Ez az érték itt nem szerkeszthető",
+ "imported_props.err.locked": "Ez az érték itt nem szerkeszthető. A forrásfájlban módosítsa.",
  "imported_props.err.failed": "A tulajdonság nem íródott: {error}"
 }

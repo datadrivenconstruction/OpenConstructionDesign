@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Deleting a level that still holds elements: say how many, then offer to select them or move
 //! them to another level. Nothing is deleted until the user picks a target; move + delete is one undo.
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
 use ddc_model::Model;
 
-use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::status::Severity;
@@ -44,7 +44,10 @@ pub fn clear() {
     ASK.with(|a| *a.borrow_mut() = None);
 }
 
-pub fn open(ed: &Editor, id: i64, by: Vec<(&'static str, i64)>) {
+pub fn open(ed: &Editor, id: i64, mut by: Vec<(&'static str, i64)>) {
+    // an element with both its base and its top here holds the level twice
+    let mut seen = std::collections::HashSet::new();
+    by.retain(|e| seen.insert(*e));
     let name = ed
         .levels()
         .into_iter()
@@ -160,26 +163,13 @@ pub fn pinned_names(ru: bool, ed: &Editor, id: i64) -> Option<String> {
     Some(crate::tr_lang(ru, "lv.level.pinned", &[("names", &names.join(", "))]))
 }
 
-fn sel_of(table: &str, id: i64) -> Option<Sel> {
-    Some(match table {
-        "wall" => Sel::Wall(id),
-        "slab" => Sel::Slab(id),
-        "room" => Sel::Room(id),
-        "mass" => Sel::Mass(id),
-        "comp" => Sel::Comp(id),
-        "mep_run" => Sel::Mep(id),
-        "curtain_wall" => Sel::Curtain(id),
-        t => Sel::Body(BodyKind::from_table(t)?, id),
-    })
-}
-
 /// Makes the level active and selects what it holds; the level stays.
 pub fn select_contents(ru: bool, ed: &mut Editor, ask: &Ask) {
     ed.set_level(ask.id);
     let sel: Vec<Sel> = ask
         .by
         .iter()
-        .filter_map(|(t, id)| sel_of(t, *id))
+        .filter_map(|(t, id)| crate::section_view::sel_of(t, *id))
         .collect();
     let n = sel.len();
     ed.selection = sel;
@@ -226,7 +216,7 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
         Err(e) if ed.model.change_head() != head => {
             ed.say(
                 Severity::Warning,
-                crate::tr_lang(ru, "elem.reload_failed", &[("e", &e.to_string())]),
+                crate::tr_lang(ru, "elem.reload_failed", &[("e", &e.in_words())]),
             );
             true
         }
@@ -236,7 +226,7 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
             }
             ed.say(
                 Severity::Error,
-                format!("{}: {e}", crate::tr_lang(ru, "level_ask.level.move_failed", &[])),
+                format!("{}: {e}", crate::tr_lang(ru, "level_ask.level.move_failed", &[]), e = e.in_words()),
             );
             false
         }
@@ -483,6 +473,22 @@ mod tests {
         e.undo();
         assert!(e.levels().iter().any(|l| l.0 == a), "one undo restores the level");
         assert_eq!(wall_rows(&e), rows);
+    }
+
+    #[test]
+    fn select_contents_takes_every_kind_and_counts_each_once() {
+        let (mut e, a, _) = with_walls();
+        let mut grid = ddc_model::GridSpec::line("A", (0.0, -1.0), (0.0, 5.0));
+        (grid.base_level, grid.top_level) = (Some(a), Some(a));
+        e.model.add_grid(&grid).unwrap();
+        e.model.add_room_sep(&ddc_model::SepSpec { level: a, a: (2.0, 0.0), b: (2.0, 2.0) }).unwrap();
+        e.reload().unwrap();
+        assert!(!e.delete_level(a));
+        let ask = pending().expect("choice is offered");
+        assert_eq!(ask.by.len(), 4, "two walls, one grid, one separator: {:?}", ask.by);
+        select_contents(false, &mut e, &ask);
+        assert_eq!(e.selection.len(), 4, "{:?}", e.selection);
+        clear();
     }
 
     #[test]

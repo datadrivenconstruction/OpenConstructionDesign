@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numbering",
  "hint.distribute.pick": "Distribute: pick a door or window · Esc — exit",
  "hint.distribute.set": "Distribute: type a count, Enter — apply · Space — equal/step · Esc — another opening",
- "hint.tag.first": "Tag: click a door, window, wall or room · drag a tag · Delete — remove · Esc — exit",
+ "hint.tag.first": "Tag: click a door, window, wall, furniture or room · drag a tag · Delete — remove · Esc — exit",
  "hint.number.first": "Numbering: click elements in order, the number increments · Esc — exit",
  "dt.equal": "Equal",
  "dt.step": "Step",

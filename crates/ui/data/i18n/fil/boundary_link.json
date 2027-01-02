@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Hindi inilipat, hindi magkakasya ang isang butas o iginuhit na tuktok: {walls}",
  "boundary_link.follow.columns": "Mga haligi na inilipat kasama ng floor: {n}",
  "boundary_link.follow.columns_kept": "Hindi inilipat, walang matitirang taas ng haligi: {columns}",
- "boundary_link.follow.blocked": "Hindi masundan ng floor {slab} ang pader {wall}: magiging di-wasto ang balangkas nito"
+ "boundary_link.follow.blocked": "Hindi masundan ng floor {slab} ang pader {wall}: magiging di-wasto ang balangkas nito",
+ "boundary_link.follow.grouped": "Hindi inilipat, bahagi ng grupo: {items}"
 }

@@ -22,7 +22,7 @@
  "drafting_view.deleted": "A(z) „{name}” rajzi nézet törölve",
  "drafting_view.err": "Rajzi nézet: {e}",
  "drafting_view.name_taken": "A(z) „{name}” nevű rajzi nézet már létezik",
- "drafting_view.name_empty": "A név nem lehet üres",
+ "drafting_view.name_empty": "A név nem lehet üres. Írjon be egy nevet.",
  "drafting_view.stale": "Kész, de a nézet nem frissült: {e}",
  "drafting_view.delete_ask": "Törli a(z) „{name}” nézetet és annak {n} megjegyzését?",
  "drafting_view.delete_yes": "Törlés",

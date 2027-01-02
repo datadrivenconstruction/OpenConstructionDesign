@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": {paper} の 1:{scale} では表題欄に重なります。枠に収まる条件: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} の 1:{scale} では表題欄に重なります。一覧のどの尺度・用紙にも収まりません",
  "sheets.paper.warn_heavy": "「{title}」: モデルが1つのビューには大きすぎます。省略された、または背後を隠さないオブジェクト: {n}",
+ "sheets.paper.warn_simpler": "「{title}」: モデルが非常に大きいため、簡略表示したコンポーネント: {n}",
  "sheets.paper.warn_revisions": "表示されていない古い改訂: {n}",
  "sheets.print.hint": "フィールド: {number}、{name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "シートに配置したビューの上で雲マークを始めてください",
  "sheets.redline.hint": "マークアップ：シート上の点をクリック、Enter またはダブルクリックで配置、Esc で取り消し",
  "sheets.redline.few": "このマークアップには点がもっと必要です",
- "sheets.redline.need_text": "先に課題ウィンドウでマークアップの文字を入力してください"
+ "sheets.redline.need_text": "先に課題ウィンドウでマークアップの文字を入力してください",
+ "sheets.paper.warn_overlap": "「{title}」：ビュー同士が重なって描かれています"
 }

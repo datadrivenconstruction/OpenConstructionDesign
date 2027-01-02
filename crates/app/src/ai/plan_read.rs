@@ -185,18 +185,16 @@ impl<T: Spaced> Drop for SpacesOn<'_, T> {
     }
 }
 
-/// Where the sheet scale came from, in words for the receipt.
-fn scale_source(s: &ddc_io::attach::SheetScale) -> String {
-    match &s.src {
-        ddc_io::attach::ScaleSrc::Text(said) => format!("sheet text {said}"),
-        ddc_io::attach::ScaleSrc::Dimensions(n) => format!("dimensions: {n} numbers agree"),
-    }
+/// A scale written on one page says nothing of another.
+pub(super) fn sheet_of(sheet: Option<&ddc_io::attach::SheetScale>, page: usize) -> Option<&ddc_io::attach::SheetScale> {
+    sheet.filter(|s| s.page == page)
 }
 
 fn read_pdf(bytes: &[u8], a: &J, sheet: Option<&ddc_io::attach::SheetScale>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
     use ddc_io::drawing_model::Underlay;
     use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
     let page = a["page"].as_u64().unwrap_or(1).max(1) as usize - 1;
+    let sheet = sheet_of(sheet, page);
     let ratio = num(a, "scale")?.or(sheet.map(|s| s.ratio));
     let doc = PdfFile::parse(bytes).map_err(|e| format!("{e:?}"))?;
     let scan = scan_of(&doc, page)?;
@@ -233,16 +231,24 @@ fn read_pdf(bytes: &[u8], a: &J, sheet: Option<&ddc_io::attach::SheetScale>, typ
 }
 
 /// A drawing file: the same stages as a vector PDF, in the drawing's own units.
-fn read_cad(kind: Kind, bytes: &[u8], types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
+fn read_cad(kind: Kind, bytes: &[u8], given: Option<f64>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
     use ddc_io::drawing_model::Underlay;
     let doc = if kind == Kind::Dwg {
         ddc_io::dwg::read_bytes(bytes).map_err(|e| e.to_string())?
     } else {
         ddc_io::dxf::read_bytes(bytes).map_err(|e| e.0)?
     };
-    let (u, unit) = Underlay::from_dxf_auto(&doc);
+    let (u, unit) = match given {
+        Some(unit) => (Underlay::from_dxf(&doc, unit), unit),
+        None => Underlay::from_dxf_auto(&doc),
+    };
+    let from = match (given, doc.unit_meters()) {
+        (Some(_), _) => "given",
+        (None, Some(_)) => "stated in the file",
+        _ => "guessed from sizes: check one known dimension with the person; if wrong give px_per_m (drawing units in a metre)",
+    };
     let proposals = propose(&u, types, &vector_options(), &Memory::default());
-    let info = json!({"source": kind.word(), "unit_m": unit, "lines": u.lines.len(), "swings": u.arcs.len()});
+    let info = json!({"source": kind.word(), "unit_m": unit, "unit_from": from, "lines": u.lines.len(), "swings": u.arcs.len()});
     Ok(Read { proposals, at: Box::new(move |p| (p.0 * unit, p.1 * unit)), info })
 }
 
@@ -288,7 +294,7 @@ pub fn plan_from_image(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let read = match f.kind {
         Kind::Image => read_picture(&bytes, a, &types)?,
         Kind::Pdf => read_pdf(&bytes, a, f.ex.scale.as_ref(), &types)?,
-        Kind::Dxf | Kind::Dwg => read_cad(f.kind, &bytes, &types)?,
+        Kind::Dxf | Kind::Dwg => read_cad(f.kind, &bytes, unit_given(a)?, &types)?,
         _ => return Err("only a picture (png, jpg), a dxf, a dwg or a PDF page can be read as a plan".into()),
     };
     let min = a["min_confidence"].as_f64().unwrap_or(0.5).clamp(0.0, 1.0);
@@ -966,9 +972,51 @@ fn check_line(v: &J) -> String {
     s
 }
 
+/// Metres in one drawing unit, when the person says how many units make a metre.
+pub(super) fn unit_given(a: &J) -> Result<Option<f64>, String> {
+    Ok(num(a, "px_per_m")?.filter(|k| *k > 0.0).map(|k| 1.0 / k))
+}
+
+/// Where the sheet scale came from, in words for the receipt.
+fn scale_source(s: &ddc_io::attach::SheetScale) -> String {
+    match &s.src {
+        ddc_io::attach::ScaleSrc::Text(said) => format!("sheet text {said}"),
+        ddc_io::attach::ScaleSrc::Dimensions(n) => format!("dimensions: {n} numbers agree"),
+    }
+}
+
+/// The ratio the underlay button imports page 1 with: a scale of another page is not page 1's.
+pub(super) fn button_ratio(sheet: Option<&ddc_io::attach::SheetScale>) -> f64 {
+    sheet_of(sheet, 0).map_or(100.0, |s| s.ratio)
+}
+
+#[cfg(test)]
+mod unit_tests {
+    #[test]
+    fn a_drawing_unit_given_by_hand_wins() {
+        assert_eq!(super::unit_given(&serde_json::json!({"px_per_m": 1000})), Ok(Some(0.001)));
+        assert_eq!(super::unit_given(&serde_json::json!({})), Ok(None));
+    }
+}
+
+#[cfg(test)]
+mod button_tests {
+    #[test]
+    fn the_button_takes_only_the_scale_of_the_page_it_imports() {
+        let s = ddc_io::attach::SheetScale { ratio: 50.0, page: 2, src: ddc_io::attach::ScaleSrc::Dimensions(3) };
+        assert_eq!(super::button_ratio(Some(&s)), 100.0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_scale_of_one_page_is_not_taken_for_another() {
+        let s = ddc_io::attach::SheetScale { ratio: 100.0, page: 0, src: ddc_io::attach::ScaleSrc::Dimensions(2) };
+        assert!(sheet_of(Some(&s), 0).is_some() && sheet_of(Some(&s), 1).is_none());
+    }
 
     #[derive(Default)]
     struct Probe(bool);

@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "選択した要素では、フィールド \"{key}\" は変更できません",
+ "query.err.cannot_change": "選択した要素では、フィールド \"{key}\" は変更できません。別のフィールドを選んでください。",
  "query.err.div0": "ゼロ除算",
  "query.err.empty_cond": "条件が空です",
  "query.err.expect_assign": "\"フィールド=値\" の形式が必要です",
@@ -51,5 +51,6 @@
  "query.n.opening": {"one": "# 個の開口", "other": "# 個の開口"},
  "query.n.curtain": {"one": "# 個のカーテンウォール", "other": "# 個のカーテンウォール"},
  "query.n.floor": {"one": "# 個の床", "other": "# 個の床"},
- "query.n.room": {"one": "# 個の部屋", "other": "# 個の部屋"}
+ "query.n.room": {"one": "# 個の部屋", "other": "# 個の部屋"},
+ "query.err.no_material": "材料「{name}」はありません。名前が変更されたか削除されています。"
 }

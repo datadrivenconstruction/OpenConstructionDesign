@@ -6,14 +6,14 @@
 
 use ddc_model::{Model, PlanView, SectionSpec, SheetDef, ViewRef, ViewportDef};
 
-use super::dset::{flow_tables, footprint, pack_level, page_key, page_table, Foot, Region};
-use super::dset_blocks::TOTAL;
+use super::dset::{flow_tables, footprint, pack_level, page_key, page_table, Foot, Part, Region};
+use super::dset_blocks::{cells, opening_types, CELL, OPENING_TYPES, TOTAL};
 use super::dset_content::Content;
 use super::place::{Reach, SheetArea};
 use super::set::{extent_with_pens, view_drawing, Ctx, PlanMarks};
-use super::table::{Layout, Table};
+use super::table::{draw_split, Layout, Room, Table};
 use super::view_level::{zero_at, Zero};
-use super::SheetError;
+use super::{Pen, SheetError};
 
 /// Room kept between a view or table and the frame, mm (as the drawing set keeps it).
 const EDGE: f64 = 5.0;
@@ -158,6 +158,58 @@ pub fn table_on(m: &Model, s: &SheetDef, key: &str, ctx: &Ctx) -> Option<Table> 
         None => super::dset_blocks::without_total(t, ctx),
     };
     Some(page_table(t, rows, ctx.text))
+}
+
+/// A whole table of sheet `s` as parts for new sheets like it; `None`: nothing to move.
+pub fn split_over(m: &Model, s: &SheetDef, key: &str, ctx: &Ctx) -> Option<Vec<Part>> {
+    let reg = Region::turned(&s.standard, &s.paper, s.landscape).ok()?;
+    if key == OPENING_TYPES {
+        // drawn as cells, not as rows of a table
+        let n = opening_types(m).ok()?.len();
+        let per = cells(reg.left(), reg.top(), reg.right(), reg.bottom(), reg.stamp, n).len();
+        let part = |k: usize| {
+            let key = format!("{key}@{}-{}", k * per, ((k + 1) * per).min(n));
+            Part { page: k, key, pos: (reg.left(), reg.top()), h: 0.0 }
+        };
+        return (n > 0 && per > 0).then(|| (0..n.div_ceil(per)).map(part).collect());
+    }
+    let mut t = table_on(m, s, key, ctx)?;
+    // the list of drawings grows by the sheets it is moved to
+    let last = (key == super::SHEET_LIST).then(|| t.rows.last().cloned()).flatten();
+    let listed = t.rows.len();
+    let mut added = 0;
+    loop {
+        let parts = flow_tables(&[(key.to_string(), t.clone())], &reg, ctx.text);
+        let pages = parts.iter().map(|p| p.page + 1).max()?;
+        match &last {
+            Some(row) if pages > added => {
+                added = pages;
+                t.rows.resize(listed + added, row.clone());
+            }
+            _ => return Some(parts),
+        }
+    }
+}
+
+/// The box sheet `s` draws `key` in when its top left corner is `at`, mm.
+pub fn drawn_box(m: &Model, s: &SheetDef, t: Option<&Table>, key: &str, at: [f64; 2], ctx: &Ctx) -> Option<[f64; 4]> {
+    let a = SheetArea::of_def(m, s).ok()?;
+    let height = super::paper_size(&s.paper, s.landscape).ok()?.1;
+    let room = Room { left: 0.0, top: height, right: a.frame[2], bottom: a.frame[1], stamp: [a.stamp[0], a.stamp[3]] };
+    if key == OPENING_TYPES {
+        let n = opening_types(m).ok()?.len();
+        let spots = cells(at[0], at[1], room.right, room.bottom, room.stamp, n);
+        let used = &spots[..n.min(spots.len())];
+        let right = used.iter().map(|c| c[0] + CELL[0]).fold(at[0], f64::max);
+        let low = used.iter().map(|c| c[1] - CELL[1]).fold(at[1], f64::min);
+        let left = used.iter().map(|c| c[0]).fold(right, f64::min);
+        let top = used.iter().map(|c| c[1]).fold(low, f64::max);
+        return Some([left, low, right - left, top - low]);
+    }
+    let mut marks = vec![];
+    let mut pen = Pen { out: &mut marks, vp: None };
+    let split = ddc_model::ScheduleSplit::default();
+    Some(draw_split(&mut pen, at, t?, 2.5, 0, split.max_h, split.gap, &room, ctx.text).rect)
 }
 
 /// The first free top left corner for a `w` × `h` box, from the top left: clear of the title

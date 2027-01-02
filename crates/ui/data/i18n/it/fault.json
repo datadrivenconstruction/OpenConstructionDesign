@@ -1,0 +1,19 @@
+{
+ "fault.refused": "La modifica non è stata eseguita. Controllare i valori e la selezione, poi riprovare.",
+ "fault.shape": "La modifica non è stata eseguita: la forma non sarebbe valida (lunghezza zero o linee che si incrociano). Spostare i punti e riprovare.",
+ "fault.unsupported": "Questo elemento non può essere modificato così. Selezionare un altro elemento o usare un altro strumento.",
+ "fault.modify": "Impossibile modificare la selezione. Controllare cosa è selezionato e riprovare.",
+ "fault.used": "Non eliminato: altri elementi lo usano ancora. Rimuoverli o modificarli prima.",
+ "fault.opening": "La modifica non è stata eseguita: una porta o finestra non starebbe più nel suo supporto. Spostare o ridimensionare prima l'apertura.",
+ "fault.newer": "Questo file è stato salvato con una versione più recente del programma. Aggiornare il programma per aprirlo.",
+ "fault.db": "Impossibile leggere o scrivere il file del progetto. Controllare lo spazio libero e che nessun altro programma stia usando il file, poi riprovare.",
+ "fault.damaged": "I dati sono danneggiati e non è stato possibile leggerli. Aprire una copia precedente del file.",
+ "fault.io": "Impossibile leggere o scrivere il file. Controllare che esista, che non sia aperto in un altro programma e che la cartella consenta la scrittura.",
+ "fault.undo": "Non c'è nulla da annullare.",
+ "fault.cancelled": "Interrotto. Non è stato modificato nulla.",
+ "fault.shared": "Altri elementi condividono questo tipo. Modificare il tipo stesso o crearne uno nuovo per questo elemento.",
+ "fault.formula": "Questa misura deriva da una formula. Modificare il parametro usato dalla formula.",
+ "fault.family": "La famiglia non è stata modificata. Correggere la formula o la misura indicata qui.",
+ "fault.table": "La tabella non è stata importata. Correggere la riga indicata qui e importare di nuovo.",
+ "fault.other": "Impossibile completare l'operazione. Salvare il lavoro e riprovare."
+}

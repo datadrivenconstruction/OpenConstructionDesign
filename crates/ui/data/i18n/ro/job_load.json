@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Analizează fișierul",
  "job.stage.check": "Verificarea proiectului",
+ "job.stage.requant": "Se recalculează cantitățile",
  "job.stage.done": "Gata",
  "job.kind.wall": "Pereți",
  "job.kind.opening": "Uși și ferestre",

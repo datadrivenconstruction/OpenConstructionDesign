@@ -5,7 +5,7 @@
  "ai.palette.draft.reject": "Rejeitar rascunho",
  "ai.palette.draft.next": "Próxima alteração do rascunho",
  "ai.palette.draft.show": "Mostrar rascunho na vista",
- "cmd.ai.next_change": "Próxima alteração do rascunho",
+ "cmd.ai.next_change": "Próxima alteração",
  "cmd.ai.next_change.desc": "Move a vista para o próximo elemento que o rascunho altera.",
  "cmd.ai.show_draft": "Mostrar rascunho da IA na vista",
  "cmd.ai.show_draft.desc": "Ajusta a vista a tudo o que o rascunho altera."

@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} je u mapi preuzimanja. Sačuvajte je: ta datoteka je vaš projekt.",
+ "web_files.saved": "{name} je predan pregledniku na preuzimanje. Sačuvajte datoteku: ona je vaš projekt.",
  "web_files.opened": "Otvoreno: {name}",
  "web_files.read_failed": "{name} nije moguće pročitati: {why}",
  "web_files.too_big": "{name} ima {size} MB, preglednik prima najviše {max} MB. Otvorite je u programu za računalo.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Iz projekta se zapisuje nova IFC datoteka. U njoj nema onoga što izvornik sadrži, a ovaj projekt ne.",
  "web_files.original.missing": "Stranica nema izvornik {name} pri ruci. Odaberite ga i vaše će se promjene zapisati u njega.",
  "web_files.original.other": "{name} nije datoteka iz koje je ovaj projekt otvoren ili se u međuvremenu promijenila.",
- "web_files.original.cannot": "Ove se promjene ne mogu zapisati u {name}."
+ "web_files.original.cannot": "Ove se promjene ne mogu zapisati u {name}. Spremite ih kao novu datoteku.",
+ "web_files.only_desktop": "U programu za računalo. Kliknite za preuzimanje.",
+ "web_files.only_desktop_ribbon": "U programu za računalo."
 }

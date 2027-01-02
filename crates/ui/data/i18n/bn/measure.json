@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "বিন্দু শৃঙ্খল",
  "measure.orphan": "রেফারেন্স হারিয়ে গেছে",
  "measure.not_planar": "তলগুলো সমান্তরাল নয়",
- "measure.unsupported": "এটি মাপা যায় না",
+ "measure.unsupported": "এটি মাপা যায় না। অন্য একটি উপাদান বেছে নিন।",
  "cmd.ann.measure_distance": "দূরত্ব মাপুন",
  "cmd.ann.measure_gap": "তলগুলোর মধ্যে ফাঁক মাপুন",
  "cmd.ann.measure_angle": "কোণ মাপুন",

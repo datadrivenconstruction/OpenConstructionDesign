@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Exportovat zprávu…",
  "req.exported": "Zpráva uložena",
- "req.failed": "Kontrolu nelze spustit.",
+ "req.failed": "Kontrolu nelze spustit. Zkuste to znovu; pokud se to opakuje, nahlaste to z nápovědy.",
  "req.fix": "Vytvořit návrh opravy ({n})",
  "req.fix_prompt": "{n} hodnot nesplňuje informační požadavky a má automatickou opravu. Spusťte check_requirements, pro opravitelné nálezy připravte apply_fix a ostatní vypište k ruční práci. Prvky: {els}",
  "req.fix_tip": "AI asistent připraví automatické opravy; nic se nezmění, dokud kartu nepoužijete",

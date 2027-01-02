@@ -18,7 +18,7 @@
  "joint.note.cases": "Belastinggevallen zonder factoren: er is nog geen combinatie voor een grenstoestand.",
  "joint.note.suspect": "De raamwerkberekening is twijfelachtig: controleer belastingen en steunpunten.",
  "joint.note.welds": "De lassen zijn niet gecontroleerd.",
- "joint.note.unmet": "Deze bouten of lassen kunnen het moment in deze opstelling niet dragen.",
+ "joint.note.unmet": "Deze bouten of lassen kunnen het moment in deze opstelling niet dragen. Wijzig de bouten, lassen of de opstelling.",
  "joint.basis": "Voorlopig, geen bewijs van het ontwerp. Elastische verdeling over bouten en las; plaatbuiging, wrikkrachten en blokbreuk zijn niet gecontroleerd. Vergelijk EN 1993-1-8, 3.6.1, 3.12 en 4.5.3.3. Een bevoegd ingenieur controleert de verbinding.",
  "joint.err.kind": "Voor dit type verbinding is er nog geen sterktecontrole.",
  "joint.err.no_loads": "Er zijn geen belastingen: voeg eerst een belastinggeval toe.",

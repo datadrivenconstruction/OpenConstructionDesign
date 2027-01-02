@@ -108,6 +108,8 @@ pub enum ErrKind {
     NoTools,
     Blocked,
     Network,
+    /// The answer began and broke off.
+    CutOff,
     Server,
     Protocol,
     Stale,
@@ -163,6 +165,8 @@ pub fn classify(e: &AiError) -> ErrKind {
                 ErrKind::NoTools
             } else if p("request blocked") {
                 ErrKind::Blocked
+            } else if p("network error") && t.contains("stream ended early") {
+                ErrKind::CutOff
             } else if p("network error") {
                 ErrKind::Network
             } else if p("http status") {
@@ -185,6 +189,10 @@ pub fn err_detail(e: &AiError) -> Option<String> {
         AiError::Provider(t) | AiError::Model(t) | AiError::Internal(t) | AiError::Diverged(t) => t,
         _ => return None,
     };
+    // whole: its end names the setting to change
+    if let Some(said) = crate::ai::access::said(raw) {
+        return Some(said);
+    }
     let one_line = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     let masked = mask_secrets(&one_line);
     if masked.is_empty() {
@@ -259,6 +267,7 @@ pub const fn err_key(k: ErrKind) -> &'static str {
         ErrKind::NoTools => "ai.err.no_tools",
         ErrKind::Blocked => "ai.err.blocked",
         ErrKind::Network => "ai.err.network",
+        ErrKind::CutOff => "ai.err.cut",
         ErrKind::Server => "ai.err.server",
         ErrKind::Protocol => "ai.err.protocol",
         ErrKind::Stale => "ai.err.stale",
@@ -338,6 +347,7 @@ pub const fn can_retry(k: ErrKind) -> bool {
         k,
         ErrKind::RateLimit
             | ErrKind::Network
+            | ErrKind::CutOff
             | ErrKind::Server
             | ErrKind::Protocol
             | ErrKind::Model
@@ -518,7 +528,7 @@ impl Counts {
 pub fn item_counts(diff: &[ElemDiff], item: u32) -> Counts {
     let mut c = Counts::default();
     diff.iter()
-        .filter(|e| e.item == Some(item) && crate::ai::rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
+        .filter(|e| e.item == Some(item) && crate::ai::plan::counted(&e.key.0))
         .for_each(|e| c.add(e.kind));
     c
 }
@@ -1102,6 +1112,9 @@ pub fn all_click_target(state: AllState) -> bool {
 /// An item's conflict as the person reads it: a refusal off the wire becomes its message in
 /// `lang` and its detail; any other text stays as it is.
 pub fn conflict_text(raw: &str, lang: &str) -> String {
+    if let Some(said) = crate::ai::access::said(raw) {
+        return said;
+    }
     let Some(r) = ddc_ai::refusal::from_wire(raw, &|_| None) else {
         return raw.to_string();
     };
@@ -1293,6 +1306,7 @@ mod tests {
             classify(&AiError::Provider("network error: reset".into())),
             ErrKind::Network
         );
+        assert_eq!(classify(&AiError::Provider("network error: stream ended early".into())), ErrKind::CutOff);
         assert_eq!(
             classify(&AiError::Provider("http status 500: x".into())),
             ErrKind::Server
@@ -1420,6 +1434,12 @@ mod tests {
         ty.key = ("wall_type".to_string(), 7);
         let d = [diff(1, RowKind::Created), ty];
         assert_eq!(item_counts(&d, 1), Counts { created: 1, changed: 0, deleted: 0 });
+    }
+
+    #[test]
+    fn an_item_that_makes_ramps_or_solids_says_how_many() {
+        let made = |table: &str| ElemDiff { key: (table.to_string(), 7), ..diff(1, RowKind::Created) };
+        assert_eq!(item_counts(&[made("ramp"), made("solid"), made("truss")], 1).created, 3);
     }
 
     #[test]

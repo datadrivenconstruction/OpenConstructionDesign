@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Зогсоох",
  "sheets.print.build_stopped": "Хуудас бэлтгэх зогссон",
  "sheets.print.retry": "Дахин бэлтгэх",
- "sheets.print.build_failed": "Урьдчилсан харагдацыг бэлтгэж чадсангүй"
+ "sheets.print.build_failed": "Урьдчилсан харагдацыг бэлтгэж чадсангүй",
+ "sheets.print.not_to_scale": "Масштабгүй",
+ "sheets.print.fitted": "{paper} цаасанд {pct} %-иар багтаасан: хуудсанд бичсэн масштабаар энэ хэвлэлээс хэмжих боломжгүй.",
+ "sheets.print.tiles": "100 %-ийг хадгалж, хэд хэдэн хуудсанд хуваах",
+ "sheets.print.tiled": "100 %-д: {paper} хуудас {n}, давхцал {mm} мм.",
+ "sheets.print.own_paper": "Зургийн хуудасны цаасан дээр хэвлэх",
+ "sheets.print.ink": "Өнгө",
+ "sheets.print.ink_grey": "Саарал өнгө",
+ "sheets.print.ink_black": "Хар цагаан"
 }

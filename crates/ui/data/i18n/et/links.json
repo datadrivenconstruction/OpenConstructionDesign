@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Laadi lingid uuesti",
  "links.title": "Lingitud mudelid",
  "links.readonly": "Ainult lugemiseks: lingitud elemente ei saa muuta ning neid ei kirjutata kunagi mudelisse.",
+ "links.not_here": "See element on lingitud failis ja siin seda ei muudeta. Muutke seda selles failis, salvestage ja valige „{cmd}“.",
  "links.format_bad": "Vormingut ei toetata: kasuta .rvt- või .ifc-faili",
  "links.empty": "Lingitud mudeleid veel pole",
  "links.empty_hint": "Link näitab selles vaates teist .rvt- või .ifc-faili ainult lugemiseks viitena.",

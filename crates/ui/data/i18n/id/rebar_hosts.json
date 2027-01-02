@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Pelat",
  "rebar_hosts.kind.footing": "Pondasi tapak",
  "rebar_hosts.kind.raft": "Pelat pondasi",
+ "rebar_hosts.kind.strip_footing": "Pondasi menerus",
  "rebar_hosts.n.column": {
   "one": "# kolom",
   "other": "# kolom"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# pelat pondasi",
   "other": "# pelat pondasi"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# pondasi menerus",
+  "other": "# pondasi menerus"
  },
  "rebar_hosts.mixed_note": "Kolom dan balok menerima batang dan sengkang; dinding, pelat, dan pondasi menerima mesh. Pilih satu grup untuk menambah tulangan.",
  "rebar_hosts.why.mixed": "Pilihan mencampur kolom atau balok dengan dinding, pelat, atau pondasi. Pilih satu grup.",

@@ -12,5 +12,6 @@
  "area_scheme.empty": "Sellel korrusel pole veel alasid. Joonestage esimene.",
  "hint.scheme_area.first": "Ala kontuuri esimene punkt",
  "hint.scheme_area.pick": "Ala loomiseks klõpsake suletud seinakontuuri sees",
- "tool.scheme_area": "Skeemi ala"
+ "tool.scheme_area": "Skeemi ala",
+ "area_scheme.not_counted": "Ei arvestata (õu, tühimik)"
 }

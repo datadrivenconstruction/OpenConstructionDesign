@@ -255,6 +255,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         .sql()
         .query_row("SELECT wtype FROM wall ORDER BY id", [], |r| r.get(0))
         .unwrap();
+    if id == "purge_unused" {
+        let unused = ed.model.purge_candidates().unwrap();
+        let i = unused.iter().find(|i| i.table != "comp_family").expect("the fixture has an unused type");
+        return vec![tool(id, json!({"title": id, "items": [format!("{}:{}", i.table, i.id)]}))];
+    }
     let new_type = || {
         tool(
             "create_type",
@@ -465,6 +470,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "set_project_units" => json!({"length_unit": "ft"}),
         "set_display_units" => json!({"units": "imperial"}),
         "set_view_visibility" => json!({"view": format!("level:{level}"), "category": "wall", "visible": false}),
+        "set_view_hidden" => json!({"view": format!("level:{level}"), "target": w}),
         "set_view_crop" => json!({"view": format!("level:{level}"), "crop": [0.0, 0.0, 5.0, 5.0]}),
         "save_view3d" => json!({"name": "Corner", "target": [5.0, 3.0, 1.5], "distance": 14.0}),
         "edit_groups" => json!({"action": "create", "name": "Flat A"}),

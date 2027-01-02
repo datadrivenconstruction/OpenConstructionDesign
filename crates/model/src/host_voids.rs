@@ -260,6 +260,13 @@ impl Model {
         Ok(v)
     }
 
+    /// Hole areas of those openings; every other opening's is width × height.
+    pub fn shaped_opening_areas(&self) -> Result<std::collections::HashMap<i64, f64>, Error> {
+        let mut st = self.db.prepare_cached("SELECT opening, area FROM opening_shape")?;
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
     /// The bodies an instance takes out of its host, in world coordinates.
     pub fn host_void_meshes(&self, comp: i64) -> Result<Vec<Mesh>, Error> {
         Ok(crate::components::host_voids(&self.db, comp)?.meshes)

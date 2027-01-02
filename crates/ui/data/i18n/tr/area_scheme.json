@@ -12,5 +12,6 @@
  "area_scheme.empty": "Bu katta henüz alan yok. İlkini çizin.",
  "hint.scheme_area.first": "Alan konturunun ilk noktası",
  "hint.scheme_area.pick": "Alanı oluşturmak için kapalı bir duvar çevresinin içine tıklayın",
- "tool.scheme_area": "Şemanın alanı"
+ "tool.scheme_area": "Şemanın alanı",
+ "area_scheme.not_counted": "Sayılmaz (avlu, boşluk)"
 }

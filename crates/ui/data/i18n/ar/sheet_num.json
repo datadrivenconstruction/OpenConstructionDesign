@@ -1,19 +1,19 @@
 {
- "sheet_num.open": "أرقام الأوراق…",
- "sheet_num.title": "أرقام الأوراق",
+ "sheet_num.open": "أرقام اللوحات…",
+ "sheet_num.title": "أرقام اللوحات",
  "sheet_num.pattern": "النمط",
  "sheet_num.first": "الرقم الأول",
  "sheet_num.step": "الخطوة",
  "sheet_num.now": "الآن",
  "sheet_num.new": "جديد",
  "sheet_num.apply": "إعادة الترقيم",
- "sheet_num.none": "لم يتم تحديد أي ورقة في المجموعة",
+ "sheet_num.none": "لم يتم تحديد أي لوحة في المجموعة",
  "sheet_num.fine": "لا توجد أرقام مكررة أو ناقصة",
  "sheet_num.twice": "الرقم {number} مستخدم مرتين: {a}، {b}",
  "sheet_num.gap": "الناقص بين {from} و{to}: {n}",
  "sheet_num.off": "{number} لا يتبع النمط {pattern}",
  "sheet_num.err.pattern": "النمط هو نصك الخاص مع سلسلة واحدة من علامات # للعداد، مثل {example}",
  "sheet_num.err.range": "الرقم الأول والخطوة عددان صحيحان حتى {max}، والخطوة 1 على الأقل",
- "cmd.view.sheet_numbers": "أرقام الأوراق…",
- "cmd.view.sheet_numbers.desc": "يرقّم الأوراق وفق نمط واحد. تظهر الأرقام القديمة والجديدة أولاً."
+ "cmd.view.sheet_numbers": "أرقام اللوحات…",
+ "cmd.view.sheet_numbers.desc": "يرقّم اللوحات وفق نمط واحد. تظهر الأرقام القديمة والجديدة أولاً."
 }

@@ -55,7 +55,7 @@
  "dwg_add.scale": "축척",
  "dwg_add.scale_tip": "도면 축척: 이 축척에서 새 텍스트는 종이에서 높이 2.5 mm입니다. 레이어에 이미 텍스트가 있으면 예외",
  "dwg_add.add_text": "이 점에 텍스트 추가",
- "dwg_add.radius": "반지름, m",
+ "dwg_add.radius": "반지름",
  "dwg_add.radius_hint": "클릭",
  "dwg_add.radius_tip": "입력한 반지름: 중심을 한 번 클릭하면 원이 만들어집니다. 비워 두면: 중심을 클릭한 후 원 위의 점을 클릭",
  "dwg_add.add_circle": "이 점에 원 추가",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "레이어 {layer}에 텍스트 추가됨",
  "dwg_add.st.circle_added": "레이어 {layer}에 원 추가됨",
  "dwg_add.st.arc_added": "레이어 {layer}에 호 추가됨",
- "dwg_add.length": "길이, m",
+ "dwg_add.length": "길이",
  "dwg_add.length_hint": "클릭",
  "dwg_add.length_tip": "입력한 길이: 클릭할 때마다 방향이 정해지고 다음 점은 마지막 점에서 정확히 이 거리에 놓입니다. 비어 있음: 클릭한 위치에 점이 놓입니다"
 }

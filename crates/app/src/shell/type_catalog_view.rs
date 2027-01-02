@@ -70,6 +70,17 @@ pub fn filter<'a>(all: &'a [TypeEntry], query: &str) -> Vec<&'a TypeEntry> {
         .collect()
 }
 
+/// Field of the name being typed.
+fn name_id() -> egui::Id {
+    egui::Id::new("type_cat.name")
+}
+
+/// The name field; true when Enter was pressed in it.
+fn name_field(ui: &mut egui::Ui, buf: &mut String) -> bool {
+    let r = ui.add(egui::TextEdit::singleline(buf).id(name_id()));
+    crate::ui_kit::enter_left(ui, &r)
+}
+
 fn mat_color(th: &Theme, m: &str) -> egui::Color32 {
     let k = crate::section_view::mat_class(m);
     th.c(&format!("canvas.mat.{}", crate::ui_kit::MAT_CLASSES[k]))
@@ -78,7 +89,11 @@ fn mat_color(th: &Theme, m: &str) -> egui::Color32 {
 /// Layer bands to scale for layered types, one block for a member, a neutral block else.
 fn thumbnail(ui: &mut egui::Ui, th: &Theme, bands: &[(String, f64)]) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(44.0, 26.0), egui::Sense::hover());
-    let p = ui.painter();
+    paint_bands(ui.painter(), th, r, bands);
+}
+
+/// The picture of [`thumbnail`] in `r`.
+pub(super) fn paint_bands(p: &egui::Painter, th: &Theme, r: egui::Rect, bands: &[(String, f64)]) {
     p.rect_filled(r, th.radius("sm"), th.c("canvas.paper"));
     let tot: f64 = bands.iter().map(|b| b.1.max(0.0)).sum();
     if tot <= 0.0 {
@@ -133,7 +148,14 @@ pub fn view(
             .desired_width(f32::INFINITY),
     );
     ui.add_space(space::SM);
-    let all = ed.model.type_catalog(st.kind).unwrap_or_default();
+    if st.edit.is_some() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        st.edit = None;
+    }
+    let mut all = ed.model.type_catalog(st.kind).unwrap_or_default();
+    all.sort_by(|a, b| {
+        let by = crate::schedule::natural;
+        by(&a.family, &b.family).then_with(|| by(&a.name, &b.name)).then(a.id.cmp(&b.id))
+    });
     let shown = filter(&all, &st.query);
     if shown.is_empty() {
         widgets::empty_state_compact(ui, th, tr("type_cat.empty"), tr("type_cat.empty_hint"));
@@ -172,10 +194,12 @@ fn row(
         widgets::badge(ui, th, &uses, if t.uses == 0 { Tone::Neutral } else { Tone::Accent });
         if widgets::Button::quiet(tr("type_cat.rename")).small().show(ui, th).clicked() {
             st.edit = Some(Edit::Rename(t.id, t.name.clone()));
+            ui.memory_mut(|m| m.request_focus(name_id()));
         }
         if widgets::Button::quiet(tr("type_cat.duplicate")).small().show(ui, th).clicked() {
             let copy = format!("{}{}", t.name, tr("type_cat.copy_suffix"));
             st.edit = Some(Edit::Duplicate(t.id, copy));
+            ui.memory_mut(|m| m.request_focus(name_id()));
         }
         let can = t.uses > 0 && all.iter().filter(|o| same_group(o, t)).count() > 1;
         let b = small_btn(ui, th, tr("type_cat.replace"), false, can).why_off(if t.uses == 0 { "empty" } else { "no_other" });
@@ -188,11 +212,11 @@ fn row(
     match &mut st.edit {
         Some(Edit::Rename(id, buf)) if *id == t.id => {
             ui.horizontal(|ui| {
-                ui.text_edit_singleline(buf);
+                let enter = name_field(ui, buf);
                 let ok = !buf.trim().is_empty() && buf.trim() != t.name;
-                if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off(if buf.trim().is_empty() { "name" } else { "unchanged" }).clicked() {
+                let b = small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off(if buf.trim().is_empty() { "name" } else { "unchanged" });
+                if b.clicked() || (enter && ok) {
                     ask = Some(Ask::Rename(kind, *id, buf.clone()));
-                    done = true;
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
                     done = true;
@@ -201,11 +225,11 @@ fn row(
         }
         Some(Edit::Duplicate(id, buf)) if *id == t.id => {
             ui.horizontal(|ui| {
-                ui.text_edit_singleline(buf);
+                let enter = name_field(ui, buf);
                 let ok = !buf.trim().is_empty();
-                if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off("name").clicked() {
+                let b = small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off("name");
+                if b.clicked() || (enter && ok) {
                     ask = Some(Ask::Duplicate(kind, *id, buf.clone()));
-                    done = true;
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
                     done = true;
@@ -221,13 +245,12 @@ fn row(
                 let pick = tr("type_cat.pick");
                 let items: Vec<&str> = std::iter::once(pick).chain(opts.iter().map(|o| o.name.as_str())).collect();
                 let mut sel = to.and_then(|i| opts.iter().position(|o| o.id == i)).map_or(0, |k| k + 1);
-                widgets::dropdown(ui, th, ("type_cat.to", t.id), &mut sel, &items, None);
+                ddc_ui::widgets::field::in_row_named(tr("type_cat.replace"), || widgets::dropdown(ui, th, ("type_cat.to", t.id), &mut sel, &items, None));
                 *to = sel.checked_sub(1).map(|k| opts[k].id);
                 let ok = to.is_some();
                 if small_btn(ui, th, tr("type_cat.replace"), true, ok).why_off("pick").clicked() {
                     if let Some(b) = *to {
                         ask = Some(Ask::Replace(kind, *id, b));
-                        done = true;
                     }
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
@@ -241,6 +264,15 @@ fn row(
         st.edit = None;
     }
     ask
+}
+
+impl CatState {
+    /// The asked change reached the project (`ok`): only then the field closes.
+    pub fn answered(&mut self, ok: bool) {
+        if ok {
+            self.edit = None;
+        }
+    }
 }
 
 /// Component types replace each other inside one family; system types inside the table.
@@ -295,6 +327,45 @@ mod tests {
         assert_eq!(filter(&all, "door 900").len(), 1);
         assert_eq!(filter(&all, "").len(), 2);
         assert!(filter(&all, "nope").is_empty());
+    }
+
+    #[test]
+    fn a_refused_change_keeps_its_field() {
+        let mut st = CatState { edit: Some(Edit::Rename(1, "typed".into())), ..CatState::default() };
+        st.answered(false);
+        assert!(matches!(&st.edit, Some(Edit::Rename(1, n)) if n == "typed"));
+        st.answered(true);
+        assert!(st.edit.is_none());
+    }
+
+    #[test]
+    fn enter_takes_a_typed_name_and_escape_drops_it() {
+        let ed = test_editor();
+        let id = ed.model.type_catalog(TypeKind::Wall).unwrap()[0].id;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let mut run = |last: egui::Event| {
+            let mut st = CatState { edit: Some(Edit::Rename(id, "New name".into())), ..Default::default() };
+            let mut got = None;
+            ctx.memory_mut(|m| m.request_focus(name_id()));
+            for events in [vec![], vec![], vec![last], vec![]] {
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
+                let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let _ = ctx.run(raw, |ctx| {
+                    let _ = th.apply(ctx);
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        got = got.take().or(view(ui, &th, false, &ed, &mut st));
+                    });
+                });
+            }
+            (got, st.edit)
+        };
+        // the field stays until the change is answered: a refused name keeps it
+        let kept = Some(Edit::Rename(id, "New name".into()));
+        assert_eq!(run(key(egui::Key::Enter)), (Some(Ask::Rename(TypeKind::Wall, id, "New name".into())), kept));
+        assert_eq!(run(key(egui::Key::Escape)), (None, None));
     }
 
     #[test]

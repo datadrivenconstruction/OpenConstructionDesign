@@ -11,7 +11,7 @@
  "cmd.ann.region": "Obszar wypełniony",
  "cmd.ann.spot_elev": "Rzędna punktowa",
  "cmd.ann.tag": "Etykieta",
- "cmd.ann.tag_all": "Oznacz wszystkie nieoznaczone…",
+ "cmd.ann.tag_all": "Oznacz pozostałe…",
  "cmd.ann.text": "Tekst",
  "cmd.app.find": "Znajdź tekst",
  "cmd.app.help": "Pomoc do polecenia",

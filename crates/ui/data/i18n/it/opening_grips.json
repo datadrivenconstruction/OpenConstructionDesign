@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Invertito: {n}",
  "opening_grips.flip.none": "Seleziona una porta o una finestra da invertire",
  "opening_grips.flip.fail": "Non invertito: {why}",
- "opening_grips.overlap": "Si sovrapporrebbe a un’altra apertura"
+ "opening_grips.overlap": "Si sovrapporrebbe a un’altra apertura",
+ "opening_grips.space": "Distribuisci uniformemente",
+ "opening_grips.space.no": "Selezionare tre o più porte o finestre di un muro che stiano tra le due esterne",
+ "opening_grips.flip.hint": "Spazio: lato di apertura · F: lato delle cerniere",
+ "opening_grips.butts": "Il muro {wall} si appoggia a questo muro dove andrebbe l’apertura"
 }

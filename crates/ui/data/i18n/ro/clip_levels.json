@@ -8,6 +8,7 @@
  "clip.why.rebar": "Barele trăiesc în elementul lor gazdă: copiați gazda împreună cu ele sau mutați barele cu Altă gazdă…",
  "clip.why.refs": "O cotă are nevoie de elementele pe care le măsoară: copiați-le împreună cu ea",
  "clip.why.rooms": "O zonă este o listă de încăperi: copiați-i încăperile împreună cu ea",
+ "clip.why.taken": "Aceleași elemente sunt deja acolo; nu s-a adăugat nimic",
  "clip.why.same_level": "Elementele sunt deja la acest nivel: alegeți altul",
  "clip.why.view": "O adnotare a unei secțiuni sau a unei planșe rămâne în vederea sa",
  "clip.why.area": "Ariile care s-ar suprapune cu alta din aceeași schemă au fost omise"

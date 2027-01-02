@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} تہیں گزرتی ہیں{node}",
  "edit_panels.we.node": " · {n} دیواروں کا نوڈ",
  "edit_panels.we.enter_number": "عدد درج کریں",
- "edit_panels.we.layer": "\n{name} {mm} mm · ترجیح {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · ترجیح {pr}{core}",
  "edit_panels.we.core": " · کور",
- "edit_panels.we.totals": "اوپننگز پر واپسی: {wrap}\nپروجیکشنز: {add} m³\nفی تہہ نالیاں: {cut}{layers}",
+ "edit_panels.we.totals": "اوپننگز پر واپسی: {wrap}\nپروجیکشنز: {add}\nفی تہہ نالیاں: {cut}{layers}",
  "edit_panels.sv.section": "سیکشن",
  "edit_panels.sv.elevation": "ایلیویشن",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "پہلے آغازی نقطہ بتائیں",
  "edit_panels.dim.min_refs": "کم از کم دو حوالے بتائیں",
  "edit_panels.dim.no_wall": "یہ گرڈ لائن کسی سیدھی دیوار کو نہیں کاٹتی، اور ڈائمینشن کو جمنے کے لیے دیوار چاہیے",
+ "edit_panels.dim.angle_lines": "زاویے کے لیے دو سیدھی دیواریں چاہییں جو متوازی نہ ہوں",
  "edit_panels.dim.fail": "ڈائمینشن نہیں بنی: {e}",
  "edit_panels.sec.added_grips": "“{name}” شامل ہو گیا: رخ پلٹنے کے لیے تیر اور گہرائی طے کرنے کے لیے ٹوٹے کنارے کو کھینچیں"
 }

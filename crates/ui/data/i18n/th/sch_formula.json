@@ -185,5 +185,7 @@
  "sch.group_fold": "ยุบกลุ่ม",
  "sch.group_unfold": "ขยายกลุ่ม",
  "sch.partial_tip": "ยอดรวมบางส่วน: มีค่าเพียง {n} จาก {m} แถว ไม่มีค่า: {rows}",
- "sch.partial_total": "{total} ({n} จาก {m})"
+ "sch.partial_total": "{total} ({n} จาก {m})",
+ "sch.f.empty_zero": "นับเป็นศูนย์ ไม่มีค่าใน: {cols}",
+ "sch.f.empty_note": "เซลล์ที่นับค่าว่างเป็นศูนย์: {n}"
 }

@@ -5,10 +5,10 @@
 //! of the component products). A circuit whose panel or devices do not resolve is skipped with a
 //! warning, never a failure.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use ddc_model::{CircuitKind, Error, Snapshots};
-use rusqlite::{params, Connection, OptionalExtension};
+use ddc_model::{CableTrace, CircuitDevice, CircuitKind, CircuitSpec, Error};
+use rusqlite::{Connection, OptionalExtension};
 
 use super::{PCircuit, Plan, Rd};
 use crate::ifc::reader::StepFile;
@@ -167,22 +167,21 @@ pub(super) fn read(
     out
 }
 
-/// Writes the circuits after the components and runs are in the model; a way number or a device
-/// connector that is already taken keeps its row. Returns the circuits stored.
-pub(super) fn apply(
+/// What the file says of the circuits of each panel (its plan index), by way number. `noted` are
+/// the ways the last import noted or that are here, `dead` the devices that stay deleted.
+pub(super) fn ways<'n>(
     pl: &Plan,
     comp_ids: &[i64],
     systems: &HashMap<&str, i64>,
+    dead: &HashSet<i64>,
+    noted: impl Fn(usize) -> Option<&'n BTreeSet<u32>>,
     db: &Connection,
-    snaps: &mut Snapshots,
     warnings: &mut Vec<String>,
-) -> Result<usize, Error> {
+) -> Result<BTreeMap<usize, BTreeMap<u32, CircuitSpec>>, Error> {
+    let mut said: BTreeMap<usize, BTreeMap<u32, CircuitSpec>> = BTreeMap::new();
     if pl.circuits.is_empty() {
-        return Ok(0);
+        return Ok(said);
     }
-    snaps.watermark(db, "elec_circuit")?;
-    snaps.watermark(db, "elec_circuit_dev")?;
-    snaps.watermark(db, "elec_cable")?;
     let levels: Vec<(i64, f64)> = db
         .prepare("SELECT id, elevation FROM level ORDER BY elevation")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
@@ -192,9 +191,10 @@ pub(super) fn apply(
         let z = p.iter().map(|q| q.2).fold(f64::INFINITY, f64::min);
         levels.iter().rev().find(|l| l.1 <= z + 1e-6).or(levels.first()).map(|l| l.0)
     };
-    let mut stored = 0;
+    let numbered: HashSet<(usize, u32)> = pl.circuits.iter().map(|c| (c.panel, c.number)).collect();
+    // of two circuits of the file with one way or one device connector the first has it
+    let mut fed: HashSet<(usize, &str)> = HashSet::new();
     for c in &pl.circuits {
-        let panel = comp_ids[c.panel];
         let sys = if c.system.is_empty() {
             None
         } else {
@@ -209,66 +209,48 @@ pub(super) fn apply(
                     .optional()?,
             }
         };
-        let number: i64 = if c.number == 0 {
-            db.query_row(
-                "SELECT COALESCE(MAX(number),0)+1 FROM elec_circuit WHERE panel=?1",
-                [panel],
-                |r| r.get(0),
-            )?
+        let ways = said.entry(c.panel).or_default();
+        let number = if c.number == 0 {
+            let free = |n: &u32| !ways.contains_key(n) && !numbered.contains(&(c.panel, *n));
+            let known = || noted(c.panel).into_iter().flatten().copied();
+            let top = known().chain(ways.keys().copied()).chain(numbered.iter().filter(|x| x.0 == c.panel).map(|x| x.1)).max();
+            known().find(free).unwrap_or(top.map_or(1, |n| n + 1))
         } else {
-            c.number as i64
+            c.number
         };
-        let taken: i64 = db.query_row(
-            "SELECT count(*) FROM elec_circuit WHERE panel=?1 AND number=?2",
-            params![panel, number],
-            |r| r.get(0),
-        )?;
-        if taken > 0 {
-            warnings.push(crate::words::said("io.w.ifcImpCircuitWayTaken", &[("name", &c.name), ("n", &number.to_string())]));
+        if ways.contains_key(&number) {
+            warnings.push(way_taken(&c.name, number));
             continue;
         }
-        db.execute(
-            "INSERT INTO elec_circuit(panel,number,name,kind,system,voltage,poles,breaker,cable,\
-             max_drop,cos_phi,laying,ambient_c,grouped,conductor,load_type,rcd,cable_type) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
-            params![
-                panel,
-                number,
-                c.name,
-                c.kind.name(),
-                sys,
-                c.voltage,
-                c.poles,
-                c.breaker,
-                c.cable,
-                c.max_drop,
-                c.cos_phi,
-                c.laying,
-                c.ambient_c,
-                c.grouped,
-                c.conductor.name(),
-                c.load_type,
-                c.rcd,
-                c.cable_type
-            ],
-        )?;
-        let id = db.last_insert_rowid();
+        let mut spec = CircuitSpec::new(comp_ids[c.panel], c.kind, vec![]);
+        spec.number = number;
+        spec.name = c.name.clone();
+        spec.system = sys;
+        spec.voltage = c.voltage;
+        spec.poles = c.poles;
+        spec.breaker = c.breaker;
+        spec.cable = c.cable;
+        spec.max_drop = c.max_drop;
+        spec.cos_phi = c.cos_phi;
+        spec.laying = c.laying.clone();
+        spec.ambient_c = c.ambient_c;
+        spec.grouped = c.grouped;
+        spec.conductor = c.conductor;
+        spec.load_type = c.load_type.clone();
+        spec.rcd = c.rcd.clone();
+        spec.cable_type = c.cable_type.clone();
         for (comp, conn, load) in &c.devices {
-            db.execute(
-                "INSERT OR IGNORE INTO elec_circuit_dev(circuit,comp,connector,load) \
-                 VALUES (?1,?2,?3,?4)",
-                params![id, comp_ids[*comp], conn, load],
-            )?;
-        }
-        for p in &c.cables {
-            if let Some(level) = level_of(p) {
-                db.execute(
-                    "INSERT INTO elec_cable(circuit,level,points) VALUES (?1,?2,?3)",
-                    params![id, level, ddc_model::points_text(p)],
-                )?;
+            if fed.insert((*comp, conn.as_str())) && !dead.contains(&comp_ids[*comp]) {
+                spec.devices.push(CircuitDevice { comp: comp_ids[*comp], connector: conn.clone(), load: *load });
             }
         }
-        stored += 1;
+        let cables = c.cables.iter().filter_map(|p| Some(CableTrace { level: level_of(p)?, points: p.clone() }));
+        spec.trace = cables.collect();
+        ways.insert(number, spec);
     }
-    Ok(stored)
+    Ok(said)
+}
+
+pub(super) fn way_taken(name: &str, number: u32) -> String {
+    crate::words::said("io.w.ifcImpCircuitWayTaken", &[("name", &name.to_string()), ("n", &number.to_string())])
 }

@@ -26,5 +26,7 @@
  "off_why.in_use": "Kullanımda",
  "off_why.unsaved": "Önce kaydedin",
  "off_why.read_end": "Önce metni sonuna kadar okuyun",
- "off_why.read_width": "Metnin tamamını görmek için pencereyi genişletin"
+ "off_why.read_width": "Metnin tamamını görmek için pencereyi genişletin",
+ "off_why.no_sheet": "Önce bir pafta açın",
+ "off_why.no_set": "Henüz pafta seti yok"
 }

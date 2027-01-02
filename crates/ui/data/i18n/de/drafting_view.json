@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Detailansicht „{name}“ gelöscht",
  "drafting_view.err": "Detailansicht: {e}",
  "drafting_view.name_taken": "Eine Detailansicht namens „{name}“ existiert bereits",
- "drafting_view.name_empty": "Der Name darf nicht leer sein",
+ "drafting_view.name_empty": "Der Name darf nicht leer sein. Geben Sie einen Namen ein.",
  "drafting_view.stale": "Erledigt, aber die Ansicht wurde nicht aktualisiert: {e}",
  "drafting_view.delete_ask": "„{name}“ und seine {n} Beschriftungen löschen?",
  "drafting_view.delete_yes": "Löschen",

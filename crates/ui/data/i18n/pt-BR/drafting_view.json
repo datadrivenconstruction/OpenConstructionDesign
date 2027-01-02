@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Vista de desenho \"{name}\" eliminada",
  "drafting_view.err": "Vista de desenho: {e}",
  "drafting_view.name_taken": "Já existe uma vista de desenho com o nome \"{name}\"",
- "drafting_view.name_empty": "O nome não pode estar vazio",
+ "drafting_view.name_empty": "O nome não pode estar vazio. Digite um nome.",
  "drafting_view.stale": "Concluído, mas a vista não foi atualizada: {e}",
  "drafting_view.delete_ask": "Excluir \"{name}\" e as suas {n} anotações?",
  "drafting_view.delete_yes": "Excluir",

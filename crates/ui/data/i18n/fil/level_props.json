@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Sinukat hanggang {name}, ang level sa itaas.",
  "level_props.level.plan_sheet": "Gumawa ng sheet ng plano",
  "level_props.level.plan_sheet_tip": "Inilalagay ang plano ng bagong level sa sarili nitong sheet. Isang undo ang nag-aalis sa dalawa.",
+ "level_props.level.copy": "Kopyahin ang nasa {name}",
  "level_props.sheets.pick": "Pumili ng kahit isang level"
 }

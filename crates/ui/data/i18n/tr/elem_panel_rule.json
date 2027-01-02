@@ -1,5 +1,6 @@
 {
  "elem.panel_select_wall": "Duvarı seç",
  "cmd.elem.panel_select_wall": "Duvarı seç",
+ "cmd.elem.show_subject": "Göster",
  "elem.left_in_place": "Yerinde bırakıldı: {kinds}. Panel kendi duvarına aittir; kütleler ve açıklamalar kendiliğinden silinir."
 }

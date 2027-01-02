@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "尚无脚本",
  "view_cmds.scripts.empty_hint": "脚本是编辑文件（JSON 信封）。通过“添加脚本”添加；它会被复制到此文件夹。",
  "view_cmds.scripts.pick": "在列表中选择一个脚本",
- "view_cmds.scripts.blocked": "无法读取此脚本",
+ "view_cmds.scripts.blocked": "无法读取此脚本。请选择其他脚本。",
  "view_cmds.scripts.unreadable": "未能读取脚本：{e}",
  "view_cmds.scripts.group": "{title}：{n} 项操作",
  "view_cmds.scripts.counts": "新建 {new}，更改 {changed}，删除 {deleted}",

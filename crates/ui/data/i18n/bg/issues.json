@@ -53,7 +53,7 @@
  "issues.issue.created": "Проблемът е създаден: {title}",
  "issues.issue.open": "Отворен",
  "issues.issue.exists": "Вече е регистриран като проблем #{id}.",
- "issues.issue.elems_gone": "Нито един от свързаните елементи не съществува в този модел.",
+ "issues.issue.elems_gone": "Нито един от свързаните елементи не съществува в този модел. Проверете дали това е правилният проект.",
  "issues.bcf.import_title": "Импорт на BCF",
  "issues.bcf.export_title": "Експорт на BCF",
  "issues.bcf.imported": "Импортирани {n} проблема ({created} нови, {updated} обновени). Намерени елементи: {matched}, ненамерени: {unmatched}.",

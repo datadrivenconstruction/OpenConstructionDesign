@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Contururile arată noile straturi. Îmbinările, încăperile și cantitățile se actualizează după confirmarea modificării.",
+ "type_layers.draft_limit": "Previzualizare: {n} din {of} elemente",
  "type_layers.layer.insert": "Inserează strat dedesubt",
  "type_layers.layer.delete": "Șterge stratul",
  "type_layers.layer.delete_last": "Un tip are nevoie de cel puțin un strat",

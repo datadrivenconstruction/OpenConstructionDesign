@@ -60,6 +60,11 @@ enum Act {
 }
 
 fn load(st: &mut St, ed: &Editor, material: &str) {
+    let other = st.name != material;
+    let was = match st.slot.as_ref().map(|s| &s.source) {
+        Some(TextureSource::File(p)) => p.clone(),
+        _ => String::new(),
+    };
     st.rev = Some(ed.cache_key());
     st.name = material.to_string();
     let row = ed
@@ -72,8 +77,12 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
     st.scale = st.slot.as_ref().map_or(1.0, |s| s.scale_m);
     st.rot = st.slot.as_ref().map_or(0.0, |s| s.rotation_deg);
     st.embed = matches!(st.slot.as_ref().map(|s| &s.source), Some(TextureSource::Embedded));
-    if let Some(TextureSource::File(p)) = st.slot.as_ref().map(|s| &s.source) {
-        st.path = p.clone();
+    // a typed path stays with its material and never moves to the next one
+    if other || st.path == was {
+        st.path = match st.slot.as_ref().map(|s| &s.source) {
+            Some(TextureSource::File(p)) => p.clone(),
+            _ => String::new(),
+        };
     }
     st.preview = None;
     st.error = None;
@@ -83,9 +92,16 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
     if let (Some(tex), Some(row)) = (&st.slot, row) {
         let layer = match &tex.source {
             TextureSource::Builtin(k) => TexLayer::builtin(k, Some(tex.scale_m as f32), 0.0),
-            TextureSource::File(p) => image_layer(&ddc_model::fs::read(p).unwrap_or_default()),
+            TextureSource::File(p) => {
+                let now = crate::mat_tex::picture_path(ed.model.sql().path(), p);
+                image_layer(&ddc_model::fs::read(&now).unwrap_or_default())
+            }
             TextureSource::Embedded => image_layer(row.image.as_deref().unwrap_or_default()),
         };
+        // a picture file that moved or broke: say so, the surface shows grey
+        if layer.is_none() {
+            st.error = Some(t("mat_texture.tex.bad_image"));
+        }
         PREVIEW_LAYER.with(|p| *p.borrow_mut() = layer);
     } else {
         PREVIEW_LAYER.with(|p| *p.borrow_mut() = None);
@@ -507,6 +523,17 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_picture_file_is_said() {
+        let (ctx, mut ed) = (font_ctx(), Editor::new_in_memory().unwrap());
+        let gone = MaterialTexture { source: TextureSource::File("no/such/picture.png".into()), scale_m: 1.0, rotation_deg: 0.0 };
+        assert!(apply_act(&mut ed, "brick", Act::Set(gone, None)));
+        ST.with(|s| *s.borrow_mut() = St::default());
+        let _ = draw(&ctx, &mut ed);
+        assert!(ST.with(|s| s.borrow().error.is_some()));
+        ST.with(|s| *s.borrow_mut() = St::default());
+    }
+
+    #[test]
     fn numbers_apply_as_one_undo_step() {
         let mut ed = Editor::new_in_memory().unwrap();
         let tex = MaterialTexture::builtin("brick", 0.6);
@@ -519,6 +546,63 @@ mod tests {
         assert_eq!(back[0].tex.scale_m, 0.6);
         // a refused value changes nothing
         assert!(!apply_act(&mut ed, "brick", Act::Numbers(0.0, 0.0)));
+    }
+
+    /// The window picks another material above the section: a typed size is applied to the
+    /// one it was typed for, at the press, before the click picks.
+    #[test]
+    fn a_typed_tile_size_survives_a_click_on_another_material() {
+        fn frame(ctx: &egui::Context, ed: &mut Editor, mat: &mut &'static str, events: Vec<egui::Event>) -> (egui::Rect, egui::FullOutput) {
+            let mut other = egui::Rect::NOTHING;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 900.0))),
+                events,
+                ..Default::default()
+            };
+            let out = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let r = ui.button("other material");
+                    other = r.rect;
+                    if r.clicked() {
+                        *mat = "concrete";
+                    }
+                    section(ui, ed, mat);
+                });
+            });
+            (other, out)
+        }
+        fn shown_at(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| shown_at(s, text)),
+                _ => None,
+            }
+        }
+        fn button(pos: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE },
+            ]
+        }
+        let (ctx, mut ed) = (font_ctx(), Editor::new_in_memory().unwrap());
+        assert!(apply_act(&mut ed, "brick", Act::Set(MaterialTexture::builtin("brick", 0.6), None)));
+        ST.with(|s| *s.borrow_mut() = St::default());
+        let mut mat = "brick";
+        let _ = frame(&ctx, &mut ed, &mut mat, vec![]);
+        let (other, out) = frame(&ctx, &mut ed, &mut mat, vec![]);
+        let field = out.shapes.iter().find_map(|s| shown_at(&s.shape, "600")).expect("the tile size field");
+        frame(&ctx, &mut ed, &mut mat, button(field, true));
+        frame(&ctx, &mut ed, &mut mat, button(field, false));
+        let mut type_ = key_ev(egui::Key::End);
+        type_.extend(typed("250"));
+        frame(&ctx, &mut ed, &mut mat, type_);
+        frame(&ctx, &mut ed, &mut mat, button(other.center(), true));
+        frame(&ctx, &mut ed, &mut mat, button(other.center(), false));
+        frame(&ctx, &mut ed, &mut mat, vec![]);
+        assert_eq!(mat, "concrete");
+        let now = ed.model.material_textures().unwrap();
+        assert_eq!(now.iter().find(|r| r.material == "brick").unwrap().tex.scale_m, 0.25);
+        ST.with(|s| *s.borrow_mut() = St::default());
     }
 
     fn draw(ctx: &egui::Context, ed: &mut Editor) -> (f64, f64) {
@@ -585,5 +669,22 @@ mod tests {
         assert_eq!(keys(&en), keys(&ru));
         assert!(crate::tr_lang(true, "texture_hint.tex.hint", &[]).chars().any(|c| !c.is_ascii()));
         assert!(crate::tr_lang(false, "texture_hint.tex.hint", &[]).is_ascii());
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_image_path_never_moves_to_another_material() {
+        let ed = Editor::new_in_memory().unwrap();
+        let mut st = St::default();
+        load(&mut st, &ed, "Steel");
+        st.path = "a.png".into();
+        load(&mut st, &ed, "Steel");
+        assert_eq!(st.path, "a.png");
+        load(&mut st, &ed, "Timber");
+        assert_eq!(st.path, "");
     }
 }

@@ -4,7 +4,7 @@
  "level_ask.level.created": "Nagawa ang level na \"{name}\"",
  "level_ask.level.edited": "Nabago ang level na \"{name}\"",
  "level_ask.level.edited_stale": "Nabago ang level na \"{name}\", hindi na-refresh ang view: {err}",
- "level_ask.level.last": "Hindi mabubura ang huling level",
+ "level_ask.level.last": "Hindi mabubura ang huling level. Magdagdag muna ng isa pang antas.",
  "level_ask.level.deleted": "Nabura ang level",
  "level_ask.level.has": "{n} elemento ang nasa level na ito ({kinds}). Walang nabura.",
  "level_ask.level.title": "Burahin ang level na \"{name}\"",

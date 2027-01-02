@@ -98,7 +98,7 @@ impl Line {
 /// Levels that carry something: a bare reference level is no storey.
 fn storeys(db: &Connection, z: &Elevations) -> Result<Vec<(i64, f64)>, Error> {
     let sql = "SELECT level FROM wall UNION SELECT level FROM slab UNION SELECT level FROM room \
-               UNION SELECT level FROM comp UNION SELECT level FROM mep_run";
+               UNION SELECT level FROM comp UNION SELECT level FROM mep_run ORDER BY 1";
     let mut st = db.prepare(sql)?;
     let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     Ok(ids.into_iter().filter_map(|l| Some((l, *z.get(&l)?))).collect())

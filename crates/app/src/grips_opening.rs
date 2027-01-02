@@ -3,11 +3,14 @@
 //! Plan grips and flips for a placed door or window: slide along its wall, width by its jambs,
 //! flip hand, flip facing.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::grips::{Change, Grip, Kind, Role};
 use crate::shell::EditorApp;
+use crate::opening_tool::{butting, HostWall, OpeningType, PlaceError, Stands};
 use crate::temp_dims::TempDim;
-use ddc_geom::{v2, V2};
+use ddc_geom::arc::ArcAxis;
+use ddc_geom::{v2, Tol, V2};
 use ddc_model::{Error, Model, OpeningSpec, Swing};
 use std::sync::Arc;
 
@@ -73,13 +76,15 @@ fn depth_at(a: V2, u: V2, s: &OpeningSpec, y: f64) -> V2 {
 
 /// Grips of one opening: move along the wall; doors and windows also get their jambs,
 /// the depth in the wall and the two flips.
-/// Voids and openings in arc walls keep the slide drag and the panel only.
+/// Voids keep the slide drag and the panel only; in an arc wall every opening does, with its
+/// distances to the ends and neighbours read along the arc.
 pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
     let r = row(m, id)?;
-    let Some((a, u, _)) = axis(m, r.wall)? else {
+    let Some(line) = run(m, r.wall)? else {
         return Ok(vec![]);
     };
-    let c = a + u * (r.spec.along + r.spec.width / 2.0);
+    let (a, u) = (line.a, line.u);
+    let c = line.at(r.spec.along + r.spec.width / 2.0);
     let mk = |role, pos| Grip {
         kind: Kind::Opening,
         id,
@@ -88,7 +93,7 @@ pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
         view: view.to_string(),
     };
     let mut out = vec![mk(Role::Move, c)];
-    if r.spec.kind != "void" {
+    if r.spec.kind != "void" && line.arc.is_none() {
         for k in [0, 1] {
             out.push(mk(Role::Side(k), a + u * (r.spec.along + r.spec.width * f64::from(k))));
         }
@@ -100,11 +105,85 @@ pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
     Ok(out)
 }
 
+/// The axis of a wall read by the length along it: straight, or an arc.
+struct Run {
+    a: V2,
+    u: V2,
+    len: f64,
+    arc: Option<ArcAxis>,
+}
+
+impl Run {
+    fn at(&self, s: f64) -> V2 {
+        self.arc.as_ref().map_or(self.a + self.u * s, |c| c.point_at(s))
+    }
+
+    fn param(&self, p: V2) -> f64 {
+        self.arc.as_ref().map_or_else(|| (p - self.a).dot(self.u), |c| c.param_of(p))
+    }
+
+    fn off(&self, p: V2) -> f64 {
+        self.arc.as_ref().map_or_else(|| left(self.u).dot(p - self.a), |c| (p - c.point_at(c.param_of(p))).len())
+    }
+}
+
+fn run(m: &Model, wall: i64) -> Result<Option<Run>, Error> {
+    if let Some((a, u, len)) = axis(m, wall)? {
+        return Ok(Some(Run { a, u, len, arc: None }));
+    }
+    let bulge = m.wall_bulge(wall)?;
+    let (a, b): (V2, V2) = m.sql().query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [wall], |r| {
+        Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?)))
+    })?;
+    let arc = (bulge != 0.0).then(|| ArcAxis::new(a, b, bulge, Tol::default()).ok()).flatten();
+    Ok(arc.map(|c| Run { a, u: v2(1.0, 0.0), len: c.length(), arc: Some(c) }))
+}
+
+/// Refuses a new place or size that runs into a wall standing against the host at a corner or a T.
+/// Touching its face passes, and so does an opening that already stood in it.
+pub(crate) fn butts_anew(m: &Model, wall: i64, was: &OpeningSpec, now: &OpeningSpec) -> Result<(), Error> {
+    match butt_of(m, wall, was, now)? {
+        Some(other) => Err(Error::Invalid(PlaceError::Butts { wall: other }.to_string())),
+        None => Ok(()),
+    }
+}
+
+/// The wall [`butts_anew`] refuses for.
+pub(crate) fn butt_of(m: &Model, wall: i64, was: &OpeningSpec, now: &OpeningSpec) -> Result<Option<i64>, Error> {
+    let mut st = m.sql().prepare(
+        "SELECT id, ax, ay, bx, by, height, offset0, bulge, base_offset, \
+         EXISTS(SELECT 1 FROM elem_phase WHERE kind='wall' AND ref=wall.id AND demolished IS NOT NULL), \
+         COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=wall.wtype),0) \
+         FROM wall WHERE level=(SELECT level FROM wall WHERE id=?1)",
+    )?;
+    let mut stands = Stands::new();
+    let walls = st
+        .query_map([wall], |r| {
+            let (a, b) = (v2(r.get(1)?, r.get(2)?), v2(r.get(3)?, r.get(4)?));
+            let (height, total): (f64, f64) = (r.get(5)?, r.get(10)?);
+            let (half, bulge) = (total / 2.0, r.get(7)?);
+            let mid = ddc_model::wall_offset0_or_centred(r.get(6)?, total) + half;
+            let run = ddc_geom::arc::axis_length(a, b, bulge);
+            stands.insert(r.get(0)?, (!r.get::<_, bool>(9)?).then_some(r.get(8)?));
+            Ok(HostWall { id: r.get(0)?, a, b, height, half, mid, peak: height, top: None, roofed: false, run, bulge })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(host) = walls.iter().find(|w| w.id == wall) else {
+        return Ok(None);
+    };
+    let hit = |s: &OpeningSpec| {
+        let t = OpeningType { width: s.width, sill: s.sill, height: s.height, ..OpeningType::door() };
+        butting(host, &walls, &stands, s.along, &t)
+    };
+    Ok(hit(now).filter(|&other| hit(was) != Some(other)))
+}
+
 /// The slid opening must not overlap a neighbour in the same wall.
 fn check_free(m: &Model, id: i64, wall: i64, s: &OpeningSpec) -> Result<(), Error> {
     let n: i64 = m.sql().query_row(
-        "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along < ?4 AND along + width > ?3",
-        rusqlite::params![wall, id, s.along + EPS, s.along + s.width - EPS],
+        "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along < ?4 AND along + width > ?3 \
+         AND sill < ?6 AND sill + height > ?5",
+        rusqlite::params![wall, id, s.along + EPS, s.along + s.width - EPS, s.sill + EPS, s.sill + s.height - EPS],
         |r| r.get(0),
     )?;
     if n > 0 {
@@ -118,13 +197,16 @@ fn check_free(m: &Model, id: i64, wall: i64, s: &OpeningSpec) -> Result<(), Erro
 pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
     let id = g.id;
     let r = row(m, id)?;
-    let (a, u, len) = axis(m, r.wall)?
-        .ok_or_else(|| Error::Invalid(format!("opening {id}: wall {} is curved", r.wall)))?;
+    let line = run(m, r.wall)?.filter(|l| l.arc.is_none() || g.role == Role::Move);
+    let line = line.ok_or_else(|| Error::Invalid(format!("opening {id}: wall {} is curved", r.wall)))?;
+    let (a, u, len) = (line.a, line.u, line.len);
     let (mut spec, mut swing) = (r.spec, r.swing);
+    let was = spec.clone();
     match g.role {
         Role::Move => {
-            let t = (to - a).dot(u) - spec.width / 2.0;
-            spec.along = t.clamp(0.0, (len - spec.width).max(0.0));
+            let t = line.param(to) - spec.width / 2.0;
+            let e = if line.arc.is_some() { m.opening_margin(r.wall, spec.width)? } else { 0.0 };
+            spec.along = t.clamp(e, (len - spec.width - e).max(e));
             check_free(m, id, r.wall, &spec)?;
         }
         // the other jamb stays
@@ -148,8 +230,9 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
         Role::FlipFacing => swing.side = !swing.side,
         _ => return Err(Error::Invalid("not an opening grip".into())),
     }
-    let p0 = a + u * spec.along;
-    Ok(Change::Opening(id, spec.clone(), swing, p0, p0 + u * spec.width))
+    butts_anew(m, r.wall, &was, &spec)?;
+    let (p0, p1) = (line.at(spec.along), line.at(spec.along + spec.width));
+    Ok(Change::Opening(id, spec.clone(), swing, p0, p1))
 }
 
 /// Clear gaps of the moved opening along its wall, as temporary dimensions a person can type into:
@@ -158,14 +241,16 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
 pub fn gaps(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
     let go = || -> Result<Vec<TempDim>, Error> {
         let r = row(m, g.id)?;
-        let (a, u, len) = axis(m, r.wall)?.ok_or_else(|| Error::Invalid("curved wall".into()))?;
-        let w = r.spec.width;
-        let along = ((to - a).dot(u) - w / 2.0).clamp(0.0, (len - w).max(0.0));
+        let line = run(m, r.wall)?.ok_or_else(|| Error::Invalid("no wall axis".into()))?;
+        let (w, len) = (r.spec.width, line.len);
+        let e = if line.arc.is_some() { m.opening_margin(r.wall, w)? } else { 0.0 };
+        let along = (line.param(to) - w / 2.0).clamp(e, (len - w - e).max(e));
         let (mut lo, mut hi) = (0.0_f64, len);
         let mut st = m
             .sql()
-            .prepare("SELECT along, width FROM opening WHERE wall=?1 AND id<>?2")?;
-        let others = st.query_map(rusqlite::params![r.wall, g.id], |x| Ok((x.get::<_, f64>(0)?, x.get::<_, f64>(1)?)))?;
+            .prepare("SELECT along, width FROM opening WHERE wall=?1 AND id<>?2 AND sill < ?4 AND sill + height > ?3")?;
+        let (z0, z1) = (r.spec.sill + EPS, r.spec.sill + r.spec.height - EPS);
+        let others = st.query_map(rusqlite::params![r.wall, g.id, z0, z1], |x| Ok((x.get::<_, f64>(0)?, x.get::<_, f64>(1)?)))?;
         for o in others {
             let (oa, ow) = o?;
             if oa + ow <= along + w / 2.0 {
@@ -174,7 +259,7 @@ pub fn gaps(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
                 hi = hi.min(oa);
             }
         }
-        let at = |t: f64| a + u * t;
+        let at = |t: f64| line.at(t);
         let mk = |from: f64, jamb: f64| TempDim {
             a: at(from),
             b: at(jamb),
@@ -205,16 +290,17 @@ pub fn retarget(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
         return None;
     }
     let r = row(m, g.id).ok()?;
-    let (a, u, _) = axis(m, r.wall).ok()??;
+    let line = run(m, r.wall).ok()??;
+    let (a, u) = (line.a, line.u);
     if g.role == Role::Depth {
         let p = m.opening_frame_place(g.id).ok()??;
         return Some(depth_at(a, u, &r.spec, p.faces.0 + value + p.frame / 2.0));
     }
-    let on_axis = |p: V2| left(u).dot(p - a).abs() < 1e-6;
+    let on_axis = |p: V2| line.off(p).abs() < 1e-6;
     if !on_axis(d.a) || !on_axis(d.b) {
         return None;
     }
-    let (ta, tb) = ((d.a - a).dot(u), (d.b - a).dot(u));
+    let (ta, tb) = (line.param(d.a), line.param(d.b));
     let (jl, jr) = (r.spec.along, r.spec.along + r.spec.width);
     let from_left = ta <= tb + EPS;
     // the dimension ends on one of its own jambs
@@ -223,10 +309,12 @@ pub fn retarget(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
     }
     let w = r.spec.width;
     let centre = if from_left { ta + value + w / 2.0 } else { ta - value - w / 2.0 };
-    Some(a + u * centre)
+    Some(line.at(centre))
 }
 
 pub fn write(m: &mut Model, id: i64, spec: &OpeningSpec, swing: Swing) -> Result<(), Error> {
+    let wall = row(m, id)?.wall;
+    m.opening_under_top(wall, Some(id), spec)?;
     m.update_opening_with(id, spec, swing)
 }
 
@@ -247,7 +335,38 @@ pub fn flip_each(m: &mut Model, ids: &[i64], hand: bool) -> Result<(), Error> {
 
 /// `flip_each` as one journal record, so one undo step undoes every flip.
 pub fn flip(m: &mut Model, ids: &[i64], hand: bool) -> Result<(), Error> {
-    m.atomic("wall_opening_swing", |m| flip_each(m, ids, hand))
+    m.atomic("wall_opening_swing", |m| m.with_derived_held(|m| flip_each(m, ids, hand)))
+}
+
+#[cfg(test)]
+mod flip_recompute_tests {
+    use crate::editor::Editor;
+
+    #[test]
+    fn many_doors_flipped_are_recomputed_once() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let t = e.types[0].id;
+        let w = ddc_model::WallSpec { a: (0.0, 0.0), b: (20.0, 0.0), level: e.level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let w = e.model.add_wall(&w).unwrap();
+        let doors: Vec<i64> = (0..6)
+            .map(|k| {
+                let o = ddc_model::OpeningSpec { along: 1.0 + 3.0 * k as f64, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+                e.model.add_opening(w, &o).unwrap()
+            })
+            .collect();
+        let before = e.model.opening_swing(doors[5]).unwrap();
+        let (done, phases) = ddc_model::perf::scoped(|| super::flip(&mut e.model, &doors, true));
+        done.unwrap();
+        let recomputed: u64 = phases.iter().filter(|p| p.name == "regen.partial" || p.name == "regen.full").map(|p| p.calls).sum();
+        assert_eq!(recomputed, 1, "one recompute for the whole flip");
+        assert_ne!(e.model.opening_swing(doors[5]).unwrap(), before);
+    }
+}
+
+/// The selection is doors and windows only: Space and F then turn them.
+pub fn flippable(ed: &Editor) -> bool {
+    let turns = |s: &Sel| matches!(s, Sel::Opening(id) if ed.opening(*id).is_some_and(|o| o.kind != crate::opening_tool::Kind::Void));
+    !ed.selection.is_empty() && ed.selection.iter().all(turns)
 }
 
 /// Flips every selected door or window (hinge side or facing) in one undo step.
@@ -275,10 +394,81 @@ pub fn flip_selected(ed: &mut Editor, hand: bool) -> usize {
             n
         }
         Err(e) => {
-            ed.status = Some(crate::tr("opening_grips.flip.fail", &[("why", &e.to_string())]));
+            ed.status = Some(crate::tr("opening_grips.flip.fail", &[("why", &e.in_words())]));
             0
         }
     }
+}
+
+/// Three or more selected openings of one wall spread so that the clear gaps between neighbours
+/// are equal; the outer two stay. One undo step.
+pub fn space_selected(ed: &mut Editor, ids: &[i64]) -> bool {
+    let mut os: Vec<_> = ids.iter().filter_map(|&id| ed.opening(id).copied()).collect();
+    os.sort_by(|a, b| a.along.total_cmp(&b.along));
+    let edits = spaced(&os, &ed.openings.iter().filter(|o| !ids.contains(&o.id)).copied().collect::<Vec<_>>());
+    let Some(edits) = edits else {
+        ed.say(crate::status::Severity::Refusal, crate::tr("opening_grips.space.no", &[]));
+        return false;
+    };
+    // a pinned or locked one would leave the gaps unequal: none moves and the refusal is said
+    let id = |e: &ddc_model::Edit| match e {
+        ddc_model::Edit::Opening { id, .. } => *id,
+        _ => 0,
+    };
+    let free: Vec<i64> = match ed.model.split_pinned(&edits).and_then(|(e, _)| ed.model.split_locked(&e)) {
+        Ok((e, _)) => e.iter().map(id).collect(),
+        Err(_) => return false,
+    };
+    if free.len() < edits.len() {
+        let held = edits.into_iter().filter(|e| !free.contains(&id(e))).collect();
+        let _ = crate::multi_edit::apply(ed, held, &[], "type_dialog.status.openings_changed");
+        return false;
+    }
+    !edits.is_empty() && crate::multi_edit::apply(ed, edits, &[], "type_dialog.status.openings_changed").is_ok_and(|c| c.changed > 0)
+}
+
+/// The moves that even out `os`, sorted along their wall; None when they have no such places
+/// (fewer than three, two walls, no room, or another opening of the wall in the way).
+fn spaced(os: &[crate::opening_tool::Placed], others: &[crate::opening_tool::Placed]) -> Option<Vec<ddc_model::Edit>> {
+    let (first, last) = (os.first()?, os.last()?);
+    if os.len() < 3 || os.iter().any(|o| o.wall != first.wall) {
+        return None;
+    }
+    let widths: f64 = os.iter().map(|o| o.width).sum();
+    let gap = (last.along + last.width - first.along - widths) / (os.len() - 1) as f64;
+    if gap < -1e-9 {
+        return None;
+    }
+    let mut at = first.along + first.width + gap;
+    let mut edits = vec![];
+    for o in &os[1..os.len() - 1] {
+        // one above another is no clash
+        let hit = |p: &crate::opening_tool::Placed| {
+            p.wall == o.wall
+                && at < p.along + p.width - 1e-9
+                && p.along < at + o.width - 1e-9
+                && o.sill < p.sill + p.height - 1e-9
+                && p.sill < o.sill + o.height - 1e-9
+        };
+        if others.iter().any(hit) {
+            return None;
+        }
+        if (o.along - at).abs() > 1e-9 {
+            edits.push(ddc_model::Edit::Opening {
+                id: o.id,
+                wall: o.wall,
+                spec: OpeningSpec {
+                    along: at,
+                    width: o.width,
+                    height: o.height,
+                    sill: o.sill,
+                    kind: o.kind.model_name().into(),
+                },
+            });
+        }
+        at += o.width + gap;
+    }
+    Some(edits)
 }
 
 pub fn register(app: &mut EditorApp) {
@@ -352,7 +542,7 @@ mod tests {
         assert!(r.contains(&Role::FlipFacing));
         assert_eq!(roles(&e.model, v), vec![Role::Move]);
         e.model.set_wall_bulge(w, 0.3).unwrap();
-        assert!(all_grips(&e.model, Kind::Opening, d).unwrap().is_empty());
+        assert_eq!(roles(&e.model, d), vec![Role::Move], "an arc wall has no jamb or depth handles");
     }
 
     #[test]
@@ -510,6 +700,70 @@ mod tests {
     }
 
     #[test]
+    fn selected_openings_get_equal_gaps_and_the_outer_two_stay() {
+        let (mut e, w, d, o) = setup();
+        let mid = e.model.add_opening(w, &spec(2.1, "window")).unwrap();
+        e.reload().unwrap();
+        assert!(!space_selected(&mut e, &[d, o]), "two have nothing to even out");
+        assert!(space_selected(&mut e, &[o, d, mid]));
+        let at = |e: &Editor, id| e.opening(id).unwrap().along;
+        // 1.0..1.9 and 6.0..6.9 stay: 5.9 less three widths of 0.9, halved, is 1.6 a side
+        assert!((at(&e, mid) - 3.5).abs() < 1e-9);
+        assert_eq!((at(&e, d), at(&e, o)), (1.0, 6.0));
+        e.undo();
+        assert!((at(&e, mid) - 2.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_opening_above_the_place_does_not_block_the_spacing() {
+        let (mut e, w, d, o) = setup();
+        let mid = e.model.add_opening(w, &spec(2.1, "window")).unwrap();
+        let above = OpeningSpec { sill: 2.4, height: 0.4, ..spec(3.4, "window") };
+        e.model.add_opening(w, &above).unwrap();
+        e.reload().unwrap();
+        assert!(space_selected(&mut e, &[d, mid, o]));
+        assert!((e.opening(mid).unwrap().along - 3.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_door_in_an_arc_wall_has_distances_along_the_arc_and_takes_a_typed_one() {
+        let (mut e, w, d, _) = setup();
+        e.model.set_wall_bulge(w, 0.2).unwrap();
+        let margin = e.model.opening_margin(w, 0.9).unwrap();
+        let g = find(&e.model, d, Role::Move);
+        let dims = crate::grips::dims(&e.model, &g, g.pos).unwrap();
+        let left = dims.iter().position(|x| (x.value - 1.0).abs() < 1e-6).expect("arc length to the wall start");
+        dims.iter().find(|x| (x.value - 4.1).abs() < 1e-6).expect("arc length to the window");
+        crate::grips::apply_value(&mut e.model, &g, &dims[left], 1.5 + margin).unwrap();
+        assert!((row(&e.model, d).unwrap().spec.along - 1.5 - margin).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_drag_stops_at_the_face_of_the_wall_across_and_touching_it_passes() {
+        let (mut e, _, d, _) = setup();
+        let (level, wall_type, half) = (e.level, e.types[0].id, e.types[0].thickness() / 2.0);
+        let across = WallSpec { a: (5.0, 0.0), b: (5.0, 4.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        e.model.add_wall(&across).unwrap();
+        let g = find(&e.model, d, Role::Move);
+        apply(&mut e.model, &g, v2(5.0 - half - 0.45, 0.0)).unwrap();
+        let g = find(&e.model, d, Role::Move);
+        assert!(compute(&e.model, &g, v2(4.8, 0.0)).is_err());
+        assert!((row(&e.model, d).unwrap().spec.along - (4.1 - half)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_pinned_opening_keeps_the_spacing_from_moving_any() {
+        let (mut e, w, d, o) = setup();
+        let a = e.model.add_opening(w, &spec(2.1, "window")).unwrap();
+        let b = e.model.add_opening(w, &spec(4.9, "window")).unwrap();
+        e.reload().unwrap();
+        e.run_op(OpFn(Arc::new(move |m: &mut Model| m.pin(&[("opening", b)]).map(|_| ())))).unwrap();
+        assert!(!space_selected(&mut e, &[d, a, b, o]));
+        assert_eq!(e.opening(a).unwrap().along, 2.1);
+        assert_eq!(e.opening(b).unwrap().along, 4.9);
+    }
+
+    #[test]
     fn shortcut_flip_hits_all_selected_in_one_step_and_skips_voids() {
         let (mut e, w, d, o) = setup();
         let v = e.model.add_opening(w, &spec(8.0, "void")).unwrap();
@@ -583,6 +837,21 @@ mod tests {
             assert_eq!(now.get(&k), base.get(&k), "opening element {k} lost or moved");
         }
         assert!(e.opening(d).is_some() && e.opening(o).is_some());
+    }
+
+    /// A door 2.1 high under a transom from 2.1 to 2.7: it slides and measures past the transom.
+    #[test]
+    fn a_door_slides_under_a_transom() {
+        let (mut e, w, d, _) = setup();
+        let transom = OpeningSpec { along: 1.0, width: 0.9, sill: 2.1, height: 0.6, kind: "window".into() };
+        e.model.add_opening(w, &transom).unwrap();
+        let g = find(&e.model, d, Role::Move);
+        // centre 1.6: jambs 1.15 and 2.05, the next opening in its height starts at 6.0
+        let to = v2(1.6, 0.0);
+        let Change::Opening(_, s, ..) = compute(&e.model, &g, to).unwrap() else { panic!() };
+        assert!((s.along - 1.15).abs() < 1e-9);
+        let v: Vec<f64> = gaps(&e.model, &g, to).iter().map(|t| t.value).collect();
+        assert!((v[0] - 1.15).abs() < 1e-9 && (v[1] - 3.95).abs() < 1e-9, "{v:?}");
     }
 
     #[test]

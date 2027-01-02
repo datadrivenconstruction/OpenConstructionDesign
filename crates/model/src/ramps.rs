@@ -186,6 +186,24 @@ fn write(db: &Connection, s: &RampSpec, id: Option<i64>) -> Result<i64, Error> {
     Ok(db.last_insert_rowid())
 }
 
+/// Ramps that cannot be built, with what stands in for them.
+pub(crate) fn unbuilt(db: &Connection) -> Result<Vec<crate::views::StandIn>, Error> {
+    let ids: Vec<i64> = {
+        let mut st = db.prepare("SELECT id FROM ramp ORDER BY id")?;
+        let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v
+    };
+    let mut out = vec![];
+    for id in ids {
+        let s = load(db, id)?;
+        if layout(db, &s).is_err() {
+            let d = def(db, &s)?;
+            out.push((id, ddc_geom::ramp::axis_rings(&axis(&s), s.width), [d.base_z, d.base_z + d.rise]));
+        }
+    }
+    Ok(out)
+}
+
 /// Section prisms: sloped flights and landings.
 pub(crate) fn prisms(db: &Connection) -> Result<Vec<(i64, String, Prism)>, Error> {
     let ids: Vec<i64> = {
@@ -197,23 +215,8 @@ pub(crate) fn prisms(db: &Connection) -> Result<Vec<(i64, String, Prism)>, Error
     for id in ids {
         let spec = load(db, id)?;
         let t = spec.thickness;
-        // cannot be built (top below bottom, etc.): a flat placeholder along the axis, see `ramp_warnings`
-        let Ok(l) = layout(db, &spec) else {
-            let top = def(db, &spec)?.base_z;
-            for ring in ddc_geom::ramp::axis_rings(&axis(&spec), spec.width) {
-                out.push((
-                    id,
-                    spec.material.clone(),
-                    Prism {
-                        rings: vec![ring],
-                        bottom: Zfn::flat(top - t),
-                        top: Zfn::flat(top),
-                        voids: vec![],
-                    },
-                ));
-            }
-            continue;
-        };
+        // one that cannot be built has no body, see [`unbuilt`] and `ramp_warnings`
+        let Ok(l) = layout(db, &spec) else { continue };
         for f in &l.flights {
             let z = |z0: f64| Zfn {
                 o: f.start,
@@ -363,25 +366,39 @@ impl Model {
     /// Ramps of a level in the drawing: outlines, break line, ascent arrow. The part above the
     /// cut plane is not separated: the whole outline is a projection.
     pub fn ramps_plan(&self, level: i64, cut_height: f64) -> Result<Vec<crate::ViewPrim>, Error> {
-        use crate::{LineClass, ViewPrim};
+        self.ramp_prims(self.ramps(level)?, cut_height, crate::LineClass::Projection)
+    }
+
+    /// Ramps that come up to the level from below, seen whole from above, as the stairs are.
+    pub fn ramps_arriving(&self, level: i64) -> Result<Vec<crate::ViewPrim>, Error> {
+        let ids = self.ramps_to(level)?;
+        // a cut over the top of any ramp: no break line
+        self.ramp_prims(ids, 1e6, crate::LineClass::Beyond)
+    }
+
+    /// Ramps that end on this level and start on another.
+    pub fn ramps_to(&self, level: i64) -> Result<Vec<i64>, Error> {
+        let mut st = self.db.prepare("SELECT id FROM ramp WHERE top_level=?1 AND level<>?1 ORDER BY id")?;
+        let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
+    fn ramp_prims(&self, ids: Vec<i64>, cut_height: f64, class: crate::LineClass) -> Result<Vec<crate::ViewPrim>, Error> {
+        use crate::ViewPrim;
         let mut out = vec![];
-        for id in self.ramps(level)? {
+        for id in ids {
+            let Ok(p) = self.ramp_plan(id, cut_height) else {
+                out.extend(crate::views::unbuilt_edges("ramp", id, &self.ramp_axis_rings(id)?));
+                continue;
+            };
             let mut e = |a: ddc_geom::V2, b: ddc_geom::V2| {
                 out.push(ViewPrim::Edge {
                     table: "ramp",
                     element: id,
-                    class: LineClass::Projection,
+                    class,
                     a: (a.x, a.y),
                     b: (b.x, b.y),
                 })
-            };
-            let Ok(p) = self.ramp_plan(id, cut_height) else {
-                for r in self.ramp_axis_rings(id)? {
-                    for k in 0..r.len() {
-                        e(r[k], r[(k + 1) % r.len()]);
-                    }
-                }
-                continue;
             };
             for r in &p.outlines {
                 for k in 0..r.len() {
@@ -411,6 +428,15 @@ mod tests {
         let a = m.add_level("L1", 0.0).unwrap();
         let b = m.add_level("L2", 0.5).unwrap();
         (m, a, b)
+    }
+
+    #[test]
+    fn a_ramp_shows_in_the_plan_of_the_floor_it_reaches() {
+        let (mut m, a, b) = model();
+        let id = m.add_ramp(&spec(a, b)).unwrap();
+        let up = m.ramps_arriving(b).unwrap();
+        assert!(up.iter().any(|p| matches!(p, crate::ViewPrim::Edge { table: "ramp", element, class: crate::LineClass::Beyond, .. } if *element == id)));
+        assert!(m.ramps_arriving(a).unwrap().is_empty(), "it starts here");
     }
 
     fn spec(a: i64, b: i64) -> RampSpec {
@@ -553,8 +579,11 @@ mod tests {
         assert!(w[0].message.starts_with("ramp cannot be built"));
         assert_eq!(m.ramp_axis_rings(id).unwrap().len(), 1);
         assert_eq!(m.ramp_stub_meshes(id).unwrap().len(), 1);
-        assert_eq!(m.ramps_plan(a, 1.2).unwrap().len(), 4, "stub outline");
-        assert_eq!(prisms(&m.db).unwrap().len(), 1);
+        let unbuilt = |v: &[crate::ViewPrim]| v.iter().filter(|p| matches!(p, crate::ViewPrim::Edge { table: "ramp", class: crate::LineClass::Unbuilt, .. })).count();
+        for v in [m.ramps_plan(a, 1.2).unwrap(), m.ramps_arriving(b).unwrap()] {
+            assert_eq!((v.len(), unbuilt(&v)), (6, 6), "four sides and a cross");
+        }
+        assert_eq!(prisms(&m.db).unwrap().len(), 0, "no body");
         assert_eq!(volume(&m.db, id).unwrap(), 0.0);
         // it can be moved and deleted; afterwards the level is free
         m.move_elements(&[crate::Target::Ramp(id)], (1.0, 0.0))
@@ -565,6 +594,26 @@ mod tests {
         ));
         m.delete_ramp(id).unwrap();
         m.delete_level(b).unwrap();
+    }
+
+    /// The top 0.4 m under the base is drawn there, one 80 m under it only 1 m down.
+    #[test]
+    fn a_top_far_under_the_base_does_not_stretch_a_section() {
+        let (mut m, a, b) = model();
+        m.add_ramp(&spec(a, b)).unwrap();
+        let s = crate::SectionSpec { kind: crate::ViewKind::Section, name: "S".into(), a: (3.0, -3.0), b: (3.0, 3.0), depth: 9.0, far_clip: true, steps: vec![] };
+        for (top, low) in [(-0.4, -0.4), (-80.0, -1.0)] {
+            m.sql().execute("UPDATE level SET elevation=?2 WHERE id=?1", params![b, top]).unwrap();
+            let mut z = vec![];
+            for p in m.section_view(&s, &[]).unwrap().prims {
+                if let crate::ViewPrim::Edge { table: "ramp", a, b, .. } = p {
+                    z.extend([a.1, b.1]);
+                }
+            }
+            assert_eq!(z.len(), 12, "four sides and a cross");
+            let (lo, hi) = z.iter().fold((f64::MAX, f64::MIN), |r, v| (r.0.min(*v), r.1.max(*v)));
+            assert!((lo - low).abs() < 1e-9 && hi.abs() < 1e-9, "{top}: {lo} {hi}");
+        }
     }
 
     #[test]

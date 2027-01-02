@@ -8,6 +8,7 @@ pub mod ui;
 #[cfg(test)]
 mod tests;
 
+use crate::fault::Said as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -476,7 +477,7 @@ impl Run {
         if let Err(e) = std::fs::create_dir_all(&self.target.dir) {
             let shown = self.target.dir.display().to_string();
             let why = crate::tr_lang(self.ru, "deliver.err.folder", &[("dir", &shown)]);
-            self.rows[i].state = State::Failed(format!("{why} {e}"));
+            self.rows[i].state = State::Failed(format!("{why} {e}", e = e.in_words()));
             return;
         }
         self.rows[i].state = State::Running;

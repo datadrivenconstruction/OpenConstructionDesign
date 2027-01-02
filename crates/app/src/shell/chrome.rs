@@ -34,6 +34,10 @@ pub struct Chrome {
     pub recover_note: Option<Option<std::path::PathBuf>>,
     /// `Editor::status_seq` already turned into a toast.
     pub seen_seq: u64,
+    /// The last «changed nothing», until it is sure that no window came with it.
+    pub(crate) doubt: Option<super::cmd_effect::Doubt>,
+    /// Windows on screen at the last status check.
+    pub windows: std::collections::HashSet<egui::Id>,
     /// Model journal head at the last status check; a move means an op committed.
     pub seen_head: u64,
     /// Hash of (selection, revision) the ribbon block list was computed for.
@@ -424,6 +428,17 @@ impl EditorApp {
         self.ed.settle_status();
         self.drop_stale_steps();
         let offered = crate::elem::panel_rule::take_offer();
+        let about = crate::show_subject::take_offer();
+        let early = crate::clip_tools::take_edit_offer();
+        let held = self.ed.status.as_ref().is_some_and(|m| m.contains(ddc_model::GROUP_MEMBER_MSG));
+        if held {
+            self.ed.status = Some(crate::tr("clip.lone_member", &[]));
+        }
+        let whole = self.ed.status.as_ref().is_some_and(|m| m.contains(ddc_model::GROUP_INSTANCE_MSG));
+        if whole {
+            self.ed.status = Some(crate::tr("clip.lone_instance", &[]));
+        }
+        let lone = early || held || whole;
         let fresh = self.ed.status_seq != self.chrome.seen_seq;
         self.chrome.seen_seq = self.ed.status_seq;
         let head = self.ed.model.change_head();
@@ -431,7 +446,9 @@ impl EditorApp {
         self.chrome.seen_head = head;
         if moved {
             crate::ai::pin_toast::after_change(self);
+            crate::mass_left::after_change(self);
         }
+        crate::group_notes::after_change(self, moved);
         // Undo only for the entry the reported op wrote, and only while it is still on top
         let undo = std::mem::take(&mut self.ed.undo_offer)
             .filter(|e| moved && self.ed.top_entry() == Some(*e));
@@ -457,6 +474,9 @@ impl EditorApp {
                 self.sh
                     .toasts
                     .push_cmd(lvl, text, label, crate::elem::panel_rule::CMD);
+            } else if lone {
+                let label = self.sh.cat.t("cmd.mod.group_edit");
+                self.sh.toasts.push_cmd(lvl, text, label, "mod.group_edit");
             } else {
                 match cmd {
                     // Redo after Undo (and back): the toast steps the entry it reports
@@ -464,12 +484,20 @@ impl EditorApp {
                         let label = self.sh.cat.t(&format!("undo.action.{c}"));
                         self.sh.toasts.push_step(lvl, text, label, c, entry)
                     }
+                    Some(c) if c == crate::status::SELECT_LEFT => {
+                        let label = self.sh.cat.t("ai_found.found.select_btn");
+                        self.sh.toasts.push_cmd(lvl, text, label, c)
+                    }
                     Some(c) => {
                         let label = self.sh.cat.t(&format!("undo.action.{c}"));
                         self.sh.toasts.push_cmd(lvl, text, label, c)
                     }
                     None => self.sh.toasts.push(lvl, text, None),
                 }
+            }
+            if about {
+                let label = self.sh.cat.t("deliver.toast.show");
+                self.sh.toasts.also(label, crate::show_subject::CMD);
             }
         }
         self.last_status = self.ed.status.clone();
@@ -500,14 +528,15 @@ impl EditorApp {
 
     /// Disables the transform buttons the selection cannot take, with the reason as tooltip.
     /// Recomputed only when the selection or the model changed.
-    pub(super) fn sync_caps_block(&mut self) {
+    pub(crate) fn sync_caps_block(&mut self) {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         self.ed.selection.hash(&mut h);
         self.ed.revision.hash(&mut h);
         self.ed.grip.focus.len().hash(&mut h);
-        self.view.e3.sel.len().hash(&mut h);
+        crate::view_cmds::sel_3d(self).len().hash(&mut h);
         (self.wall_edit.is_some(), self.curtain_edit.is_some()).hash(&mut h);
+        (crate::clip_tools::group_editing(), crate::family_inplace::editing(), self.sh.cat.lang).hash(&mut h);
         let key = h.finish();
         if self.chrome.caps_key == Some(key) {
             return;
@@ -536,6 +565,19 @@ impl EditorApp {
                 self.sh.ribbon.blocked.insert(cmd.to_string(), tip);
             }
         }
+        for (cmd, key) in Self::idle_edits() {
+            self.sh.ribbon.blocked.insert(cmd.to_string(), self.sh.cat.t(key));
+        }
+        // after the clear above, or a page loses it on its first frame
+        crate::web_files::grey(&mut self.sh.ribbon, &self.sh.cat);
+    }
+
+    /// Commands of an open group or family edit while none is open, with the reason.
+    fn idle_edits() -> impl Iterator<Item = (&'static str, &'static str)> {
+        let group = ["mod.group_add", "mod.group_remove", "mod.group_finish", "mod.group_cancel"].map(|c| (c, "clip.not_editing"));
+        let family = ["mod.family_finish", "mod.family_cancel"].map(|c| (c, "fam_inplace.not_editing"));
+        let group = group.into_iter().filter(|_| !crate::clip_tools::group_editing());
+        group.chain(family.into_iter().filter(|_| !crate::family_inplace::editing()))
     }
 
     /// Resolves `prefs.lang` (`auto` = OS language) and sets it for the catalog and for `tr()` together.
@@ -656,6 +698,40 @@ mod tests {
     }
 
     #[test]
+    fn open_corners_toast_with_a_button_that_selects_them_all() {
+        use crate::editor::{OpFn, Sel};
+        let mut a = app();
+        one_wall(&mut a);
+        let id = a.ed.walls[0].id;
+        let spec = crate::edit3d::grips::wall_spec(&a.ed.model, id).unwrap();
+        // four pinned partitions stand on the wall that moves off
+        let stems: Vec<i64> = (0..4)
+            .map(|k| {
+                let x = 0.5 + f64::from(k);
+                a.ed.model.add_wall(&ddc_model::WallSpec { a: (x, 0.0), b: (x, 3.0), ..spec.clone() }).unwrap()
+            })
+            .collect();
+        let pins: Vec<(&str, i64)> = stems.iter().map(|&w| ("wall", w)).collect();
+        a.ed.model.pin(&pins).unwrap();
+        a.ed.reload().unwrap();
+        a.status_to_toast();
+        let pull = move |m: &mut ddc_model::Model| m.reshape_wall(id, (0.0, -0.5), (4.0, -0.5)).map(drop);
+        a.ed.run_op(OpFn(std::sync::Arc::new(pull))).unwrap();
+        a.status_to_toast();
+        let t = a.sh.toasts.live.last().unwrap();
+        assert_eq!(t.command.as_deref(), Some("edit.select_left"));
+        assert_eq!(t.action, Some(a.sh.cat.t("ai_found.found.select_btn")));
+        assert!(a.ed.status.as_ref().unwrap().contains(&crate::tr("req.more", &[("n", "1")])), "{:?}", a.ed.status);
+        a.ed.selection = vec![Sel::Wall(id)];
+        let steps = a.ed.undo_len();
+        assert!(a.run("edit.select_left"));
+        let mut got = a.ed.selection.clone();
+        got.sort_by_key(|s| if let Sel::Wall(w) = s { *w } else { 0 });
+        assert_eq!(got, stems.into_iter().map(Sel::Wall).collect::<Vec<_>>());
+        assert_eq!(a.ed.undo_len(), steps);
+    }
+
+    #[test]
     fn a_refusal_without_a_journal_move_has_no_action() {
         let mut a = app();
         one_wall(&mut a);
@@ -699,15 +775,45 @@ mod tests {
         a.ed.selection.clear();
         a.sync_caps_block();
         // with nothing selected only the "select first" commands stay blocked, each with its tip
+        // and those of a group or family edit that is not open
         let want: std::collections::BTreeSet<&str> = crate::modify_tools::NEEDS_SELECTION
             .iter()
             .copied()
             .filter(|c| crate::modify_tools::select_first_tip(&a.ed, c, false).is_some())
+            .chain(EditorApp::idle_edits().map(|(c, _)| c))
             .collect();
         let got: std::collections::BTreeSet<&str> =
             a.sh.ribbon.blocked.keys().map(String::as_str).collect();
         assert_eq!(got, want);
         assert!(!a.sh.ribbon.blocked.contains_key("mod.rotate"));
+    }
+
+    /// Finish, Cancel, Add and Remove wait greyed with the reason until a group is edited.
+    #[test]
+    fn group_edit_buttons_are_greyed_until_a_group_is_edited() {
+        use crate::editor::Sel;
+        const EDIT: [&str; 4] = ["mod.group_add", "mod.group_remove", "mod.group_finish", "mod.group_cancel"];
+        let mut a = app();
+        one_wall(&mut a);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        let off = |a: &mut EditorApp| {
+            a.sync_caps_block();
+            EDIT.iter().filter(|c| a.sh.ribbon.blocked.contains_key(**c)).count()
+        };
+        assert_eq!(off(&mut a), 4);
+        for cmd in EDIT {
+            assert_eq!(a.sh.ribbon.off_reason(&a.sh.cat, &a.sh.reg, cmd), a.sh.cat.t("clip.not_editing"), "{cmd}");
+        }
+        for cmd in ["mod.family_finish", "mod.family_cancel"] {
+            assert_eq!(a.sh.ribbon.off_reason(&a.sh.cat, &a.sh.reg, cmd), a.sh.cat.t("fam_inplace.not_editing"), "{cmd}");
+        }
+        assert!(a.run("mod.group"));
+        crate::clip_tools::accept_group_name(&mut a);
+        assert!(a.run("mod.group_edit"), "a group is made and opened");
+        assert!(crate::clip_tools::group_editing(), "{:?}", a.ed.status);
+        assert_eq!(off(&mut a), 0, "they work while the group is open");
+        assert!(a.run("mod.group_cancel"));
+        assert_eq!(off(&mut a), 4);
     }
 
     #[test]
@@ -960,7 +1066,7 @@ mod tests {
     #[test]
     fn narrow_title_bar_keeps_the_names_clear_of_the_view_buttons() {
         for lang in [Lang::En, Lang::De, Lang::Ar] {
-            for w in [320.0_f32, 360.0, 390.0, 768.0] {
+            for w in [320.0_f32, 360.0, 390.0, 430.0, 768.0] {
                 let mut a = app();
                 a.sh.cat.lang = lang;
                 let ctx = egui::Context::default();

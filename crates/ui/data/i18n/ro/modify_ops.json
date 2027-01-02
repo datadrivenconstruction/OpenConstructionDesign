@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Pereți copiați fără atașare la acoperiș, planșeu sau nivel, înălțimea păstrată: {n}",
+ "modify_ops.loose_group": "Copia grupului {name} este formată din elemente separate, nu este un grup: o parte care aparține și unor elemente necopiate, de exemplu un profil peste alți pereți, nu a fost copiată",
  "modify_ops.op.done": "{op}: gata",
+ "modify_ops.loose_copies": "Grupul {name}: ușile și ferestrele noi sunt elemente separate. Editați grupul pentru a le adăuga",
  "modify_ops.op.failed": "Operația nu a fost aplicată: {why}",
  "modify_ops.op.select_first": "Selectați mai întâi elemente",
  "modify_ops.op.nothing_selected": "Nimic selectat",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Selectați o fațadă cortină",
  "modify_ops.con.refused": "Editare anulată: {why}. Eliminați blocarea (clic pe eticheta ei) sau modificați valoarea",
  "modify_ops.con.breaks": "editarea încalcă constrângerile",
+ "modify_ops.con.needs_straight": "„{rule}” cere o linie dreaptă, dar {line} ar deveni arc",
+ "modify_ops.con.would_collapse": "{line} ar rămâne fără lungime",
  "modify_ops.con.added": "{title}: adăugat",
  "modify_ops.con.removed": "Constrângere eliminată",
  "modify_ops.con.lock_length": "Blocare lungime",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Tăietura este la un capăt: alegeți un punct pe linie",
  "modify_ops.line.bend": "Tăietura este la o cotitură sau pe o porțiune verticală",
  "modify_ops.line.mep_joined": "Acest capăt este legat de traseul {what}: desprindeți-l întâi",
- "modify_ops.line.mep_tap": "Traseul {what} se ramifică din porțiunea care ar fi eliminată"
+ "modify_ops.line.mep_tap": "Traseul {what} se ramifică din porțiunea care ar fi eliminată",
+ "modify_ops.line.unite_line": "{what} nu se află pe aceeași linie sau pe același cerc cu prima bucată",
+ "modify_ops.line.unite_overlap": "{what} se suprapune cu celelalte sau stă între ele",
+ "modify_ops.line.unite_circle": "Împreună, bucățile ar închide cercul",
+ "modify_ops.line.unite_type": "{what} are alt tip de perete",
+ "modify_ops.line.unite_height": "{what} are alt nivel, altă bază sau altă înălțime",
+ "modify_ops.line.unite_side": "{what} are altă linie de poziționare sau înclinare, ori straturile sunt inversate",
+ "modify_ops.line.unite_top": "Partea de sus sau elevația pentru {what} are altă formă sau altă atașare",
+ "modify_ops.line.unite_state": "{what} aparține altei faze, variante sau altui grup",
+ "modify_ops.line.unite_carries": "{what} are altă armătură, alte încărcări, fundații sau profile",
+ "modify_ops.level_ended": "Comanda s-a încheiat, deoarece acum este activ alt nivel"
 }

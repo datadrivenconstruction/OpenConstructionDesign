@@ -8,6 +8,7 @@
  "clip.why.rebar": "Thanh thép nằm trong phần tử chủ: sao chép phần tử chủ cùng với chúng, hoặc di chuyển thanh thép bằng Phần tử chủ khác…",
  "clip.why.refs": "Kích thước cần các phần tử mà nó đo: sao chép chúng cùng với nó",
  "clip.why.rooms": "Một vùng là danh sách các phòng: sao chép cùng các phòng của nó",
+ "clip.why.taken": "Các phần tử giống hệt đã có ở đó; không có gì được thêm",
  "clip.why.same_level": "Các phần tử đã nằm trên tầng này: hãy chọn tầng khác",
  "clip.why.view": "Chú thích của mặt cắt hoặc tờ luôn nằm trong khung nhìn của nó",
  "clip.why.area": "Đã bỏ qua các vùng sẽ chồng lên vùng khác của cùng sơ đồ"

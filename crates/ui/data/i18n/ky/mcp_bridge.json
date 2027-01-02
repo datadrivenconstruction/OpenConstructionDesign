@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI агентине жеткиликтүүлүк",
+ "cmd.ai.mcp_settings": "AI агентин туташтыруу",
  "mcp.bar.agent": "AI агенти {name} · {n} топтом",
  "mcp.bar.auto": "Черновиктерде суранбай колдонуу",
  "mcp.bar.confirm": "Черновиктерде да суроо",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Өчүк",
  "mcp.set.state_on": "{addr} дарегинде угуп жатат",
  "mcp.set.state_starting": "Баштоодо",
- "mcp.set.title": "AI агентине жеткиликтүүлүк",
+ "mcp.set.title": "AI агентин туташтыруу",
  "mcp.set.token": "Токен",
  "mcp.set.token_off": "Токен алуу үчүн иштетиңиз",
  "mcp.set.status": "Абалы",
  "mcp.set.access": "Жеткиликтүүлүк",
  "mcp.set.config": "Конфигурация",
- "mcp.set.policy": "Колдонуу"
+ "mcp.set.policy": "Колдонуу",
+ "start.connect_sub": "AI агентиңиз ушул моделде долбоорлорду даярдасын"
 }

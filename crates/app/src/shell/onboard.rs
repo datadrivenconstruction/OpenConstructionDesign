@@ -318,7 +318,11 @@ impl EditorApp {
             }
             Some(Act::Units(u)) => {
                 self.ob_set(|p| p.start_units = super::start_win::pref_of_units(u).into());
-                self.ed.set_units(u);
+                if self.ed.is_dirty() || self.ed.project.path().is_some() {
+                    self.ed.set_units(u);
+                } else {
+                    self.ed.start_units(u);
+                }
             }
             None => {}
         }

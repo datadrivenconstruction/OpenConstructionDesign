@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Lataa linkit uudelleen",
  "links.title": "Linkitetyt mallit",
  "links.readonly": "Vain luku: linkitettyjä elementtejä ei voi muokata, eikä niitä kirjoiteta malliin.",
+ "links.not_here": "Tämä elementti on linkitetyssä tiedostossa, eikä sitä muuteta tässä. Muuta sitä kyseisessä tiedostossa, tallenna ja valitse ”{cmd}”.",
  "links.format_bad": "Tuettu muoto: käytä .rvt- tai .ifc-tiedostoa",
  "links.empty": "Ei vielä linkitettyjä malleja",
  "links.empty_hint": "Linkki näyttää tässä näkymässä toisen .rvt- tai .ifc-tiedoston vain luettavana viitteenä.",

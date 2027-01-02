@@ -7,7 +7,7 @@
  "browser.place": "शीट पर रखें",
  "sheets.tab": "शीट · {number} {name}",
  "sheets.err.no_number": "शीट क्रमांक खाली है",
- "sheets.err.not_created": "शीट नहीं बनी",
+ "sheets.err.not_created": "शीट नहीं बनी। फिर कोशिश करें; दोबारा हो तो सहायता से रिपोर्ट करें।",
  "sheets.default_set": "जारी",
  "sheets.default_name": "शीट",
  "sheets.print.none": "प्रिंट करने के लिए कोई शीट नहीं",
@@ -23,12 +23,12 @@
  "sheets.err.what.viewport": "व्यूपोर्ट",
  "sheets.err.what.schedule": "शीट पर शेड्यूल",
  "sheets.err.what.level": "लेवल",
- "sheets.err.what.view": "दृश्य",
+ "sheets.err.what.view": "व्यू",
  "sheets.err.scale": "पैमाना 1:{scale} अनुमत नहीं है (धनात्मक मान का उपयोग करें, अधिकतम 1:100000)",
  "sheets.err.cut": "कट ऊँचाई एक सीमित संख्या होनी चाहिए",
  "sheets.err.position": "शीट पर स्थिति एक परिमित संख्या होनी चाहिए",
  "sheets.err.crop": "क्रॉप एक खाली न होने वाला बॉक्स होना चाहिए",
- "sheets.err.single_view": "व्यूपोर्ट में ठीक एक दृश्य दिखना चाहिए",
+ "sheets.err.single_view": "व्यूपोर्ट में ठीक एक व्यू दिखना चाहिए",
  "cmd.view.plan_sheets": "सभी स्तरों की प्लान शीट",
  "sheets.new.empty_hint": "नई शीट खाली है: व्यू आप खुद रखते हैं। या सभी शीट एक साथ बनाएँ, प्लान, सेक्शन और व्यू सहित।"
 }

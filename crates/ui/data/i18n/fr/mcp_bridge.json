@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Accès des agents IA",
+ "cmd.ai.mcp_settings": "Connecter un agent IA",
  "mcp.bar.agent": "Agent IA {name} · {n} lots",
  "mcp.bar.auto": "Appliquer dans les brouillons sans demander",
  "mcp.bar.confirm": "Demander aussi dans les brouillons",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Désactivé",
  "mcp.set.state_on": "En écoute sur {addr}",
  "mcp.set.state_starting": "Démarrage",
- "mcp.set.title": "Accès des agents IA",
+ "mcp.set.title": "Connecter un agent IA",
  "mcp.set.token": "Jeton",
  "mcp.set.token_off": "Activez pour obtenir un jeton",
  "mcp.set.status": "État",
  "mcp.set.access": "Accès",
  "mcp.set.config": "Configuration",
- "mcp.set.policy": "Application"
+ "mcp.set.policy": "Application",
+ "start.connect_sub": "Laissez votre agent IA préparer des brouillons dans ce modèle"
 }

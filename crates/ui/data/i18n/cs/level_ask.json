@@ -4,7 +4,7 @@
  "level_ask.level.created": "Podlaží „{name}“ vytvořeno",
  "level_ask.level.edited": "Podlaží „{name}“ změněno",
  "level_ask.level.edited_stale": "Podlaží „{name}“ změněno, zobrazení neobnoveno: {err}",
- "level_ask.level.last": "Poslední podlaží nelze smazat",
+ "level_ask.level.last": "Poslední podlaží nelze smazat. Nejprve přidejte další podlaží.",
  "level_ask.level.deleted": "Podlaží smazáno",
  "level_ask.level.has": "Na tomto podlaží je {n} prvků ({kinds}). Nic nebylo smazáno.",
  "level_ask.level.title": "Smazat podlaží „{name}“",

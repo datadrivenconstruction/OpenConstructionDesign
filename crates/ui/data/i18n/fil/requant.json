@@ -18,5 +18,7 @@
  "requant.recalc": "Recalculate",
  "requant.moved": "Elements moved: {n}",
  "requant.old.curtain": "Ipinapakita na ng mga kurtinang pader ang mga bagong numero; pindutin ang “Recalculate” para makita ang nagbago.",
+ "requant.old.steel": "Ipinapakita na ng mga bahaging bakal ang mga bigat mula sa talahanayan ng mga seksiyon.",
+ "requant.old.steel_kept": "Hindi muling nakalkula ang mga bigat ng bakal at mula pa rin sa mas lumang bersyon.",
  "requant.totals": "Mga kabuuan bago at pagkatapos"
 }

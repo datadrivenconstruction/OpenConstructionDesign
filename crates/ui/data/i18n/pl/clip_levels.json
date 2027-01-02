@@ -9,6 +9,7 @@
  "clip.why.rebar": "Pręty należą do swojego elementu nadrzędnego: skopiuj go razem z nimi lub przenieś pręty poleceniem Inny element nadrzędny…",
  "clip.why.refs": "Wymiar potrzebuje mierzonych elementów: skopiuj je razem z nim",
  "clip.why.rooms": "Strefa to lista pomieszczeń: skopiuj razem z nią jej pomieszczenia",
+ "clip.why.taken": "Te same elementy już tam stoją; nic nie dodano",
  "clip.why.same_level": "Elementy są już na tym poziomie: wybierz inny",
  "clip.why.view": "Adnotacja przekroju lub arkusza pozostaje w swoim widoku"
 }

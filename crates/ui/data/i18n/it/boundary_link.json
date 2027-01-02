@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Non spostati, un’apertura o una sommità disegnata non ci starebbe: {walls}",
  "boundary_link.follow.columns": "Pilastri spostati con il solaio: {n}",
  "boundary_link.follow.columns_kept": "Non spostati, al pilastro non resterebbe altezza: {columns}",
- "boundary_link.follow.blocked": "Il solaio {slab} non può seguire il muro {wall}: il suo contorno non sarebbe valido"
+ "boundary_link.follow.blocked": "Il solaio {slab} non può seguire il muro {wall}: il suo contorno non sarebbe valido",
+ "boundary_link.follow.grouped": "Non spostati, fanno parte di un gruppo: {items}"
 }

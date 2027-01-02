@@ -7,7 +7,7 @@
  "browser.place": "放置到图纸",
  "sheets.tab": "图纸 · {number} {name}",
  "sheets.err.no_number": "图纸编号为空",
- "sheets.err.not_created": "图纸未创建",
+ "sheets.err.not_created": "图纸未创建。请重试；如果再次出现，请从“帮助”中报告。",
  "sheets.default_set": "发布",
  "sheets.default_name": "图纸",
  "sheets.print.none": "没有可打印的图纸",

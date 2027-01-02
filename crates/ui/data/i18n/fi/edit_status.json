@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Seinä {id}: kerros {l}, osa {k}: {e}",
  "edit_status.diag.filler": "Saumatäyte: {e}",
  "edit_status.corner.pinned": "Seinä #{id} on lukittu: se pysyi paikallaan ja kulma jäi auki",
+ "edit_status.corner.pinned_beam": "Palkki #{id} on lukittu: se pysyi paikallaan eikä enää lepää siirretyn osan varassa",
  "edit_status.corner.join_off": "Seinää #{id} ei saa liittää tässä: se pysyi paikallaan ja kulma jäi auki",
  "edit_status.corner.no_room": "Seinä #{id} leikkaisi upotetun osan tai katoaisi: se pysyi paikallaan ja kulma jäi auki",
- "edit_status.corner.pinned_hosted": "Seinässä #{id} on lukittu osa: se pysyi paikallaan ja kulma jäi auki"
+ "edit_status.corner.pinned_hosted": "Seinässä #{id} on lukittu osa: se pysyi paikallaan ja kulma jäi auki",
+ "edit_status.corner.curved": "Seinä #{id} ei seuraa mukana kaarevan seinän kohdalla: se pysyi paikallaan ja kulma jäi auki",
+ "edit_status.corner.off_end": "Seinä #{id}: seinä, johon se päättyi, ei enää ulotu siihen ja liitos on auki",
+ "cmd.edit.select_left": "Valitse seinät, joiden liitos on auki",
+ "edit_status.opening.above_top": "Aukko #{id} ulottuu seinänsä yläreunan yläpuolelle",
+ "edit_status.corner.grouped": "Seinä #{id} kuuluu ryhmään: se pysyi paikallaan ja kulma jäi auki",
+ "edit_status.corner.grouped_beam": "Palkki #{id} kuuluu ryhmään: se pysyi paikallaan eikä enää lepää siirretyn osan varassa"
 }

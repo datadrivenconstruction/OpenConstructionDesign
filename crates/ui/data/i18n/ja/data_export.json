@@ -58,5 +58,10 @@
  "data_export.dwgpick.layer": "レイヤー {layer}: 選択したプリミティブ {n}",
  "data_export.info.doc_lang_ui": "インターフェースに合わせる",
  "data_export.info.doc_lang": "図面の言語",
- "data_export.info.length_unit": "長さの単位 (IFC)"
+ "data_export.info.length_unit": "長さの単位 (IFC)",
+ "data_export.links_left": "リンクモデルはファイルに含まれていません: {names}",
+ "data_export.left.items": "書き出されていません: {what}",
+ "data_export.left.rebar": "書き出されていない配筋セット: {n}",
+ "data_export.left.cut": "切り欠きは書き出されていません: {what}",
+ "data_export.left.open": "閉じていないボディ: {what}"
 }

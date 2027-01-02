@@ -1,5 +1,6 @@
 {
  "modify_ops.op.done": "{op}: done",
+ "modify_ops.loose_copies": "Group {name}: the new doors and windows are loose elements. Edit the group to add them",
  "modify_ops.op.failed": "Operation not applied: {why}",
  "modify_ops.op.select_first": "Select elements first",
  "modify_ops.op.nothing_selected": "Nothing selected",
@@ -18,6 +19,8 @@
  "modify_ops.bind.pick_cw": "Select a curtain wall",
  "modify_ops.con.refused": "Edit cancelled: {why}. Remove the lock (click its badge) or change the value",
  "modify_ops.con.breaks": "edit breaks constraints",
+ "modify_ops.con.needs_straight": "“{rule}” needs a straight line, but {line} would become an arc",
+ "modify_ops.con.would_collapse": "{line} would be left without length",
  "modify_ops.con.added": "{title}: added",
  "modify_ops.con.removed": "Constraint removed",
  "modify_ops.con.lock_length": "Length lock",

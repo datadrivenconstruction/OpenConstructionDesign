@@ -4,5 +4,13 @@
  "room_place.placed": "Rum placerade: {n}. Områden som redan hade ett rum: {m}. Öppna slingor hoppades över: {k}",
  "room_place.all_had": "Inget placerat: alla {m} slutna områden har redan ett rum. Öppna slingor hoppades över: {k}",
  "room_place.none": "Inget placerat: våningen har inga slutna väggområden",
- "room_place.none_open": "Inget placerat: våningen har inga slutna väggområden. Öppna slingor hoppades över: {k}"
+ "room_place.none_open": "Inget placerat: våningen har inga slutna väggområden. Öppna slingor hoppades över: {k}",
+ "room_number.along": "Numrera längs en bana",
+ "room_number.hint": "Klicka på rummen i ordning och tryck på Enter",
+ "room_number.done": "Numrerade rum: {n}",
+ "room_number.none": "Banan går inte in i något rum",
+ "room_number.first": "Det första numret måste sluta med siffror, t.ex. A-01.",
+ "room_number.per_level": "Unikt per plan",
+ "room.close_gap": "Stäng glappet",
+ "room.close_gap_tip": "Lägger till en rumsavskiljande linje här"
 }

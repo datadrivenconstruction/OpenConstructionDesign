@@ -4,6 +4,7 @@
  "io.w.door": "Door",
  "io.w.window": "Window",
  "io.w.weights_unit": "Weights may be in the unit of the file: import it again",
+ "io.w.ifcImpOlderVersion": "This project comes from an older version, so it is not known which side changed these zones and circuits ({n}). Yours are kept until you decide.",
  "io.w.room": "Room",
  "io.w.xl_read_only": "Read-only: recomputed from the model on export; edits here are not applied.",
  "io.w.fixed_point": "fixed point"

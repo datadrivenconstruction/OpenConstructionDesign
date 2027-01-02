@@ -3,5 +3,5 @@
  "trial.field.distance": "Distance",
  "trial.field.target": "Element",
  "trial.refused": "{field}: {reason}. Change it to apply",
- "trial.preview_off": "Preview off: model too large"
+ "trial.preview_off": "Preview paused: calculating it took {ms} ms"
 }

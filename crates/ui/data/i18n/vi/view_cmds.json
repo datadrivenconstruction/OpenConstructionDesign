@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Chưa có tập lệnh nào",
  "view_cmds.scripts.empty_hint": "Tập lệnh là một tệp chỉnh sửa (phong bì JSON). Thêm bằng Thêm tập lệnh; tệp sẽ được sao chép vào thư mục này.",
  "view_cmds.scripts.pick": "Chọn một tập lệnh trong danh sách",
- "view_cmds.scripts.blocked": "Không đọc được tập lệnh này",
+ "view_cmds.scripts.blocked": "Không đọc được tập lệnh này. Hãy chọn tập lệnh khác.",
  "view_cmds.scripts.unreadable": "Chưa đọc được tập lệnh: {e}",
  "view_cmds.scripts.group": "{title}: {n} thao tác",
  "view_cmds.scripts.counts": "tạo {new}, đổi {changed}, xóa {deleted}",

@@ -201,7 +201,7 @@ pub fn build(set: &MeshSet, o: &DxfOptions) -> Result<(DxfDocument, DxfStats), S
             common: crate::dxf::Common::on_layer("VIEW-TITLES"),
             pos: s([x0, lo[1] - 2.0 * title_h, 0.0]),
             height: title_h * k,
-            text: title.to_string(),
+            text: crate::dxf::caret_escape(title),
             rotation: 0.0,
             style: None,
         }));
@@ -250,7 +250,7 @@ pub fn build(set: &MeshSet, o: &DxfOptions) -> Result<(DxfDocument, DxfStats), S
             common: crate::dxf::Common::on_layer("DDC-CREDIT"),
             pos: s([lo[0], lo[1] - 4.0 * title_h, 0.0]),
             height: title_h * k,
-            text: o.credit.clone(),
+            text: crate::dxf::caret_escape(&o.credit),
             rotation: 0.0,
             style: None,
         }));
@@ -375,6 +375,27 @@ mod tests {
         // perimeters in mm: box only in the section, wall in plan and section
         assert!((len("box") - 4000.0).abs() < 1e-6, "{}", len("box"));
         assert!((len("wall") - 8000.0).abs() < 1e-6, "{}", len("wall"));
+    }
+
+    #[test]
+    fn typed_names_with_a_caret_show_unchanged() {
+        let o = DxfOptions {
+            plans: vec![PlanCut { name: "a^ b".into(), z: 0.5 }],
+            sections: vec![SectionCut { name: "^J ^^".into(), origin: [0.0, 0.5], dir: [1.0, 0.0] }],
+            faces: false,
+            units: Units::Metre,
+            credit: "c^ d ^M".into(),
+        };
+        let back = crate::dxf::read_str(&write_string(&two_cubes(), &o).unwrap().0).unwrap();
+        let got: Vec<String> = back
+            .entities
+            .iter()
+            .filter_map(|e| match e {
+                Entity::Text(t) => Some(crate::dxf::text_plain(&t.text)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(got, ["Plan a^ b", "^J ^^", "c^ d ^M"]);
     }
 
     #[test]

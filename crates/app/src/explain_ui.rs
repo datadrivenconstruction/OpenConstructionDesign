@@ -60,11 +60,16 @@ fn level_name(ed: &Editor, id: i64) -> String {
 }
 
 fn join_name(cat: &Catalog, k: JoinKind) -> String {
-    cat.t(match k {
+    cat.t(join_key(k))
+}
+
+/// Catalog key of the word for a kind of join.
+pub(crate) fn join_key(k: JoinKind) -> &'static str {
+    match k {
         JoinKind::Butt => "why.join.butt",
         JoinKind::Miter | JoinKind::Turn => "why.join.miter",
         JoinKind::SquareOff => "why.join.square",
-    })
+    }
 }
 
 /// Walls on the current level whose axis meets an end of `w` (corner, T or a run), by id.
@@ -281,7 +286,7 @@ fn set_rule(ed: &mut Editor, key: &'static str, v: f64, step: &str) {
     match ed.run_op(f) {
         Ok(()) if ed.pushes > pushes => ed.name_top_step(step.to_string()),
         Ok(()) => {}
-        Err(e) => ed.status = Some(e.to_string()),
+        Err(e) => ed.status = Some(crate::said(&e)),
     }
 }
 

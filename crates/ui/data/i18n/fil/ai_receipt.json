@@ -20,7 +20,7 @@
  "ai.receipt.promote": "Gawing gumagana",
  "ai.receipt.promote.tip": "Gawing gumaganang family ang draft family (isang undo step)",
  "ai.receipt.promoted": "Gumagana na ang family",
- "ai.receipt.promote_failed": "Hindi magawang gumagana ang family",
+ "ai.receipt.promote_failed": "Hindi magawang gumagana ang family. Subukan muli; kung umulit, iulat mula sa Tulong.",
  "cmd.ai.receipt_undo": "I-undo ang huling AI plan",
  "ai.receipt.play": "I-play ang pagbuo",
  "ai.receipt.play.tip": "Panoorin kung paano binubuo ang apply na ito, sumusunod ang camera",

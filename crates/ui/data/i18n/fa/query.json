@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "فیلد «{key}» روی عناصر انتخاب‌شده قابل تغییر نیست",
+ "query.err.cannot_change": "فیلد «{key}» روی عناصر انتخاب‌شده قابل تغییر نیست. فیلد دیگری انتخاب کنید.",
  "query.err.div0": "تقسیم بر صفر",
  "query.err.empty_cond": "شرط خالی است",
  "query.err.expect_assign": "«field=value» مورد انتظار بود",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# اتاق",
   "other": "# اتاق"
- }
+ },
+ "query.err.no_material": "مصالحی با نام «{name}» نیست: نامش تغییر کرده یا حذف شده است."
 }

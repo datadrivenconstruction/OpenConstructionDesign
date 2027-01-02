@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Muros copiados sin unión a cubierta, forjado o nivel, con la altura conservada: {n}",
+ "modify_ops.loose_group": "La copia del grupo {name} son elementos sueltos, no un grupo: una parte que también pertenece a elementos no copiados, como una moldura sobre otros muros, no se copió",
  "modify_ops.op.done": "{op}: hecho",
+ "modify_ops.loose_copies": "Grupo {name}: las puertas y ventanas nuevas son elementos sueltos. Edite el grupo para añadirlas",
  "modify_ops.op.failed": "Operación no aplicada: {why}",
  "modify_ops.op.select_first": "Seleccione primero elementos",
  "modify_ops.op.nothing_selected": "Nada seleccionado",
@@ -28,6 +30,15 @@
  "modify_ops.line.bend": "El corte está en una curva o en un tramo vertical",
  "modify_ops.line.mep_joined": "Este extremo está unido al tramo {what}: sepárelo primero",
  "modify_ops.line.mep_tap": "El tramo {what} sale de la parte que se eliminaría",
+ "modify_ops.line.unite_line": "{what} no está en la misma línea o el mismo círculo que el primer tramo",
+ "modify_ops.line.unite_overlap": "{what} se solapa con los demás o está entre ellos",
+ "modify_ops.line.unite_circle": "Juntos, los tramos cerrarían el círculo",
+ "modify_ops.line.unite_type": "{what} tiene otro tipo de muro",
+ "modify_ops.line.unite_height": "{what} tiene otro nivel, otra base u otra altura",
+ "modify_ops.line.unite_side": "{what} tiene otra línea de ubicación o inclinación, o sus capas van al revés",
+ "modify_ops.line.unite_top": "La parte superior o el alzado de {what} tiene otra forma u otra unión",
+ "modify_ops.line.unite_state": "{what} pertenece a otra fase, opción o grupo",
+ "modify_ops.line.unite_carries": "{what} tiene otra armadura, cargas, zapatas o molduras",
  "modify_ops.op.zero_axis": "El eje tiene longitud cero",
  "modify_ops.op.count_min": "El número de copias debe ser al menos 2",
  "modify_ops.op.not_angle": "No es un ángulo: {text}",
@@ -41,6 +52,8 @@
  "modify_ops.bind.pick_cw": "Seleccione un muro cortina",
  "modify_ops.con.refused": "Edición cancelada: {why}. Quite el bloqueo (haga clic en su distintivo) o cambie el valor",
  "modify_ops.con.breaks": "la edición rompe las restricciones",
+ "modify_ops.con.needs_straight": "«{rule}» necesita una línea recta, pero {line} pasaría a ser un arco",
+ "modify_ops.con.would_collapse": "{line} quedaría sin longitud",
  "modify_ops.con.added": "{title}: añadido",
  "modify_ops.con.removed": "Restricción eliminada",
  "modify_ops.con.lock_length": "Bloqueo de longitud",
@@ -52,5 +65,6 @@
  "modify_ops.con.align_grid": "Alinear al eje",
  "modify_ops.con.lock_dist_grid": "Bloquear distancia al eje",
  "modify_ops.con.level_gap": "Bloqueo de separación de niveles",
- "modify_ops.con.top_to_level": "Parte superior al nivel"
+ "modify_ops.con.top_to_level": "Parte superior al nivel",
+ "modify_ops.level_ended": "El comando terminó porque ahora está activo otro nivel"
 }

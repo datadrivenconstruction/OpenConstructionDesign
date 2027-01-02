@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "KRS-i nimi",
  "data_export.info.crs_vertical": "Vertikaaldaatum",
  "data_export.web.saved": "Allalaaditud: {file}",
- "data_export.web.desktop": "Brauseris pole veel saadaval: kasuta töölauaprogrammi"
+ "data_export.web.desktop": "Brauseris pole veel saadaval: kasuta töölauaprogrammi",
+ "data_export.links_left": "Lingitud mudeleid failis ei ole: {names}",
+ "data_export.left.items": "Kirjutamata: {what}",
+ "data_export.left.rebar": "Kirjutamata armatuurikomplekte: {n}",
+ "data_export.left.cut": "Lõige kirjutamata: {what}",
+ "data_export.left.open": "Keha pole suletud: {what}"
 }

@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 110] = [
+pub const HANDLERS: [(&str, Handler); 112] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -66,6 +66,7 @@ pub const HANDLERS: [(&str, Handler); 110] = [
     ("insert_mep_fitting", super::modify_cmds::insert_mep_fitting),
     ("edit_circuit", super::modify_cmds::edit_circuit),
     ("set_view_visibility", super::view_cmds::set_view_visibility),
+    ("set_view_hidden", super::view_cmds::set_view_hidden),
     ("set_view_crop", super::view_cmds::set_view_crop),
     ("save_view3d", super::view_cmds::save_view3d),
     ("edit_groups", super::modify_cmds::edit_groups),
@@ -106,6 +107,7 @@ pub const HANDLERS: [(&str, Handler); 110] = [
     (ddc_ai::catalog::UNDERLAY_DETAIL, super::attach::underlay_detail),
     (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
     ("delete_elements", delete_elements),
+    ("purge_unused", super::draft_cmds::purge_unused),
     ("create_type", create_type),
     ("add_param", add_param),
     ("load_family", load_family),
@@ -248,13 +250,13 @@ fn assign_of(
     let k = query::canon(key);
     let val = match v {
         // a length takes metres as a JSON number; a text value stays in project units
-        J::Number(n) if query::is_length(&k) => {
+        J::Number(n) if query::bare_in_units(&k) => {
             query::Val::Metres(n.as_f64().ok_or_else(|| format!("bad number for {}: {}; give a finite number of metres", fmt::text(key), n))?)
         }
         J::String(s) => {
             // only a note's text is multi-line
             let s = if k == "text" { fmt::visible_lines(s) } else { fmt::visible(s) };
-            let shorthand = || query::is_length(&k).then(|| rel_value::parse(&s));
+            let shorthand = || query::bare_in_units(&k).then(|| rel_value::parse(&s));
             query::rel(&k, &s)
                 .or_else(|| shorthand().flatten())
                 .unwrap_or(query::Val::Lit(s))
@@ -486,12 +488,12 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
         "changes",
         &json!({"created": a.counts.0, "changed": a.counts.1, "deleted": a.counts.2}),
     );
+    let name = |k: &ddc_model::ElKey| match k.0.as_str() {
+        "opening" => format!("{}:{}", c.ed.model.opening_kind(k.1).unwrap_or_else(|_| k.0.clone()), k.1),
+        t => format!("{}:{}", super::modify_plan::cat_of_table(t), k.1),
+    };
     if (1..=MAX_NAMED_CHANGED).contains(&c.last_changed.len()) {
-        let name = |k: &ddc_model::ElKey| match k.0.as_str() {
-            "opening" => format!("{}:{}", c.ed.model.opening_kind(k.1).unwrap_or_else(|_| k.0.clone()), k.1),
-            t => format!("{}:{}", super::modify_plan::cat_of_table(t), k.1),
-        };
-        o.put("changed_refs", &c.last_changed.iter().map(name).collect::<J>());
+        o.put("changed_refs", &c.last_changed.iter().map(&name).collect::<J>());
     }
     // levels are not elements: their own count, so "created 0" is never the whole answer
     let levels = a.created.iter().filter(|r| r.starts_with("level:")).count();
@@ -501,6 +503,36 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
         o.put("summary", &json!(format!("created {}, {}", s(a.counts.0, "element"), s(levels, "level"))));
     }
     o.put("created", &J::from(abbreviate_refs(&a.created)));
+    // only what was made: followers that changed stand on other levels
+    let made: Vec<String> = a
+        .created
+        .iter()
+        .filter_map(|r| {
+            let (cat, n) = r.split_once(":n")?;
+            Some(format!("{cat}:{}", c.plan.slots.get(&n.parse().ok()?)?))
+        })
+        .collect();
+    // what was made is not in `last_changed`: its tables come from the refs
+    let keys: Vec<ddc_model::ElKey> = made
+        .iter()
+        .filter_map(|r| {
+            let (cat, id) = r.split_once(':')?;
+            let table = match cat {
+                "floor" => "slab",
+                "column" => "col",
+                "curtain" => "curtain_wall",
+                "mep" => "mep_run",
+                "imported" => "mesh",
+                "door" | "window" => "opening",
+                t => t,
+            };
+            Some((table.to_string(), id.parse().ok()?))
+        })
+        .collect();
+    let on = super::sanity::levels_of(&c.ed.model, &keys);
+    if !on.is_empty() {
+        o.put("on_level", &J::from(on));
+    }
     let found = c.family_rule_findings();
     if !found.is_empty() {
         let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
@@ -917,7 +949,7 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
 }
 
 /// The item fields [`new_elem`] reads per category; `None` for the kinds it hands on.
-fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
+pub(super) fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
     Some(match cat {
         "wall" => &["a", "b", "base_offset", "height", "wall_type", "bulge"],
         "door" | "window" => &["wall", "along", "centre", "center", "width", "height", "sill", "hinge", "opens_into"],
@@ -932,7 +964,7 @@ fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
             "origin", "angle", "top_level", "shape", "top_offset", "width", "max_riser", "landing", "left", "first", "gap", "radius",
             "core", "turn",
         ],
-        "mep" => &["points", "domain", "system", "dn", "material", "diameter", "width", "height"],
+        "mep" => &["points", "domain", "system", "dn", "material", "diameter", "width", "height", "insulation", "slope"],
         "curtain" => &["a", "b", "name", "base_offset", "height", "spacing", "mullion", "spandrel", "bulge"],
         _ => return None,
     })
@@ -1163,6 +1195,14 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         "mep" => {
             let pts = o["points"].as_array().ok_or("points must be a list")?;
             let domain = o["domain"].as_str().unwrap_or("pipe");
+            let insulation = f(o, "insulation", 0.0)?;
+            if !(insulation >= 0.0) {
+                return Err("insulation must not be negative".into());
+            }
+            // the fall goes along the path, from its first point
+            let slope = f(o, "slope", 0.0)?;
+            let path = pts.iter().map(|x| p3(x, "points")).collect::<Result<Vec<_>, _>>()?;
+            let points = crate::tools::mep::sloped(&path, slope);
             let section = match domain {
                 "pipe" => None,
                 "duct" | "tray" | "cable_tray" | "conduit" => {
@@ -1191,11 +1231,9 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                     level,
                     material: String::new(),
                     dn: 0,
-                    points: pts
-                        .iter()
-                        .map(|x| p3(x, "points"))
-                        .collect::<Result<_, _>>()?,
+                    points,
                     section,
+                    insulation,
                 });
             }
             NewElem::Pipe {
@@ -1212,11 +1250,9 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                     .and_then(|d| u32::try_from(d).ok())
                     .filter(|d| *d > 0)
                     .ok_or("dn must be a whole number above zero")?,
-                points: pts
-                    .iter()
-                    .map(|x| p3(x, "points"))
-                    .collect::<Result<_, _>>()?,
+                points,
                 section: None,
+                insulation,
             }
         }
         "curtain" => NewElem::Curtain {
@@ -1244,9 +1280,14 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
         return super::create_more::create_types(c, a, table, cx);
     }
     let mut a = a.clone();
+    // what was borrowed is said by the session, on every path
+    item_aliases(&mut a);
     super::arc_points::expand(&mut a)?;
     let word = a["cat"].as_str().ok_or("cat must be text")?.to_string();
     let word = word.as_str();
+    if matches!(norm_cat(word), Some("floor" | "ceiling" | "roof")) {
+        super::arc_points::straight_points_only(&a)?;
+    }
     if let Some(table) = super::elem_create::kind(word) {
         return super::elem_create::create(c, &a, table, cx);
     }
@@ -1283,6 +1324,13 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
                 (slot0..slot0 + n).filter_map(|s| c.plan.slots.get(&s).map(|id| (format!("beam:n{s}"), *id))).collect();
             let mut lines = notes;
             lines.extend(super::member_fit::loose_ends(&c.ed.model, &made));
+            return Ok(with_warnings(done, &lines));
+        }
+        Some(cat @ ("door" | "window")) => {
+            let made: Vec<(String, i64)> =
+                (slot0..slot0 + n).filter_map(|s| c.plan.slots.get(&s).map(|id| (format!("{cat}:n{s}"), *id))).collect();
+            let mut lines = notes;
+            lines.extend(super::sanity::misfit_openings(&c.ed.model, &made));
             return Ok(with_warnings(done, &lines));
         }
         _ => return Ok(with_warnings(done, &notes)),
@@ -1357,6 +1405,32 @@ pub(super) fn placement_warnings(m: &ddc_model::Model, made: Vec<(String, i64)>)
     lines
 }
 
+/// Other names models give an item's field, taken when the real one is not there; says each once.
+pub(super) fn item_aliases(a: &mut J) -> Vec<String> {
+    let pairs: &[(&str, &str)] = match a["cat"].as_str().and_then(norm_cat) {
+        Some("wall" | "beam" | "curtain" | "curtain_wall") => &[("start", "a"), ("end", "b")],
+        Some("door" | "window") => &[("host", "wall")],
+        Some("floor" | "ceiling") => &[("outline", "outer"), ("ring", "outer"), ("boundary", "outer")],
+        Some("roof") => &[("outline", "ring"), ("outer", "ring"), ("boundary", "ring")],
+        _ => return vec![],
+    };
+    let mut read: Vec<String> = vec![];
+    for item in a["items"].as_array_mut().into_iter().flatten().filter_map(J::as_object_mut) {
+        for (said, meant) in pairs {
+            if !item.contains_key(*meant) {
+                if let Some(v) = item.remove(*said) {
+                    item.insert((*meant).to_string(), v);
+                    let line = format!("`{said}` read as `{meant}`");
+                    if !read.contains(&line) {
+                        read.push(line);
+                    }
+                }
+            }
+        }
+    }
+    read
+}
+
 /// The reply with a `warnings` list: a JSON object reply stays one object, fields in order.
 pub(super) fn with_warnings(mut done: Done, lines: &[String]) -> Done {
     if lines.is_empty() {
@@ -1364,11 +1438,14 @@ pub(super) fn with_warnings(mut done: Done, lines: &[String]) -> Done {
     }
     let list = json!(lines).to_string();
     let body = done.reply.text.trim_end().to_string();
-    let is_object = serde_json::from_str::<J>(&body).is_ok_and(|v| v.is_object());
+    let parsed = serde_json::from_str::<J>(&body).ok();
+    let is_object = parsed.as_ref().is_some_and(J::is_object);
+    // a second "warnings" key would hide the first from a reader
+    let key = if parsed.is_some_and(|v| v.get("warnings").is_some()) { "model_warnings" } else { "warnings" };
     done.reply.text = match body.strip_suffix('}') {
         Some(head) if is_object => {
             let sep = if head.trim_end().ends_with('{') { "" } else { "," };
-            format!("{head}{sep}\"warnings\":{list}}}")
+            format!("{head}{sep}\"{key}\":{list}}}")
         }
         _ => format!("{}\nwarnings: {list}", done.reply.text),
     };
@@ -1867,6 +1944,9 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
 }
 
 pub(super) fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if a["target"]["refs"].as_array().is_some_and(|l| l.iter().filter_map(J::as_str).any(super::draft_cmds::is_dim_ref)) {
+        return super::draft_cmds::delete_dims(c, a, cx);
+    }
     let target = target_of(c, &a["target"])?;
     let mut asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
     let deleted = |v: &super::plan::PlanView| -> Vec<(ddc_model::ElKey, String)> {
@@ -2012,7 +2092,7 @@ fn plan_type_with(
     };
     let of = match (cat, fields["family"].as_str()) {
         ("comp", Some(fam)) => {
-            let all = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
+            let all = super::fam_find::catalog(&c.ed.model, crate::complib::user_dir().as_deref());
             let fam = match super::fam_find::named(&all, fam) {
                 super::fam_find::Named::Is(k) => k.fam.name.as_str(),
                 _ => fam,
@@ -2115,6 +2195,11 @@ fn with_type(def: String) -> String {
     }
 }
 
+/// A family text as `load_family` writes it to the project.
+pub(super) fn as_loaded(def: &str) -> String {
+    with_type(ddc_geom::component::parts::embed(def))
+}
+
 /// The definition `load_family` would check for `a`, when it names one.
 pub(super) fn placed_def(c: &mut Core, a: &J) -> Option<String> {
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
@@ -2125,10 +2210,12 @@ pub(super) fn placed_def(c: &mut Core, a: &J) -> Option<String> {
         }
         _ => return None,
     };
-    Some(with_type(ddc_geom::component::parts::embed(&def)))
+    Some(as_loaded(&def))
 }
 
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    // the editor may hold a text with errors; the assistant's own drafts passed the check
+    let mut unchecked = false;
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
         (Some(d), None) => d.to_string(),
         (None, Some(id)) => {
@@ -2137,6 +2224,7 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
                 .state(cx.actor, web_time::Instant::now())
                 .drafted(id)
                 .map(str::to_string);
+            unchecked = repaired.is_none() && c.draft_unchecked(id);
             repaired.or_else(|| c.kept_draft(id)).ok_or_else(|| {
                 let why = c.forgotten(id).unwrap_or_else(|| format!("no checked draft {}: send def", fmt::text(id)));
                 CmdError::wire(ErrorCode::NotFound, why)
@@ -2144,11 +2232,19 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         }
         _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, "give either def or draft")),
     };
-    let def = with_type(ddc_geom::component::parts::embed(&def));
+    let def = as_loaded(&def);
     if !a["place"].is_null() {
-        return place_family(c, a, &def, cx);
+        let done = place_family(c, a, &def, cx)?;
+        c.draft_loaded(a["draft"].as_str(), &def);
+        return Ok(done);
     }
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::LoadFamily { def }, cx.actor)?;
+    if unchecked {
+        ddc_ai::family_draft::embedded(&def, &|n| super::fam_tools::project_def(&c.ed.model, n))
+            .and_then(|t| ddc_ai::family_draft::passes(&t))
+            .map_err(|r| r.wire())?;
+    }
+    let added = c.add_item(title_of(a), why_of(a), PlanOp::LoadFamily { def: def.clone() }, cx.actor)?;
+    c.draft_loaded(a["draft"].as_str(), &def);
     Ok(reply(c, &added_of(added, vec![])))
 }
 

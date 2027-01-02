@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} este în dosarul de descărcări. Păstrați-l: acest fișier este proiectul dvs.",
+ "web_files.saved": "{name} a fost predat browserului pentru descărcare. Păstrați fișierul: este proiectul dvs.",
  "web_files.opened": "Deschis: {name}",
  "web_files.read_failed": "{name} nu a putut fi citit: {why}",
  "web_files.too_big": "{name} are {size} MB, browserul acceptă cel mult {max} MB. Deschideți-l în programul desktop.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Din proiect se scrie un fișier IFC nou. Ce conține originalul și acest proiect nu are nu va fi în el.",
  "web_files.original.missing": "Pagina nu are la îndemână originalul {name}. Alegeți-l, iar modificările se scriu în el.",
  "web_files.original.other": "{name} nu este fișierul din care a fost deschis acest proiect sau s-a schimbat între timp.",
- "web_files.original.cannot": "Aceste modificări nu pot fi scrise în {name}."
+ "web_files.original.cannot": "Aceste modificări nu pot fi scrise în {name}. Salvați-le într-un fișier nou.",
+ "web_files.only_desktop": "În programul desktop. Faceți clic pentru a-l descărca.",
+ "web_files.only_desktop_ribbon": "În programul desktop."
 }

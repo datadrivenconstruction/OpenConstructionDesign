@@ -131,6 +131,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::MepFitting { .. } => return Err("a fitting insert has no v1 form yet".into()),
         ToolAct::EditCircuit { .. } => return Err("a circuit edit has no v1 form yet".into()),
         ToolAct::ViewVisibility { .. }
+        | ToolAct::ViewHidden { .. }
         | ToolAct::ViewCrop { .. }
         | ToolAct::View3dSave(_)
         | ToolAct::View3dDelete(_) => {
@@ -688,6 +689,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             dn,
             points,
             section,
+            insulation,
         } => NewEl::MepRun {
             level: level(*l),
             system: system.text(),
@@ -697,12 +699,18 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                 None => Len::mm(f64::from(*dn)),
             },
             ty: None,
-            fields: match section {
-                Some(s) => vec![
-                    text("domain", s.domain.name()),
-                    text("height_mm", &format!("{}", s.h * 1000.0)),
-                ],
-                None => vec![text("material", material)],
+            fields: {
+                let mut out = match section {
+                    Some(s) => vec![
+                        text("domain", s.domain.name()),
+                        text("height_mm", &format!("{}", s.h * 1000.0)),
+                    ],
+                    None => vec![text("material", material)],
+                };
+                if *insulation > 0.0 {
+                    out.push(text("insulation_mm", &format!("{}", insulation * 1000.0)));
+                }
+                out
             },
         },
         NewElem::Room {
@@ -1698,6 +1706,10 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
                 dn: (size.to_m() * 1000.0).round() as u32,
                 points: path.iter().map(xyz).collect::<Result<_, _>>()?,
                 section,
+                insulation: match Fs(fields).opt_text("insulation_mm")? {
+                    Some(t) => t.parse::<f64>().map_err(|_| "insulation_mm is not a number")? / 1000.0,
+                    None => 0.0,
+                },
             }
         }
         NewEl::Room {

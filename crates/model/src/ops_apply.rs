@@ -236,6 +236,25 @@ impl Model {
         }
     }
 
+    /// [`Model::apply_envelope_then`] for a program that writes by itself: a kind `access` forbids
+    /// takes the whole step back, and so does a check that cannot be made.
+    pub fn apply_envelope_kept<T>(
+        &mut self,
+        access: &crate::access::Access,
+        env: &Envelope,
+        progress: &mut dyn FnMut(usize, usize),
+        then: impl FnOnce(&mut Model, &Receipt) -> Result<T, Error>,
+    ) -> Result<(Receipt, T), Rejection> {
+        let was = access.before(self).map_err(|e| model_rejection(&e))?;
+        let out = self.apply_envelope_then(env, progress, |m, r| {
+            let t = then(m, r)?;
+            was.allow(m)?;
+            Ok(t)
+        });
+        was.end(self);
+        out
+    }
+
     /// A plan step's envelope: its own undo step on a scratch copy (no transaction open), inside
     /// the Apply transaction otherwise.
     pub fn apply_envelope_step(&mut self, env: &Envelope) -> Result<Receipt, Rejection> {
@@ -755,7 +774,7 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
                 return Err(bad_value("wall ends have different z; sloped bases are not supported"));
             }
             let wall_type = match (ty, layers.first()) {
-                (ty, Some(f)) => layered_wall_type(m, ty.as_ref(), &f.value.v, &[])?,
+                (ty, Some(f)) => layered_wall_type(m, run, ty.as_ref(), &f.value.v, &[])?,
                 (Some(t), None) => resolve_as(m, run, t, Cat::WallType)?,
                 (None, None) => default_wall_type(&m.db)?,
             };
@@ -792,6 +811,7 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
                 kind: "void".into(),
             };
             m.opening_fits(wall, &spec)?;
+            m.opening_under_top(wall, None, &spec)?;
             let id = m.add_opening(wall, &spec)?;
             run.made(slot, Cat::Opening, id);
             Ok(())
@@ -803,7 +823,7 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
 /// The wall type with these layers: the one `ty` names (or one named after the layers), made
 /// when the model has none of that name. An existing type with other layers is rewritten only when
 /// every wall on it is in `own`; otherwise it is refused.
-fn layered_wall_type(m: &mut Model, ty: Option<&Ref>, v: &serde_json::Value, own: &[i64]) -> Result<i64, Fail> {
+fn layered_wall_type(m: &mut Model, run: &mut Run, ty: Option<&Ref>, v: &serde_json::Value, own: &[i64]) -> Result<i64, Fail> {
     let bad = || bad_value("`layers` needs a list of {material, thickness} in metres").at("/el/fields");
     let mut layers = vec![];
     for l in v.as_array().filter(|a| !a.is_empty()).ok_or_else(bad)? {
@@ -839,6 +859,9 @@ fn layered_wall_type(m: &mut Model, ty: Option<&Ref>, v: &serde_json::Value, own
         .query_map([id], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     if !users.is_empty() && users.iter().all(|w| own.contains(w)) {
+        for l in m.wall_regions_lost(id, &layers)? {
+            run.receipt.loss.push(format!("{name}: layer {l} has no match in the new layers, its division by height is removed"));
+        }
         m.set_wall_type_layers(id, &name, &layers)?;
         Ok(id)
     } else {

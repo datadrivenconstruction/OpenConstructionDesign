@@ -11,17 +11,13 @@ use super::pick::{Bodies, Cat, Hit3, Target};
 use crate::editor::Editor;
 use crate::measure_api::{self as api, Face, Why};
 use crate::scene_ids::EXT_MASS;
+use crate::scene_origin::SceneOrigin;
 use crate::status::Severity;
 use crate::tools::measure::{save, value_text};
 
 /// Modes that measure between the points the cursor snaps to; the others read faces.
 pub fn by_points(mode: Mode) -> bool {
     matches!(mode, Mode::Distance | Mode::Slope)
-}
-
-/// A scene point in model metres (the scene's z starts at the active level).
-pub fn model_point(p: Vec3, z0: f64) -> [f64; 3] {
-    [f64::from(p.x), f64::from(p.y), f64::from(p.z) + z0]
 }
 
 /// Whether the pin of `a` is at `p`.
@@ -102,8 +98,8 @@ pub struct Surface {
 }
 
 impl Surface {
-    pub fn of(bodies: &Bodies, scene: &Scene, hit: &Hit3, z0: f64) -> Surface {
-        let model = |p: Vec3| DVec3::from(model_point(p, z0));
+    pub fn of(bodies: &Bodies, scene: &Scene, hit: &Hit3, o: SceneOrigin) -> Surface {
+        let model = |p: Vec3| DVec3::from(o.to_world(p));
         let (mut tris, mut cut) = (vec![], vec![]);
         if let Some(b) = bodies.list.get(hit.body) {
             // without the fills: a sheet across a closed body would make it "not closed"
@@ -147,8 +143,14 @@ fn why(ed: &mut Editor, w: Why) {
 }
 
 /// Saves every segment of the point chain as a distance, in one step. `pts` are scene points.
-pub fn keep_chain(ed: &mut Editor, pts: &[Vec3], z0: f64) -> Result<(), Error> {
-    let at = |p: Vec3| point_anchor(&ed.model, model_point(p, z0), None);
+pub fn keep_chain(ed: &mut Editor, pts: &[Vec3]) -> Result<(), Error> {
+    keep_chain_held(ed, pts, &[])
+}
+
+/// `keep_chain` with the model positions of the points that were snapped (`snap_exact::held`).
+pub fn keep_chain_held(ed: &mut Editor, pts: &[Vec3], held: &[(Vec3, (f64, f64))]) -> Result<(), Error> {
+    let o = ed.scene_origin();
+    let at = |p: Vec3| point_anchor(&ed.model, super::snap_exact::held(held, p, o), None);
     let specs: Vec<MeasureSpec> = pts
         .windows(2)
         .filter_map(|w| {

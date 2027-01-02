@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": כותרת הגיליון מכסה אותו ב-1:{scale} על {paper}. נכנס למסגרת ב: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": כותרת הגיליון מכסה אותו ב-1:{scale} על {paper}. אף קנה מידה או נייר מהרשימה אינו מכיל אותו",
  "sheets.paper.warn_heavy": "“{title}”: המודל גדול מדי לתצוגה אחת; עצמים שהושמטו או שאינם מסתירים את מה שמאחוריהם: {n}",
+ "sheets.paper.warn_simpler": "\"{title}\": מודל גדול מאוד; רכיבים ששורטטו באופן מפושט: {n}",
  "sheets.paper.warn_revisions": "גרסאות ישנות שלא מוצגות: {n}",
  "sheets.print.hint": "שדות: {number}, {name}",
  "sheets.print.progress": "{n} מתוך {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "התחילו את הענן מעל תצוגה שממוקמת בגיליון",
  "sheets.redline.few": "סימון זה צריך נקודות נוספות",
  "sheets.redline.hint": "סימון: לחץ נקודות על הגיליון, Enter או לחיצה כפולה מציבים, Esc מבטל",
- "sheets.redline.need_text": "הקלד קודם את טקסט הסימון בחלון הליקויים"
+ "sheets.redline.need_text": "הקלד קודם את טקסט הסימון בחלון הליקויים",
+ "sheets.paper.warn_overlap": "\"{title}\": התצוגות משורטטות זו על גבי זו"
 }

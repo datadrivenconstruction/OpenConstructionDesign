@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "फ़ाइल पढ़ी जा रही है",
  "job.stage.check": "प्रोजेक्ट की जाँच",
+ "job.stage.requant": "मात्राएँ दोबारा गिनी जा रही हैं",
  "job.stage.done": "हो गया",
  "job.kind.wall": "दीवारें",
  "job.kind.opening": "दरवाज़े और खिड़कियाँ",
@@ -15,7 +16,7 @@
  "job.kind.comp": "घटक",
  "job.kind.mesh": "3D आकार",
  "job.kind.other": "अन्य तत्व",
- "job.kind.level": "तल और दृश्य",
+ "job.kind.level": "तल और व्यू",
  "job.kind.types": "प्रकार और सामग्री",
  "job.kind.elements": "तत्व",
  "job.kind.props": "गुण",

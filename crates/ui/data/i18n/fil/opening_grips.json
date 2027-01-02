@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Na-flip: {n}",
  "opening_grips.flip.none": "Pumili ng pinto o bintana para i-flip",
  "opening_grips.flip.fail": "Hindi na-flip: {why}",
- "opening_grips.overlap": "Magpapatong ito sa isa pang butas sa dingding"
+ "opening_grips.overlap": "Magpapatong ito sa isa pang butas sa dingding",
+ "opening_grips.space": "Pantayin ang pagitan",
+ "opening_grips.space.no": "Pumili ng tatlo o higit pang pinto o bintana ng iisang pader na kasya sa pagitan ng dalawang nasa dulo",
+ "opening_grips.flip.hint": "Space: panig ng pagbukas · F: panig ng bisagra",
+ "opening_grips.butts": "Ang pader {wall} ay nakadikit sa pader sa lugar ng bukana"
 }

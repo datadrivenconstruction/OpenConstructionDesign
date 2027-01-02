@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Greška",
- "ai.check.failed": "Provjere se nisu mogle pokrenuti",
+ "ai.check.failed": "Provjere se nisu mogle pokrenuti. Pokušajte ponovno; ako se ponovi, prijavite iz Pomoći.",
  "ai.check.fix_prompt": "Predloži ispravak za ovaj nalaz: {what}. Elementi: {els}.",
  "ai.check.hint": "Pokreni provjere: nalazi se pojavljuju ovdje.",
  "ai.check.info": "Napomena",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Pričekaj da odgovor završi ili ga zaustavi.",
  "ai.err.needs_confirm": "Ova promjena treba tvoju potvrdu",
  "ai.err.needs_confirm.hint": "Otvori karticu plana i sam je primijeni.",
+ "ai.err.cut": "Odgovor je prekinut na pola",
+ "ai.err.cut.hint": "Ništa iz njega nije primijenjeno na model. Već dovršeni koraci čekaju na kartici plana: provjerite ih ondje ili pitajte ponovno.",
  "ai.err.context": "Zahtjev je predug za AI model",
  "ai.err.context.hint": "Smanji odabir ili započni novi razgovor.",
  "ai.err.disk": "Nema mjesta na disku",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Ključ",
  "ai.settings.key_hint": "Zalijepi ključ: ide u sigurnu pohranu sustava",
  "ai.settings.key_remove": "Ukloni ključ",
- "ai.settings.key_store_failed": "Ključ se nije mogao spremiti u sigurnu pohranu sustava",
+ "ai.settings.key_store_failed": "Ključ se nije mogao spremiti u sigurnu pohranu sustava. Pokušajte ponovno; ako se ponovi, prijavite iz Pomoći.",
  "ai.settings.key_delete_failed": "Ključ se nije mogao izbrisati iz sigurne pohrane sustava i još je na ovom računalu. Veza ostaje na popisu: pokušajte ponovno",
  "ai.settings.key_held": "Ovaj ključ bio je u adresi servisa, a sigurna pohrana ga nije prihvatila. Čuva se samo dok aplikacija ne bude zatvorena i uklonjen je iz datoteke na disku: nakon ponovnog pokretanja unesi ga ponovno. Spremanje ponovno pokušava pohranu",
  "ai.settings.profiles_archived": "Datoteka spremljenih veza nije se mogla pročitati. Premještena je u {path} s maskiranim tekstom sličnim ključevima; i dalje može sadržavati ključ, zato je obriši kad ti više ne treba. Veze počinju prazne: dodaj ih ponovno",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Izrada tlocrta",
  "ai.tool.place_underlay": "Sken ispod tlocrta",
  "ai.settings.preset.vendor_sub": "Adresa je upisana. Zalijepite svoj ključ; popis modela dolazi od pružatelja.",
- "ai.tool.underlay_on_sheets": "Podloge na listovima"
+ "ai.tool.underlay_on_sheets": "Podloge na listovima",
+ "ai.tool.list_unused": "Tražim nekorištene stavke",
+ "ai.tool.purge_unused": "Pripremam uklanjanje nekorištenih stavki"
 }

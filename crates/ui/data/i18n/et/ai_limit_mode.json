@@ -27,7 +27,7 @@
  "ai.settings.plan_confirm": "Küsi enne plaani, mis puudutab üle",
  "ai.settings.unit_items": "elemendi",
  "ai.settings.spent": "Selles projektis seni kulutatud: {n}",
- "ai.settings.discard": "Loobu",
+ "ai.settings.discard": "Hülga",
  "ai.settings.spent_reset": "Lähtesta",
  "ai.settings.consent_grant": "Luba sellel projektil saata aadressile {host}",
  "cmd.ai.limits.unlimited": "TI: piiranguteta käik",

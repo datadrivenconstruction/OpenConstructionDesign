@@ -15,7 +15,7 @@
  "seq.unknown": "{code} nu este un cod de scurtătură. Apăsați Spațiu pentru a căuta în toate comenzile.",
  "seq.unknown_near": "{code} nu este un cod de scurtătură. Codurile care încep cu {first}: {list}. Apăsați Spațiu pentru a căuta în toate comenzile.",
  "status.keys": "Taste",
- "empty.sheets.action": "Foaie nouă",
+ "empty.sheets.action": "Planșă nouă",
  "help.ref.title": "Comenzi și taste",
  "help.ref.search": "Caută o comandă sau o tastă (WA, Ctrl+Z)",
  "help.ref.empty": "Nimic nu se potrivește. Încercați numele comenzii sau mai puține litere.",

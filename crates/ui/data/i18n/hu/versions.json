@@ -13,7 +13,7 @@
  "versions.list_failed": "A verziókat nem sikerült beolvasni: {e}",
  "versions.newest": "{time} (legújabb)",
  "versions.no_elements": "nincs elem",
- "versions.not_found": "Ez a verzió már nincs megőrizve",
+ "versions.not_found": "Ez a verzió már nincs megőrizve. Válasszon másik verziót.",
  "versions.pair": "{newer} összehasonlítva ezzel: {older}",
  "versions.reading": "Megőrzött verziók beolvasása…",
  "versions.restore": "Visszaállítás",

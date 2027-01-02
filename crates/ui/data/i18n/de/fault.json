@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Die Änderung wurde nicht ausgeführt. Werte und Auswahl prüfen und erneut versuchen.",
+ "fault.shape": "Die Änderung wurde nicht ausgeführt: Die Form wäre ungültig (Länge null oder sich kreuzende Linien). Punkte verschieben und erneut versuchen.",
+ "fault.unsupported": "Dieses Element lässt sich so nicht ändern. Ein anderes Element wählen oder ein anderes Werkzeug verwenden.",
+ "fault.modify": "Die Auswahl konnte nicht bearbeitet werden. Auswahl prüfen und erneut versuchen.",
+ "fault.used": "Nicht gelöscht: Andere Elemente verwenden es noch. Diese zuerst entfernen oder ändern.",
+ "fault.opening": "Die Änderung wurde nicht ausgeführt: Eine Tür oder ein Fenster würde nicht mehr in sein Bauteil passen. Zuerst die Öffnung verschieben oder anpassen.",
+ "fault.newer": "Diese Datei wurde mit einer neueren Programmversion gespeichert. Zum Öffnen das Programm aktualisieren.",
+ "fault.db": "Die Projektdatei konnte nicht gelesen oder geschrieben werden. Freien Speicherplatz prüfen und ob ein anderes Programm die Datei belegt, dann erneut versuchen.",
+ "fault.damaged": "Die Daten sind beschädigt und konnten nicht gelesen werden. Eine frühere Kopie der Datei öffnen.",
+ "fault.io": "Die Datei konnte nicht gelesen oder geschrieben werden. Prüfen, ob sie existiert, nicht in einem anderen Programm geöffnet ist und der Ordner Schreibzugriff erlaubt.",
+ "fault.undo": "Es gibt nichts rückgängig zu machen.",
+ "fault.cancelled": "Abgebrochen. Nichts wurde geändert.",
+ "fault.shared": "Andere Elemente nutzen diesen Typ mit. Den Typ selbst ändern oder für dieses Element einen neuen Typ anlegen.",
+ "fault.formula": "Dieses Maß stammt aus einer Formel. Den Parameter ändern, den die Formel verwendet.",
+ "fault.family": "Die Familie wurde nicht geändert. Die hier genannte Formel oder das Maß korrigieren.",
+ "fault.table": "Die Tabelle wurde nicht importiert. Die hier genannte Zeile korrigieren und erneut importieren.",
+ "fault.other": "Der Vorgang konnte nicht abgeschlossen werden. Arbeit speichern und erneut versuchen."
+}

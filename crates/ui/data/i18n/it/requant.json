@@ -18,5 +18,7 @@
  "requant.recalc": "Ricalcola",
  "requant.moved": "Elementi spostati: {n}",
  "requant.old.curtain": "Le facciate continue mostrano già i valori nuovi; “Ricalcola” mostra che cosa è cambiato.",
+ "requant.old.steel": "Gli elementi in acciaio mostrano già i pesi delle tabelle dei profili.",
+ "requant.old.steel_kept": "I pesi dell’acciaio non sono stati ricalcolati e restano quelli della versione precedente.",
  "requant.totals": "Totali prima e dopo"
 }

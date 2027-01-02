@@ -11,7 +11,7 @@
  "ai.ctx.cat.curtain_wall": "Витражи",
  "ai.ctx.cat.slab": "Перекрытия",
  "ai.ctx.cat.room": "Помещения",
- "ai.ctx.cat.mep_run": "Трассы MEP",
+ "ai.ctx.cat.mep_run": "Участки сетей",
  "ai.ctx.cat.comp": "Компоненты",
  "ai.ctx.cat.col": "Колонны",
  "ai.ctx.cat.beam": "Балки",

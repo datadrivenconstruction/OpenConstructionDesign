@@ -89,6 +89,9 @@ pub fn modify_rank(c: &Command) -> usize {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Command {
     pub id: String,
+    /// Marks the ribbon group of this command: see `GroupIn::keeps_tie`.
+    #[serde(default)]
+    pub keeps_tie: bool,
     /// Icon file name in docs/design/icons_v4, embedded and unique per tool (tests in `icons`);
     /// `""` = a panel or palette command with no glyph.
     pub icon: String,
@@ -925,6 +928,18 @@ mod tests {
             let cat = crate::Catalog::new(*lang);
             let cap = |id: &str| crate::widgets::ribbon::short_label(&cat, r.get(id).unwrap());
             assert_ne!(cap("mod.wall_edit"), cap("mod.curtain_edit"), "{lang:?}");
+        }
+    }
+
+    /// "By face" alone does not say what is made: four such buttons stand side by side.
+    #[test]
+    fn the_roof_by_face_button_says_that_it_makes_a_roof() {
+        let r = Registry::builtin();
+        let c = r.get("mass.roof_by_face").unwrap();
+        for lang in crate::Lang::ALL {
+            let cat = crate::Catalog::new(*lang);
+            let cap = crate::widgets::ribbon::short_label(&cat, c);
+            assert_eq!(cap, cat.t(&c.label_key()), "{lang:?}");
         }
     }
 

@@ -40,13 +40,15 @@ impl Rig {
 
     fn frame_m(&mut self, events: Vec<Event>, modifiers: Modifiers) {
         self.t += 0.05;
-        let input = egui::RawInput {
+        let mut input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.t),
             modifiers,
             events,
             ..Default::default()
         };
+        // the window does this before every frame
+        crate::plan_view::tab_guard(&self.a, &self.ctx, &mut input);
         let a = &mut self.a;
         self.out = self.ctx.run(input, |c| a.ui(c, None));
     }
@@ -422,6 +424,130 @@ fn hurried_shortcuts_typed_into_a_field_leave_the_model_alone() {
     assert_eq!(r.a.ed.selection, selected, "a key typed in the field changed the selection");
     assert_eq!(r.a.active_command(), None, "a key typed in the field started a tool");
     assert!(!r.a.view3d);
+}
+
+/// F6 until the drawing has the focus, then a pause: letters right after a chord are not a command.
+fn f6_to_canvas(r: &mut Rig) {
+    for _ in 0..4 {
+        r.key(Key::F6);
+        if crate::shell::pane_focus::on_canvas(&r.ctx) {
+            return r.settle(40);
+        }
+    }
+    panic!("F6 never came to the drawing");
+}
+
+/// After F6 the drawing has the same keys as after a click on it, on the plan and in 3D.
+#[test]
+fn hurried_keys_after_f6_reach_the_drawing() {
+    for view in ["view.plan", "view.3d"] {
+        let mut r = Rig::new();
+        assert!(r.a.run(view));
+        r.settle(4);
+        f6_to_canvas(&mut r);
+        r.key(Key::W);
+        r.key(Key::A);
+        assert_eq!(r.a.active_command(), Some("arch.wall"), "{view}: W A");
+        r.escape(4);
+        assert_eq!(r.a.active_command(), None, "{view}: Esc");
+
+        let n = r.a.ed.walls.len();
+        r.a.ed.selection = r.a.ed.walls.iter().take(1).map(|w| Sel::Wall(w.id)).collect();
+        r.settle(3);
+        f6_to_canvas(&mut r);
+        r.key(Key::Delete);
+        r.settle(3);
+        assert_eq!(r.a.ed.walls.len(), n - 1, "{view}: Delete");
+        assert_eq!(r.broken(), Vec::<String>::new(), "{view}");
+    }
+}
+
+/// F6, W A and two clicks draw a wall; an arrow moves the selected one.
+#[test]
+fn hurried_wall_and_arrows_after_f6_on_the_plan() {
+    let mut r = Rig::new();
+    let n = r.a.ed.walls.len();
+    f6_to_canvas(&mut r);
+    r.key(Key::W);
+    r.key(Key::A);
+    r.click(WALK[0]);
+    r.click(WALK[1]);
+    r.escape(4);
+    assert_eq!(r.a.ed.walls.len(), n + 1, "no wall drawn");
+    let id = r.a.ed.walls[0].id;
+    r.a.ed.selection = vec![Sel::Wall(id)];
+    r.settle(3);
+    f6_to_canvas(&mut r);
+    let x = |r: &Rig| r.a.ed.walls.iter().find(|w| w.id == id).map(|w| w.a.x);
+    let was = x(&r);
+    r.key(Key::ArrowRight);
+    r.settle(3);
+    assert_ne!(x(&r), was, "the arrow did not move the wall");
+    assert!(crate::shell::pane_focus::on_canvas(&r.ctx), "the arrow moved the focus instead");
+}
+
+/// Plan and 3D side by side: F6 goes from one to the other, its pane is the active one, and the
+/// arrows move the wall on the plan or turn the 3D view, never both.
+#[test]
+fn hurried_f6_between_the_views_of_a_split_window() {
+    use crate::view_panes::Src;
+    let mut r = Rig::new();
+    let id = r.a.ed.walls[0].id;
+    r.a.ed.selection = vec![Sel::Wall(id)];
+    assert!(r.a.run("view.panes"));
+    r.settle(6);
+    let state = |r: &Rig| {
+        let x = r.a.ed.walls.iter().find(|w| w.id == id).map(|w| w.a.x);
+        (x, r.a.view.camera.yaw)
+    };
+    f6_to_canvas(&mut r);
+    let mut seen = vec![];
+    for _ in 0..2 {
+        assert!(crate::shell::pane_focus::on_canvas(&r.ctx), "F6 left the drawings too early");
+        let plan = matches!(r.a.panes.active_src(), Src::Plan(_));
+        seen.push(plan);
+        let was = state(&r);
+        r.key(Key::ArrowRight);
+        r.settle(3);
+        let now = state(&r);
+        assert_eq!((now.0 != was.0, now.1 != was.1), (plan, !plan), "{was:?} {now:?}");
+        r.key(Key::F6);
+        r.settle(3);
+    }
+    assert_eq!(seen, [true, false], "plan first, then 3D");
+    assert!(!crate::shell::pane_focus::on_canvas(&r.ctx), "F6 stays on the drawings");
+}
+
+/// A screen reader hears where F6 went: the focused node is the drawing, with its name.
+#[test]
+fn hurried_f6_is_announced_as_the_drawing() {
+    for view in ["view.plan", "view.3d"] {
+        let mut r = Rig::new();
+        r.ctx.enable_accesskit();
+        assert!(r.a.run(view));
+        r.settle(4);
+        f6_to_canvas(&mut r);
+        let tree = r.out.platform_output.accesskit_update.take().expect("an accessibility tree");
+        let node = tree.nodes.iter().find(|n| n.0 == tree.focus).map(|n| &n.1).expect("the focused node");
+        assert_eq!(node.role(), egui::accesskit::Role::Canvas, "{view}");
+        assert_eq!(node.label(), Some(r.a.sh.cat.t("ui_tour.canvas.title").as_str()), "{view}");
+    }
+}
+
+/// The same keys and F6 in a text field stay in the field.
+#[test]
+fn hurried_f6_and_letters_in_a_field_do_not_reach_the_drawing() {
+    let mut r = Rig::new();
+    focus_height_field(&mut r);
+    let (undo, selected) = (r.a.ed.undo_len(), r.a.ed.selection.clone());
+    r.key(Key::F6);
+    r.settle(40);
+    assert!(r.ctx.wants_keyboard_input(), "F6 took the field's focus");
+    for k in [Key::W, Key::A, Key::Delete, Key::ArrowRight] {
+        r.key(k);
+    }
+    assert_eq!(r.a.active_command(), None);
+    assert_eq!((r.a.ed.undo_len(), &r.a.ed.selection), (undo, &selected));
 }
 
 /// The panel with the focused field goes away: the keys return to the drawing.

@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "گرڈز",
  "xlsx_scope.nothing_selected": "کچھ منتخب نہیں: پہلے عناصر منتخب کریں یا کوئی اور دائرہ چنیں۔",
  "xlsx_scope.no_categories": "کم از کم ایک زمرہ منتخب کریں۔",
- "xlsx_scope.no_level": "فعال سطح نہیں ملی۔",
+ "xlsx_scope.no_level": "فعال سطح نہیں ملی۔ کوئی لیول منتخب کر کے دوبارہ برآمد کریں۔",
  "xlsx_scope.export": "برآمد",
  "xlsx_scope.preview_scope": "برآمد شدہ دائرہ: {scope}۔ اس سے باہر کے عناصر کبھی نہیں بدلتے یا حذف ہوتے۔"
 }

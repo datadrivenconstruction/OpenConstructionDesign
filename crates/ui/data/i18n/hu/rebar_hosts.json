@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Födém",
  "rebar_hosts.kind.footing": "Alap",
  "rebar_hosts.kind.raft": "Alaplemez",
+ "rebar_hosts.kind.strip_footing": "Sávalap",
  "rebar_hosts.n.column": {
   "one": "# pillér",
   "other": "# pillér"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# alaplemez",
   "other": "# alaplemez"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# sávalap",
+  "other": "# sávalap"
  },
  "rebar_hosts.mixed_note": "A pillérek és gerendák rúdacélt és kengyeleket kapnak; a falak, födémek és alapok hálót. Betonacél hozzáadásához válasszon ki egy csoportot.",
  "rebar_hosts.why.mixed": "A kijelölés pillérekből vagy gerendákból és falakból, födémekből vagy alapokból áll. Válasszon ki egy csoportot.",

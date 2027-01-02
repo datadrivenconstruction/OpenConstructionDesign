@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "सर्वोत्तम संतुलन",
  "ai.cmp.show": "दिखाएँ",
  "ai.cmp.apply": "लागू करें",
- "ai.cmp.apply_unavailable": "यह विकल्प अभी लागू नहीं हो सकता",
+ "ai.cmp.apply_unavailable": "यह विकल्प अभी लागू नहीं हो सकता। नया विकल्प माँगें।",
  "ai.tab.options": "विकल्प",
  "ai.cmp.discard": "हटाएँ",
  "ai.cmp.rejected": "हटाया गया",

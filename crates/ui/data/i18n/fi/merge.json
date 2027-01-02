@@ -7,7 +7,7 @@
  "merge.working": "Luetaan {file} ja etsitään yhteistä pohjaa…",
  "merge.no_base": "Tiedostoilla ei ole yhteistä pohjaa, joten niitä ei voi yhdistää. Molempien on oltava saman projektin kopioita, jotka on tehty tällä tai uudemmalla versiolla.",
  "merge.newer": "Tiedosto on tallennettu uudemmalla versiolla. Päivitä sovellus yhdistääksesi sen.",
- "merge.damaged": "Tiedosto on vioittunut eikä sitä voi lukea.",
+ "merge.damaged": "Tiedosto on vioittunut eikä sitä voi lukea. Avaa aiemmin tallennettu kopio.",
  "merge.failed": "Yhdistäminen epäonnistui: {e}",
  "merge.nothing": "Ei yhdistettävää: kaikki tämän tiedoston sisältö on jo mallissasi.",
  "merge.total": "Yhteensä",

@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Чатырга, полго же деңгээлге бекитилбей көчүрүлгөн дубалдар, бийиктиги сакталды: {n}",
+ "modify_ops.loose_group": "{name} тобунун көчүрмөсү топ эмес, өзүнчө элементтер: көчүрүлбөгөн элементтерге да таандык бөлүк, мисалы башка дубалдардан өткөн профиль, көчүрүлгөн жок",
  "modify_ops.op.done": "{op}: аткарылды",
+ "modify_ops.loose_copies": "{name} тобу: жаңы эшиктер менен терезелер өзүнчө элементтер. Аларды кошуу үчүн топту түзөтүңүз",
  "modify_ops.op.failed": "Операция колдонулган жок: {why}",
  "modify_ops.op.select_first": "Адегенде элементтерди тандаңыз",
  "modify_ops.op.nothing_selected": "Эч нерсе тандалган жок",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Айнек дубалды тандаңыз",
  "modify_ops.con.refused": "Түзөтүү жокко чыгарылды: {why}. Бекитмени алып салыңыз (анын белгисин басыңыз) же маанини өзгөртүңүз",
  "modify_ops.con.breaks": "түзөтүү чектөөнү бузат",
+ "modify_ops.con.needs_straight": "«{rule}» үчүн түз сызык керек, бирок {line} жаага айланат",
+ "modify_ops.con.would_collapse": "{line} узундуксуз калат",
  "modify_ops.con.added": "{title}: кошулду",
  "modify_ops.con.removed": "Чектөө алынып салынды",
  "modify_ops.con.lock_length": "Узундукту бекитүү",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Кесүү учунда: сызыктан чекит тандаңыз",
  "modify_ops.line.bend": "Кесүү бурулушта же тик бөлүктө",
  "modify_ops.line.mep_joined": "Бул учу {what} тармагына туташкан: адегенде ажыратыңыз",
- "modify_ops.line.mep_tap": "{what} тармагы очүрүлүүчү бөлүктөн бутактанат"
+ "modify_ops.line.mep_tap": "{what} тармагы очүрүлүүчү бөлүктөн бутактанат",
+ "modify_ops.line.unite_line": "{what}: биринчи бөлүк менен бир түздө же бир айланада жатпайт",
+ "modify_ops.line.unite_overlap": "{what}: башкалары менен кабатталат же алардын ортосунда турат",
+ "modify_ops.line.unite_circle": "Бөлүктөр биригип айлананы туюктамак",
+ "modify_ops.line.unite_type": "{what}: дубалдын түрү башка",
+ "modify_ops.line.unite_height": "{what}: кабаты, түбү же бийиктиги башка",
+ "modify_ops.line.unite_side": "{what}: жайгашуу сызыгы же жантаюусу башка, же катмарлары тескери",
+ "modify_ops.line.unite_top": "{what}: үстү же фасады башкача формада же башкача бекитилген",
+ "modify_ops.line.unite_state": "{what}: башка этапка, вариантка же топко таандык",
+ "modify_ops.line.unite_carries": "{what}: арматурасы, жүктөрү, пайдубалдары же профилдери башка",
+ "modify_ops.level_ended": "Эми башка деңгээл активдүү, ошондуктан буйрук аяктады"
 }

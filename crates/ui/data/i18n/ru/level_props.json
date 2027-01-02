@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "До верхнего уровня {name}.",
  "level_props.level.plan_sheet": "Создать лист с планом",
  "level_props.level.plan_sheet_tip": "Помещает план нового уровня на отдельный лист. Одна отмена убирает и то и другое.",
+ "level_props.level.copy": "Скопировать всё, что стоит на {name}",
  "level_props.sheets.pick": "Выберите хотя бы один уровень"
 }

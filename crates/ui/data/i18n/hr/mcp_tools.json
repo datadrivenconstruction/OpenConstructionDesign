@@ -7,7 +7,7 @@
  "mcp.check.running": "Provjera",
  "mcp.check.tip": "Povezuje se s ovim poslužiteljem kao AI klijent i govori što nije u redu i što dalje učiniti.",
  "mcp.check.result": "Rezultat",
- "mcp.check.ok": "Povezano",
+ "mcp.check.ok": "Poslužitelj odgovara",
  "mcp.check.bad": "Nije povezano",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "NEUSPJEH",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Pristupni token još nije spremljen. Ovdje uključite MCP poslužitelj, koji ga stvara, a zatim kopirajte konfiguraciju klijenta.",
  "mcp.check.next.token_rejected": "Spremljeni token nije onaj koji koristi pokrenuti uređivač (obnovljen, drugi uređivač ili starija verzija). Ponovno kopirajte konfiguraciju klijenta; naredba ddc mcp stdio sama čita trenutni token.",
  "mcp.check.next.editor_not_taking_calls": "Poslužitelj radi, ali prozor uređivača sada ne prima pozive: dovedite ga naprijed, zatvorite dijaloge, pričekajte da operacija završi i provjerite ponovno.",
- "mcp.check.next.broken": "Poslužitelj odgovara, ali ne prema očekivanju: pročitajte retke iznad, ažurirajte uređivač i pokušajte ponovno."
+ "mcp.check.next.broken": "Poslužitelj odgovara, ali ne prema očekivanju: pročitajte retke iznad, ažurirajte uređivač i pokušajte ponovno.",
+ "mcp.client.label": "AI klijent",
+ "mcp.client.other": "Drugi (HTTP)",
+ "mcp.client.run": "Pokrenite ovo u terminalu.",
+ "mcp.client.paste": "Dodajte ovo u {file}.",
+ "mcp.client.token": "Kopirani tekst sadrži pristupni token.",
+ "mcp.client.waiting": "Čeka se prvi poziv klijenta. Ponovno ga pokrenite nakon dodavanja postavki.",
+ "mcp.client.connected": "Povezano: {name}"
 }

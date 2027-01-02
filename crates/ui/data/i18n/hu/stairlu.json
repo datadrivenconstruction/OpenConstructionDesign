@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} lépcsőfok (összesen {m})",
  "tool.stair.err_split": "Minden szakasznak legalább 2 lépcsőfok kell: az első szakasznak {n} van, {m} helyett",
  "tool.stair.err_comfort": "A lépcsőfok és a lépcsőkar sérti a komfortszabályt (2R + T)",
- "tool.stair.err_input": "A lépcső mérete tartományon kívül van: ellenőrizze a szélességet, a magasságot és a pihenőt"
+ "tool.stair.err_input": "A lépcső mérete tartományon kívül van: ellenőrizze a szélességet, a magasságot és a pihenőt",
+ "tool.stair.no_well": "A felette lévő födémen nem készült nyílás; vágja ki kézzel ({why})."
 }

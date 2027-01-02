@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Жогорку {name} деңгээлине чейин өлчөнөт.",
  "level_props.level.plan_sheet": "План барагын түзүү",
  "level_props.level.plan_sheet_tip": "Жаңы деңгээлдин планын өзүнчө баракка коёт. Бир жолу артка кайтаруу экөөнү тең алып салат.",
+ "level_props.level.copy": "{name} үстүндөгүнүн баарын көчүрүү",
  "level_props.sheets.pick": "Кеминде бир деңгээл тандаңыз"
 }

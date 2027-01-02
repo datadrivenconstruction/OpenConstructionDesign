@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Formula, default value, tooltip and the types angle, material, reference.
 
+use super::ext::{value, value_in};
 use super::*;
 use crate::{LayerSpec, WallSpec};
 
@@ -104,6 +105,165 @@ fn a_formula_follows_its_inputs_in_every_reader() {
     assert!(row.formula && !row.editable);
     f.m.undo().unwrap();
     assert!((num(f.get(a)) - 6.5).abs() < 1e-9, "undo of an input");
+}
+
+/// `n` more walls, every second with a width of its own; the parameters read by the others.
+fn many(n: usize) -> (Fx, Vec<i64>) {
+    let mut f = fx();
+    let t = f.t;
+    let level: i64 = f.m.db.query_row("SELECT min(id) FROM level", [], |r| r.get(0)).unwrap();
+    let b = f.add("Width", ParamType::Length);
+    let h = f.m.add_param(&ParamSpec { per_type: true, ..spec("Clear", ParamType::Length) }).unwrap();
+    f.put(h, "wall_type", t, PVal::Num(3.0)).unwrap();
+    for i in 0..n {
+        let y = 20.0 + 9.0 * i as f64;
+        let s = WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let w = f.m.add_wall(&s).unwrap();
+        if i % 2 == 0 {
+            f.put(b, "wall", w, PVal::Num(1.0 + i as f64)).unwrap();
+        }
+    }
+    let area = f.m.save_param(None, &spec("Area", ParamType::Area), &formula("Width * Clear")).unwrap();
+    let twice = f.m.save_param(None, &spec("Twice", ParamType::Area), &formula("Area * 2")).unwrap();
+    let doors = ParamSpec { categories: vec!["wall".into(), "door".into()], ..spec("Count", ParamType::Int) };
+    let count = f.m.save_param(None, &doors, &ParamExt { default: Some(PVal::Int(4)), ..Default::default() }).unwrap();
+    let on_type = ParamSpec { per_type: true, ..spec("Clear area", ParamType::Area) };
+    let on_type = f.m.save_param(None, &on_type, &formula("Clear * Clear")).unwrap();
+    let o = crate::OpeningSpec { kind: "door".into(), along: 1.0, width: 0.8, sill: 0.0, height: 2.0 };
+    f.m.add_opening(f.w[0], &o).unwrap();
+    let o = crate::OpeningSpec { kind: "window".into(), along: 3.0, width: 0.8, sill: 0.9, height: 1.0 };
+    f.m.add_opening(f.w[0], &o).unwrap();
+    (f, vec![area, twice, count, on_type])
+}
+
+#[test]
+fn values_read_together_are_those_read_alone() {
+    let (f, ps) = many(6);
+    for p in ps {
+        let mut alone = HashMap::new();
+        for t in ["wall", "opening", "wall_type"] {
+            let mut st = f.m.db.prepare(&format!("SELECT id FROM {t}")).unwrap();
+            for id in st.query_map([], |r| r.get::<_, i64>(0)).unwrap() {
+                let id = id.unwrap();
+                // a new book for each row, as a caller without a model has it
+                let v = value(&f.m.db, p, t, id).unwrap().unwrap_or(None);
+                assert_eq!(value_in(&f.m.book().unwrap(), &f.m.db, p, t, id).unwrap().unwrap_or(None), v);
+                if let Some(v) = v {
+                    alone.insert((t.to_string(), id), v);
+                }
+            }
+        }
+        let d = f.m.params().unwrap().into_iter().find(|d| d.id == p).unwrap();
+        // the list names the table the value belongs to: a type, or an instance
+        alone.retain(|k, _| (k.0 == "wall_type") == d.spec.per_type);
+        assert!(!alone.is_empty());
+        assert_eq!(f.m.param_values(p).unwrap(), alone, "{}", d.spec.name);
+    }
+}
+
+#[test]
+fn kept_formulas_follow_every_write() {
+    let mut f = fx();
+    let b = f.add("Width", ParamType::Length);
+    f.put(b, "wall", f.w[0], PVal::Num(2.0)).unwrap();
+    let a = f.m.save_param(None, &spec("Side", ParamType::Length), &formula("Width * 2")).unwrap();
+    assert!((num(f.get(a)) - 4.0).abs() < 1e-9);
+    f.m.save_param(Some(a), &spec("Side", ParamType::Length), &formula("Width * 3")).unwrap();
+    assert!((num(f.get(a)) - 6.0).abs() < 1e-9);
+    f.m.undo().unwrap();
+    assert!((num(f.get(a)) - 4.0).abs() < 1e-9);
+    f.m.db.execute_batch("BEGIN").unwrap();
+    f.m.db.execute("UPDATE pparam SET formula='Width * 5' WHERE id=?1", [a]).unwrap();
+    assert!((num(f.get(a)) - 10.0).abs() < 1e-9, "inside a transaction");
+    f.m.db.execute_batch("ROLLBACK").unwrap();
+    assert!((num(f.get(a)) - 4.0).abs() < 1e-9, "after its rollback");
+}
+
+#[cfg(feature = "sql-count")]
+#[test]
+fn a_formula_takes_the_same_statements_however_many_walls() {
+    let taken = |n: usize| {
+        let (mut f, ps) = many(n);
+        f.m.param_values(ps[1]).unwrap();
+        f.m.count_sql().unwrap();
+        crate::sql_count::take();
+        assert!(!f.m.param_values(ps[1]).unwrap().is_empty());
+        let all = crate::sql_count::take().statements;
+        f.get(ps[1]);
+        crate::sql_count::take();
+        f.get(ps[1]);
+        (all, crate::sql_count::take().rows)
+    };
+    let few = taken(2);
+    assert!(few.0 > 0);
+    assert_eq!(taken(20), few);
+}
+
+#[test]
+fn a_book_is_shared_only_while_every_definition_is_the_same() {
+    use std::sync::Arc;
+    let mut f = fx();
+    let b = f.add("Width", ParamType::Length);
+    let a = f.m.save_param(None, &spec("Side", ParamType::Length), &formula("Width * 2")).unwrap();
+    f.put(b, "wall", f.w[0], PVal::Num(2.0)).unwrap();
+    let db = &f.m.db;
+    db.execute_batch("BEGIN").unwrap();
+    let mut last = Book::shared(db).unwrap();
+    db.execute("UPDATE pparam_val SET value=3.0", []).unwrap();
+    assert!(Arc::ptr_eq(&last, &Book::shared(db).unwrap()), "a value is no definition");
+    let slot = (a, "wall".to_string(), f.w[0]);
+    assert_eq!(derived(db, a, "wall", f.w[0]).unwrap(), Some(Value::Real(6.0)));
+    assert_eq!(settled_sql(db, &slot, &Value::Real(6.0)).unwrap(), Some(true));
+    for sql in [
+        "UPDATE pparam SET formula='Width * 5' WHERE name='Side'",
+        "UPDATE pparam SET dflt=1.5 WHERE name='Width'",
+        "UPDATE pparam SET ptype='number' WHERE name='Width'",
+        "UPDATE pparam SET per_type=1 WHERE name='Width'",
+        "UPDATE pparam SET name='Breadth' WHERE name='Width'",
+        "UPDATE pparam_cat SET dflt='1' WHERE param=(SELECT id FROM pparam WHERE name='Breadth')",
+        "UPDATE pparam_cat SET category='room' WHERE param=(SELECT id FROM pparam WHERE name='Breadth')",
+        "INSERT INTO pparam_cat(param, category) SELECT id, 'slab' FROM pparam WHERE name='Side'",
+        "DELETE FROM pparam WHERE name='Breadth'",
+    ] {
+        assert!(db.execute(sql, []).unwrap() > 0, "{sql}");
+        let now = Book::shared(db).unwrap();
+        assert!(!Arc::ptr_eq(&last, &now), "{sql}");
+        assert!(Arc::ptr_eq(&now, &Book::shared(db).unwrap()), "{sql}");
+        last = now;
+    }
+    db.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(derived(db, a, "wall", f.w[0]).unwrap(), Some(Value::Real(4.0)));
+}
+
+#[cfg(feature = "sql-count")]
+#[test]
+fn a_cell_written_back_does_not_read_the_definitions_again() {
+    // rows read for ten more cells
+    let more = |others: usize| {
+        let (mut f, ps) = many(24);
+        for i in 0..others {
+            f.add(&format!("Other {i}"), ParamType::Text);
+        }
+        let mut sets: Vec<ParamSet> = f
+            .m
+            .param_values(ps[1])
+            .unwrap()
+            .into_iter()
+            .map(|((kind, id), v)| ParamSet { param: ps[1], kind, id, value: Some(v) })
+            .collect();
+        sets.sort_by_key(|s| s.id);
+        assert!(sets.len() >= 12);
+        f.m.count_sql().unwrap();
+        let mut taken = |n: usize| {
+            crate::sql_count::take();
+            f.m.set_param_values(&sets[..n]).unwrap();
+            crate::sql_count::take().rows
+        };
+        taken(1);
+        let few = taken(2);
+        taken(12) - few
+    };
+    assert_eq!(more(0), more(40));
 }
 
 #[test]

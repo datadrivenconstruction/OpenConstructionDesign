@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "الأسقف المعلّقة",
  "sch.cat.stairs": "الدرج",
  "sch.cat.railings": "الدرابزينات",
- "sch.cat.mep_runs": "خطوط MEP",
+ "sch.cat.mep_runs": "مسارات MEP",
  "sch.cat.components": "المكونات",
  "sch.cat.rebar": "حديد التسليح",
  "sch.cat.ramps": "المنحدرات",
@@ -185,5 +185,7 @@
  "sch.partial_total": "{total} ({n} من {m})",
  "sch.partial_tip": "مجموع جزئي: {n} فقط من {m} صفوف لها قيمة. بدون قيمة: {rows}",
  "sch.group_fold": "طي المجموعة",
- "sch.group_unfold": "فتح المجموعة"
+ "sch.group_unfold": "فتح المجموعة",
+ "sch.f.empty_zero": "حُسبت صفرًا، لا توجد قيمة في: {cols}",
+ "sch.f.empty_note": "خلايا تَعدّ القيمة الفارغة صفرًا: {n}"
 }

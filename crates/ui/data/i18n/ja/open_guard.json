@@ -6,6 +6,6 @@
  "open_guard.locate": "場所を指定",
  "open_guard.mem_low": "メモリ不足: メッシュの予算を半分にし、詳細度レベルの生成を一時停止しました",
  "open_guard.mem_low_short": "メモリ不足: メモリに空きができるまで詳細度レベルの生成を一時停止しています",
- "open_guard.no_window": "そのプロジェクトのウィンドウが見つかりませんでした",
+ "open_guard.no_window": "そのプロジェクトのウィンドウが見つかりませんでした。タスクバーからそちらに切り替えてください。",
  "open_guard.switch_window": "そのウィンドウに切り替え"
 }

@@ -533,7 +533,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
         keep_clear::marks(ctx).into_iter().chain(corner.iter().chain(&toasts(ctx)).map(|r| (Mark::Row, *r))).collect();
     let edge = canvas.shrink(EDGE);
     let inner = app.quick.hud.area.map_or(edge, |a| edge.intersect(a.shrink(space::XS)));
-    let in_use = ctx.wants_keyboard_input()
+    let in_use = crate::shell::pane_focus::keys_taken(ctx)
         || ctx.input(|i| i.pointer.any_down())
         || egui::Popup::is_any_open(ctx);
     let at = app.quick.hud.settle(at, size, inner, &marks, in_use);

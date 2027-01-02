@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Cel mai bun compromis",
  "ai.cmp.show": "Arată",
  "ai.cmp.apply": "Aplică",
- "ai.cmp.apply_unavailable": "Această variantă nu poate fi aplicată încă",
+ "ai.cmp.apply_unavailable": "Această variantă nu poate fi aplicată încă. Cereți o variantă nouă.",
  "ai.tab.options": "Variante",
  "ai.cmp.discard": "Renunță",
  "ai.cmp.rejected": "Renunțată",

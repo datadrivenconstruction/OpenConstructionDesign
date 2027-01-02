@@ -4,6 +4,7 @@
 //! with phase, count, time and Cancel, groups with a status filter, next and previous, and each
 //! clash shown in a section box.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,6 +21,7 @@ use super::{apply, federation, find, installed_module, Cmd, Federation, Reads};
 use crate::shell::clash_win::{box_mesh, MARK};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
+use crate::view3d::boxdrag::CutState;
 
 #[derive(Default)]
 struct Progress {
@@ -43,6 +45,31 @@ impl Drop for Job {
     }
 }
 
+/// A form put aside: what was typed, what it was opened from, tolerance and clearance in mm.
+type Held = (CoordTest, Option<CoordTest>, f64, f64);
+
+/// A clash: its test and the keys of both sides.
+type ClashKey = (String, String, String);
+
+/// What was typed for a clash that is not in the project yet.
+#[derive(Clone, Debug, PartialEq)]
+struct Review {
+    pairs: Vec<(String, String)>,
+    /// The assignee the project holds.
+    was: String,
+    who: String,
+    why: String,
+    assignee: String,
+    comment: String,
+}
+
+impl Review {
+    /// Save has something to store; a name and a reason alone wait for Accept.
+    fn stores(&self) -> bool {
+        self.assignee.trim() != self.was || !self.comment.trim().is_empty()
+    }
+}
+
 #[derive(Default)]
 pub struct Win {
     pub open: bool,
@@ -50,6 +77,12 @@ pub struct Win {
     test: String,
     /// Rules of a test not saved yet, or being changed.
     draft: Option<CoordTest>,
+    /// The test as the form opened with it.
+    base: Option<CoordTest>,
+    /// The form is of a test the project does not have yet.
+    fresh: bool,
+    /// Changed forms left for another test, by the test they were opened from (`None`: the new one).
+    held: HashMap<Option<String>, Held>,
     tolerance_mm: f64,
     clearance_mm: f64,
     filter: Option<CoordStatus>,
@@ -65,6 +98,10 @@ pub struct Win {
     why: String,
     assignee: String,
     comment: String,
+    /// The clash the four texts above belong to.
+    on: Option<ClashKey>,
+    /// Texts of clashes left for another one.
+    reviews: std::collections::BTreeMap<ClashKey, Review>,
     /// Status, assignee and comment go to every clash of the selected group.
     whole: bool,
     /// Discipline names being typed, by source key.
@@ -76,8 +113,8 @@ pub struct Win {
     /// Sources the last run could not read.
     failed: String,
     msg: String,
-    /// The section box the view had before the first clash was shown.
-    shown: Option<Option<Aabb>>,
+    /// The cut the view had before the first clash was shown.
+    shown: Option<CutState>,
 }
 
 fn status_key(s: CoordStatus) -> &'static str {
@@ -127,7 +164,7 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
     let bytes = match a.ed.model.to_bytes() {
         Ok(b) => b,
         Err(e) => {
-            w.msg = e.to_string();
+            w.msg = e.in_words();
             return;
         }
     };
@@ -174,7 +211,7 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
             w.msg.clear();
             w.job = Some(Job { test: name, rx, stop, at, since: Instant::now() });
         }
-        Err(e) => w.msg = e.to_string(),
+        Err(e) => w.msg = e.in_words(),
     }
 }
 
@@ -204,10 +241,10 @@ fn poll(a: &mut EditorApp, w: &mut Win) {
     }
 }
 
-/// Takes the marks and the section box off the view.
+/// Takes the marks off the view and gives it back its own cut.
 fn unshow(a: &mut EditorApp, w: &mut Win) {
     if let Some(before) = w.shown.take() {
-        a.view.section_box = before;
+        before.put(&mut a.view);
         a.clash.marks.clear();
         a.clash.dirty3d = true;
         a.plan.clash_marks.clear();
@@ -216,14 +253,12 @@ fn unshow(a: &mut EditorApp, w: &mut Win) {
 
 /// Both elements in two colours, the view cut to a box around the clash.
 fn show(a: &mut EditorApp, w: &mut Win, i: usize) {
+    leave_review(w);
     w.sel = Some(i);
     let Some(c) = w.all.get(i).cloned() else { return };
-    w.who = c.by.clone();
-    w.why = c.why.clone();
-    w.assignee = c.assignee.clone();
-    w.comment.clear();
+    take_review(w, &c);
     if w.shown.is_none() {
-        w.shown = Some(a.view.section_box);
+        w.shown = Some(CutState::of(&a.view));
     }
     let o = a.ed.scene_origin();
     let at = |p: [f64; 3], pad: f64| o.to_scene(p.map(|v| v + pad));
@@ -248,7 +283,11 @@ fn show(a: &mut EditorApp, w: &mut Win, i: usize) {
     a.clash.marks = marks;
     a.clash.dirty3d = true;
     a.clash.fit = Some(cut);
-    a.view.section_box = Some(cut);
+    // any other cut could take the clash itself away
+    let v = &mut a.view;
+    (v.section_box, v.section_plane, v.free, v.turn) = (Some(cut), None, None, 0.0);
+    v.nav.level_view = None;
+    v.boxed.clear();
     let centre = [(c.lo[0] + c.hi[0]) / 2.0, (c.lo[1] + c.hi[1]) / 2.0];
     a.plan.center = ddc_geom::v2(centre[0], centre[1]);
     a.plan.clash_marks =
@@ -286,6 +325,7 @@ fn rules_editor(
     let t = |k: &str| a.sh.cat.t(k);
     let th = ddc_ui::theme::of(ui.ctx());
     let d = w.draft.as_mut()?;
+    let mut save = false;
     let group = ui.group(|ui| {
         ui.horizontal(|ui| {
             let l = ui.label(t("links.coord.name"));
@@ -333,27 +373,158 @@ fn rules_editor(
                 .inner
                 .clicked()
             {
-                let mut test = d.clone();
-                test.name = test.name.trim().to_string();
-                test.rules.tolerance = w.tolerance_mm / 1000.0;
-                test.rules.clearance = w.clearance_mm / 1000.0;
-                cmds.push(Cmd::SaveTest(test));
+                save = true;
             }
             kit::secondary_button(ui, t("job.cancel"))
         })
         .inner
     });
     let cancel = group.inner;
+    if save {
+        cmds.extend(typed_test(w).map(Cmd::SaveTest));
+    }
     if cancel.clicked() {
-        w.draft = None;
+        (w.draft, w.base) = (None, None);
     }
     Some(cancel)
 }
 
-fn edit(w: &mut Win, test: CoordTest) {
+fn edit(w: &mut Win, test: CoordTest, fresh: bool) {
     w.tolerance_mm = test.rules.tolerance * 1000.0;
     w.clearance_mm = test.rules.clearance * 1000.0;
+    w.base = Some(test.clone());
     w.draft = Some(test);
+    w.fresh = fresh;
+}
+
+/// Whether the open form differs from what it was opened with.
+fn form_changed(w: &Win) -> bool {
+    let same = |d: &CoordTest, b: &CoordTest| d == b && w.tolerance_mm == b.rules.tolerance * 1000.0 && w.clearance_mm == b.rules.clearance * 1000.0;
+    w.draft.as_ref().is_some_and(|d| !w.base.as_ref().is_some_and(|b| same(d, b)))
+}
+
+/// Puts the open form aside; an untouched one is just closed.
+fn leave(w: &mut Win) {
+    let changed = form_changed(w);
+    let (draft, base) = (w.draft.take(), w.base.take());
+    if let Some(d) = draft.filter(|_| changed) {
+        let key = base.as_ref().filter(|_| !w.fresh).map(|b| b.name.clone());
+        w.held.insert(key, (d, base, w.tolerance_mm, w.clearance_mm));
+    }
+}
+
+fn put_back(w: &mut Win, held: Held, fresh: bool) {
+    let (d, base, tolerance, clearance) = held;
+    (w.draft, w.base, w.tolerance_mm, w.clearance_mm, w.fresh) = (Some(d), base, tolerance, clearance, fresh);
+}
+
+/// The test the form describes.
+fn typed_test(w: &Win) -> Option<CoordTest> {
+    let mut test = w.draft.clone()?;
+    test.name = test.name.trim().to_string();
+    test.rules.tolerance = w.tolerance_mm / 1000.0;
+    test.rules.clearance = w.clearance_mm / 1000.0;
+    Some(test)
+}
+
+/// What is typed for the shown clash and not in the project.
+fn open_review(w: &Win) -> Option<(ClashKey, Review)> {
+    let key = w.on.clone()?;
+    let at = w.all.iter().position(|c| c.a.key() == key.1 && c.b.key() == key.2)?;
+    let c = &w.all[at];
+    let same = w.who == c.by && w.why == c.why && w.assignee == c.assignee && w.comment.trim().is_empty();
+    let pair = |i: &usize| w.all.get(*i).map(|c| (c.a.key(), c.b.key()));
+    let group = w.groups.iter().find(|g| w.whole && g.items.contains(&at));
+    let pairs = group.map_or_else(|| vec![(key.1.clone(), key.2.clone())], |g| g.items.iter().filter_map(pair).collect());
+    let r = Review {
+        pairs,
+        was: c.assignee.clone(),
+        who: w.who.clone(),
+        why: w.why.clone(),
+        assignee: w.assignee.clone(),
+        comment: w.comment.clone(),
+    };
+    (!same).then_some((key, r))
+}
+
+/// Puts the texts of the shown clash aside before another one is shown.
+fn leave_review(w: &mut Win) {
+    if let Some((key, r)) = open_review(w) {
+        w.reviews.insert(key, r);
+    }
+    w.on = None;
+}
+
+/// The texts of clash `c`: as they were left, or as the project holds them.
+fn take_review(w: &mut Win, c: &CoordClash) {
+    let key = (w.test.clone(), c.a.key(), c.b.key());
+    (w.who, w.why, w.assignee, w.comment) = match w.reviews.remove(&key) {
+        Some(r) => (r.who, r.why, r.assignee, r.comment),
+        None => (c.by.clone(), c.why.clone(), c.assignee.clone(), String::new()),
+    };
+    w.on = Some(key);
+}
+
+/// Changed test forms and clash reviews the project does not hold.
+pub(crate) fn draft_count(w: &Win) -> usize {
+    let open = open_review(w).is_some_and(|(_, r)| r.stores());
+    w.held.len() + usize::from(form_changed(w)) + w.reviews.values().filter(|r| r.stores()).count() + usize::from(open)
+}
+
+pub(crate) fn discard_drafts(w: &mut Win) {
+    w.held.clear();
+    w.reviews.clear();
+    (w.draft, w.base, w.on, w.sel) = (None, None, None, None);
+}
+
+/// Stores every changed form and review; false when one is refused: the window shows it and why.
+pub(crate) fn save_drafts(ed: &mut crate::editor::Editor, w: &mut Win) -> bool {
+    leave(w);
+    leave_review(w);
+    w.sel = None;
+    let mut keys: Vec<Option<String>> = w.held.keys().cloned().collect();
+    keys.sort();
+    for k in keys {
+        let Some(h) = w.held.remove(&k) else { continue };
+        put_back(w, h, k.is_none());
+        if let Some(test) = typed_test(w) {
+            run_cmd(ed, w, Cmd::SaveTest(test));
+        }
+        if w.draft.is_some() {
+            w.test = k.unwrap_or_else(|| w.test.clone());
+            w.open = true;
+            return false;
+        }
+    }
+    let reviews: Vec<_> = w.reviews.iter().filter(|(_, r)| r.stores()).map(|(k, r)| (k.clone(), r.clone())).collect();
+    for (key, r) in reviews {
+        let cmd = Cmd::Review {
+            test: key.0.clone(),
+            pairs: r.pairs,
+            assignee: (r.assignee.trim() != r.was).then_some(r.assignee),
+            comment: Some(r.comment),
+            by: r.who,
+        };
+        if let Err(e) = apply(ed, cmd) {
+            (w.test, w.msg, w.rev, w.open) = (key.0, e, None, true);
+            return false;
+        }
+        w.reviews.remove(&key);
+    }
+    w.rev = None;
+    true
+}
+
+/// The form of `stored` as it was left; a stored test changed since then starts afresh.
+fn reopen(w: &mut Win, stored: &CoordTest) -> bool {
+    let Some((d, base, tolerance, clearance)) = w.held.remove(&Some(stored.name.clone())) else {
+        return false;
+    };
+    if base.as_ref() != Some(stored) {
+        return false;
+    }
+    put_back(w, (d, base, tolerance, clearance), false);
+    true
 }
 
 /// The parts that say something, joined by dots.
@@ -467,6 +638,9 @@ fn models(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>, sh
                     let rest = ui.available_width();
                     let field = egui::TextEdit::singleline(text).hint_text(t("links.coord.discipline")).desired_width(rest);
                     let r = ui.add(field);
+                    let name = t("links.coord.discipline");
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &name));
+                    crate::ui_kit::track_field(ui, &r, text);
                     if r.lost_focus() && *text != old.discipline && !crate::ui_kit::given_up(ui) {
                         let source = CoordSource { discipline: text.trim().to_string(), ..old.clone() };
                         cmds.push(Cmd::Source { key: key.clone(), source });
@@ -543,26 +717,39 @@ fn body(
             .iter()
             .position(|n| *n == w.test)
             .unwrap_or(usize::MAX);
-        if widgets::dropdown(ui, &th, "coord.test", &mut at, &names, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(&t("links.coord.name"), || widgets::dropdown(ui, &th, "coord.test", &mut at, &names, None)).changed() {
+            leave(w);
+            leave_review(w);
             w.test = names[at].to_string();
-            w.draft = None;
+            if let Some(stored) = tests.iter().find(|x| x.name == w.test) {
+                reopen(w, stored);
+            }
             w.sel = None;
             w.rev = None;
         }
         let saved = tests.iter().find(|x| x.name == w.test);
         if kit::secondary_button(ui, t("links.coord.new")).clicked() {
-            let mut test = CoordTest {
-                name: format!("{} {}", t("links.coord.new"), tests.len() + 1),
-                ..CoordTest::default()
-            };
-            test.rules.tolerance = 0.001;
-            edit(w, test);
+            // the form of a new test is already open: pressing New again keeps what is in it
+            if w.draft.is_none() || !w.fresh {
+                leave(w);
+                if let Some(h) = w.held.remove(&None) {
+                    put_back(w, h, true);
+                } else {
+                    let mut test = CoordTest {
+                        name: format!("{} {}", t("links.coord.new"), tests.len() + 1),
+                        ..CoordTest::default()
+                    };
+                    test.rules.tolerance = 0.001;
+                    edit(w, test, true);
+                }
+            }
         }
         if let Some(test) = saved {
             if kit::secondary_button(ui, t("clash.mode")).clicked() {
-                match w.draft {
-                    Some(_) => w.draft = None,
-                    None => edit(w, test.clone()),
+                if w.draft.is_some() {
+                    leave(w);
+                } else if !reopen(w, test) {
+                    edit(w, test.clone(), false);
                 }
             }
             if w.job.is_none() {
@@ -636,7 +823,7 @@ fn body(
             .filter
             .and_then(|f| kinds.iter().position(|k| *k == f))
             .map_or(0, |i| i + 1);
-        if widgets::dropdown(ui, &th, "coord.filter", &mut at, &items, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(&t("clash.status"), || widgets::dropdown(ui, &th, "coord.filter", &mut at, &items, None)).changed() {
             w.filter = at.checked_sub(1).map(|i| kinds[i]);
         }
         // the counts stay readable while the list is closed
@@ -704,7 +891,7 @@ fn body(
             match a.ed.model.coord_has_issues(&w.test) {
                 Ok(true) => cmds.push(Cmd::TakeIssues(w.test.clone())),
                 Ok(false) => w.msg = t("links.coord.no_issues"),
-                Err(e) => w.msg = e.to_string(),
+                Err(e) => w.msg = e.in_words(),
             }
         }
     });
@@ -730,15 +917,17 @@ fn body(
                 }
                 if open {
                     for &i in &g.items {
-                        ui.horizontal(|ui| {
-                            ui.add_space(ui.spacing().indent);
-                            let text = row_text(a, w.fed.as_ref(), &w.all[i]);
-                            if ui
-                                .add(egui::Button::selectable(w.sel == Some(i), text).wrap())
-                                .clicked()
-                            {
-                                ask.show = Some(i);
-                            }
+                        crate::ui_kit::lazy_row(ui, egui::Id::new(("coord.row", i)), |ui| {
+                            ui.horizontal(|ui| {
+                                ui.add_space(ui.spacing().indent);
+                                let text = row_text(a, w.fed.as_ref(), &w.all[i]);
+                                if ui
+                                    .add(egui::Button::selectable(w.sel == Some(i), text).wrap())
+                                    .clicked()
+                                {
+                                    ask.show = Some(i);
+                                }
+                            });
                         });
                     }
                 }
@@ -806,7 +995,7 @@ fn body(
                 test: w.test.clone(),
                 pairs,
                 assignee: (w.assignee.trim() != c.assignee).then(|| w.assignee.clone()),
-                comment: Some(std::mem::take(&mut w.comment)),
+                comment: Some(w.comment.clone()),
                 by: w.who.clone(),
             });
         }
@@ -823,6 +1012,39 @@ struct Ask {
     links: Vec<ddc_model::links::Link>,
     /// Make issues of these groups (title, group) and open the issues window.
     issues: Vec<(String, CoordGroup)>,
+}
+
+/// Runs a window command; typed text is dropped only once the project holds it.
+fn run_cmd(ed: &mut crate::editor::Editor, w: &mut Win, c: Cmd) {
+    let test = match &c {
+        Cmd::SaveTest(t) => Some(t.name.clone()),
+        _ => None,
+    };
+    let review = matches!(c, Cmd::Review { .. });
+    let gone = match &c {
+        Cmd::DeleteTest(name) => Some(name.clone()),
+        _ => None,
+    };
+    match apply(ed, c) {
+        Ok(()) => {
+            if let Some(name) = gone {
+                w.reviews.retain(|k, _| k.0 != name);
+                w.held.remove(&Some(name));
+            }
+            if test.is_some() || review {
+                w.msg.clear();
+            }
+            if let Some(name) = test {
+                w.test = name;
+                (w.draft, w.base) = (None, None);
+            }
+            if review {
+                w.comment.clear();
+            }
+        }
+        Err(e) => w.msg = e,
+    }
+    w.rev = None;
 }
 
 pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, ctx: &egui::Context) {
@@ -856,20 +1078,13 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
         });
     w.open = open;
     for c in cmds {
-        if let Cmd::SaveTest(t) = &c {
-            w.test = t.name.clone();
-            w.draft = None;
-        }
-        if let Err(e) = apply(&mut a.ed, c) {
-            w.msg = e;
-        }
-        w.rev = None;
+        run_cmd(&mut a.ed, w, c);
     }
     for l in ask.links {
         let (id, xf, visible) = (l.id, l.xf, l.visible);
         let f = crate::editor::OpFn(Arc::new(move |m: &mut Model| m.update_link(id, xf, visible)));
         if let Err(e) = a.ed.run_op(f) {
-            w.msg = e.to_string();
+            w.msg = e.in_words();
         }
     }
     if !ask.issues.is_empty() {
@@ -884,7 +1099,7 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
             Ok(()) => {
                 a.run(crate::issues_ui::LIST_COMMAND);
             }
-            Err(e) => w.msg = e.to_string(),
+            Err(e) => w.msg = e.in_words(),
         }
     }
     if let Some(test) = ask.run {
@@ -1018,6 +1233,89 @@ mod tests {
         assert_eq!(step(&[], Some(1), true), None);
     }
 
+    /// A face plane away from the clash and a turn must not hide it; closing gives them back,
+    /// at the same place in the world when another level is active by then.
+    #[test]
+    fn a_shown_clash_is_cut_by_its_own_box_only() {
+        use ddc_render::glam::Vec3;
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        a.view.nav.elevation = Some(0.0);
+        a.view.section_box = Some(Aabb { min: Vec3::ZERO, max: Vec3::new(4.0, 4.0, 3.0) });
+        a.view.turn = 0.5;
+        a.view.free = crate::view3d::free_plane::FreePlane::new(Vec3::new(1.0, 0.0, 0.0), Vec3::X);
+        a.view.nav.level_view = Some((1, 1.2));
+        let mut w = Win { all: vec![CoordClash { lo: [9.0, 9.0, 1.0], hi: [9.2, 9.2, 1.2], ..CoordClash::default() }], ..Win::default() };
+        show(&mut a, &mut w, 0);
+        assert!(a.view.clip().keeps(Vec3::new(9.1, 9.1, 1.1)), "the clash is cut away");
+        assert_eq!((a.view.turn, a.view.nav.level_view), (0.0, None));
+        a.view.rebase(3.0);
+        unshow(&mut a, &mut w);
+        let b = a.view.section_box.expect("the box is back");
+        assert!((b.min.z + 3.0).abs() < 1e-5 && b.max.z.abs() < 1e-5, "{b:?}");
+        assert_eq!((a.view.turn, a.view.nav.level_view), (0.5, Some((1, 1.2))));
+        assert!(a.view.free.is_some());
+    }
+
+    #[test]
+    fn a_refused_save_keeps_the_typed_clash_test() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut w = Win::default();
+        edit(&mut w, CoordTest { name: " ".into(), ..CoordTest::default() }, true);
+        let typed = w.draft.clone().unwrap();
+        run_cmd(&mut ed, &mut w, Cmd::SaveTest(typed));
+        assert!(w.draft.is_some() && !w.msg.is_empty());
+    }
+
+    #[test]
+    fn a_form_left_for_another_test_comes_back_as_typed() {
+        let stored = CoordTest { name: "A".into(), ..CoordTest::default() };
+        let mut w = Win::default();
+        edit(&mut w, stored.clone(), false);
+        leave(&mut w);
+        assert!(w.held.is_empty(), "nothing was typed");
+        edit(&mut w, stored.clone(), false);
+        w.tolerance_mm = 25.0;
+        leave(&mut w);
+        assert!(w.draft.is_none());
+        assert!(reopen(&mut w, &stored));
+        assert_eq!((w.draft.as_ref(), w.tolerance_mm), (Some(&stored), 25.0));
+    }
+
+    #[test]
+    fn coordination_forms_and_reviews_are_asked_about_and_stored() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        demo(&mut a, "list").unwrap();
+        let mut w = std::mem::take(&mut a.links.coord);
+        assert_eq!(draft_count(&w), 0, "a shown clash is no edit");
+        let test = |n: &str| CoordTest { name: n.into(), ..CoordTest::default() };
+        edit(&mut w, test("New test 2"), true);
+        assert_eq!(draft_count(&w), 0, "an untouched new form is no edit");
+        w.draft.as_mut().unwrap().name = "Shafts".into();
+        w.comment = "Move the duct".into();
+        assert_eq!(draft_count(&w), 2);
+        // another clash and back keeps the text
+        let first = w.sel.unwrap();
+        let next = step(&w.groups, w.sel, true).filter(|i| *i != first).expect("two clashes");
+        show(&mut a, &mut w, next);
+        assert!(w.comment.is_empty());
+        assert_eq!(draft_count(&w), 2);
+        show(&mut a, &mut w, first);
+        assert_eq!(w.comment, "Move the duct");
+        assert!(save_drafts(&mut a.ed, &mut w), "{}", w.msg);
+        assert_eq!(draft_count(&w), 0);
+        assert!(a.ed.model.coord_tests().unwrap().iter().any(|t| t.name == "Shafts"));
+        let all = a.ed.model.coord_clashes("Weekly").unwrap();
+        assert!(all.iter().any(|c| c.history.iter().any(|n| format!("{n:?}").contains("Move the duct"))));
+        // a refused form stays with its reason
+        edit(&mut w, test("X"), true);
+        w.draft.as_mut().unwrap().name = " ".into();
+        assert!(!save_drafts(&mut a.ed, &mut w));
+        assert!(w.open && w.draft.is_some() && !w.msg.is_empty());
+        discard_drafts(&mut w);
+        assert_eq!(draft_count(&w), 0);
+    }
+
     #[test]
     fn cancel_discards_an_unsaved_clash_test() {
         let a = EditorApp::new(
@@ -1032,6 +1330,7 @@ mod tests {
                 name: "unsaved".into(),
                 ..CoordTest::default()
             },
+            true,
         );
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);

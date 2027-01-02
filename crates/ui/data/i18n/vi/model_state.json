@@ -9,7 +9,7 @@
   "one": "# lỗi",
   "other": "# lỗi"
  },
- "ms.failed": "Không thể chạy các kiểm tra.",
+ "ms.failed": "Không thể chạy các kiểm tra. Thử lại; nếu lặp lại, hãy báo cáo từ mục Trợ giúp.",
  "ms.faults": "Lỗi mô hình",
  "ms.findings": {
   "one": "# phát hiện",

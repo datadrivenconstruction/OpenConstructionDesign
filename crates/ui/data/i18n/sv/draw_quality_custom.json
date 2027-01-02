@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Tillämpa dem eller kasta dem?",
  "draw_quality.halftone": "{category} halvton",
  "draw_quality.styles.name": "Linjestilar",
- "draw_quality.styles.other_level": "Osparade stilredigeringar för nivå {level}: tillämpa eller återställ dem för att redigera den nivån."
+ "draw_quality.styles.other_level": "Osparade stilredigeringar för nivå {level}: tillämpa eller återställ dem för att redigera den nivån.",
+ "draw_quality.range.other_level": "Osparat vyområde för nivå {level}: tillämpa eller återställ det för att redigera den här nivån."
 }

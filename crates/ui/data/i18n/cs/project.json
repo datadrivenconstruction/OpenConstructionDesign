@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}“ je otevřen v jiném okně OpenConstructionDesignu, nelze jej proto zapsat. Zavřete jej tam, nebo zvolte jiný název.",
  "project.newer.title": "Soubor z novější verze",
  "project.newer.body": "Tento projekt uložila novější verze OpenConstructionDesignu (formát {found}, tato verze čte až do {supported}). Pro otevření aktualizujte program. Soubor nebyl změněn.",
+ "project.newer.page": "Tento soubor uložila novější verze. Otevřete ho po opětovném načtení stránky. Soubor nebyl změněn.",
  "project.damaged.title": "Soubor je poškozen",
  "project.damaged.body": "Projekt nelze přečíst: {detail}. Soubor nebyl změněn.",
  "project.damaged.prev": "Předchozí kopie: {name}, uloženo {date}. Otevře se jen pro čtení; Uložit vyzve k zadání nového názvu.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Trvale odebrat vybrané verze? Vybráno: {n}. Stiskněte tlačítko znovu.",
  "project.kept_review.empty": "Nejsou žádné uchované verze.",
  "project.kept_review.done": "Odebrané uchované verze: {n}. Zůstaly, protože se používají nebo se změnily: {left}.",
- "project.values_withdrawn": "Program už nedodává hodnotu pro: {fields}. Zadejte prosím své hodnoty v okně Návrhové hodnoty."
+ "project.values_withdrawn": "Program už nedodává hodnotu pro: {fields}. Zadejte prosím své hodnoty v okně Návrhové hodnoty.",
+ "project.rooms_not_counted": "Kvůli názvům se nezapočítávají do ploch: {names}, celkem {area}. Verze do 2.1.5 je započítávaly. Chcete-li místnost započítat, přidejte k názvu slovo."
 }

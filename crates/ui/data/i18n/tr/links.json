@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Bağlantıları yeniden yükle",
  "links.title": "Bağlı modeller",
  "links.readonly": "Salt okunur: bağlantı elemanları düzenlenemez ve modele asla yazılmaz.",
+ "links.not_here": "Bu öğe bağlantılı bir dosyadadır ve burada değişmez. O dosyada değiştirip kaydedin, sonra “{cmd}” seçin.",
  "links.format_bad": "Desteklenmeyen biçim: .rvt veya .ifc dosyası kullanın",
  "links.empty": "Henüz bağlı model yok",
  "links.empty_hint": "Bağlantı, bu görünümde başka bir .rvt veya .ifc dosyasını salt okunur referans olarak gösterir.",

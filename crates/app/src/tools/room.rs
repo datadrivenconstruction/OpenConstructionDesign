@@ -23,13 +23,23 @@ pub(crate) fn numbers(m: &Model, level: i64) -> Result<Vec<String>, Error> {
     Ok(used)
 }
 
-/// First free positive integer among `used`, counting up from `used.len() + 1`.
+/// The number after the highest numeric one among `used` (101, 102 gives 103); with none,
+/// the first free integer from `used.len() + 1`.
 pub(crate) fn next_free(used: &[String]) -> String {
-    let mut n = used.len() + 1;
-    while used.iter().any(|u| u.trim() == n.to_string()) {
+    // a leading zero keeps its width: 0101 is followed by 0102
+    let top = used
+        .iter()
+        .map(|u| u.trim())
+        .filter_map(|u| u.parse::<u32>().ok().map(|n| (n, if u.starts_with('0') { u.len() } else { 0 })))
+        .max();
+    let (mut n, wide) = top.map_or((used.len() + 1, 0), |(t, w)| (t as usize + 1, w));
+    loop {
+        let number = format!("{n:0wide$}");
+        if !used.iter().any(|u| u.trim() == number) {
+            return number;
+        }
         n += 1;
     }
-    n.to_string()
 }
 
 /// First free positive integer among the level's room numbers.
@@ -197,6 +207,9 @@ pub fn preview(
     st: Stroke,
     to_s: &dyn Fn(V2) -> Pos2,
 ) {
+    if a.opts.renumber {
+        return super::room_number::preview(p, a, st, to_s);
+    }
     if a.region.is_empty() {
         return;
     }
@@ -211,6 +224,7 @@ pub fn options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts) {
             .desired_width(140.0)
             .hint_text(cat.t("tool.room.name")),
     );
+    super::room_number::options(ui, cat, o);
 }
 
 #[cfg(test)]
@@ -256,6 +270,33 @@ mod tests {
         assert!(!open && why == Some("tool.err.room_exists"), "{why:?}");
         assert_eq!(look(&mut e, 12.5), (false, None), "the free loop");
         assert_eq!(look(&mut e, 30.0), (true, None), "outside every loop");
+    }
+
+    #[test]
+    fn a_new_room_continues_the_numbering_of_the_level() {
+        let mut e = Editor::new_in_memory().unwrap();
+        for k in 0..3 {
+            boxed(&mut e, 10.0 * k as f64);
+        }
+        e.reload().unwrap();
+        super::super::arm(&mut e, Kind::Room, crate::ui_lang());
+        e.model
+            .add_room(&RoomSpec { level: e.level, name: "Hall".into(), number: "101".into(), point: (2.5, 2.0), height: 3.0 })
+            .unwrap();
+        e.reload().unwrap();
+        e.handle(crate::wall_tool::Event::Click(v2(12.5, 2.0)));
+        place_all(&mut e).unwrap();
+        let mut got = numbers(&e.model, e.level).unwrap();
+        got.sort();
+        assert_eq!(got, ["101", "102", "103"]);
+    }
+
+    #[test]
+    fn a_leading_zero_stays_in_the_next_room_number() {
+        let used = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(next_free(&used(&["0101", "A-7"])), "0102");
+        assert_eq!(next_free(&used(&["09"])), "10");
+        assert_eq!(next_free(&used(&[])), "1");
     }
 
     #[test]

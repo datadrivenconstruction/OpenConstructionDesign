@@ -44,8 +44,8 @@ impl TreeUx {
 
 /// Filter of the tree: empty query keeps everything.
 pub fn matches(query: &str, label: &str) -> bool {
-    let q = query.trim().to_lowercase();
-    q.is_empty() || label.to_lowercase().contains(&q)
+    let label = label.to_lowercase();
+    query.to_lowercase().split_whitespace().all(|w| label.contains(w))
 }
 
 /// New name to commit: trimmed, not empty, really different.

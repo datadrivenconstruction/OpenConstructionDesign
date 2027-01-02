@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Потолки",
  "sch.cat.stairs": "Лестницы",
  "sch.cat.railings": "Ограждения",
- "sch.cat.mep_runs": "Инженерные сети",
+ "sch.cat.mep_runs": "Участки сетей",
  "sch.cat.components": "Компоненты",
  "sch.cat.rebar": "Арматура",
  "sch.cat.ramps": "Пандусы",
@@ -185,5 +185,7 @@
  "sch.fmt.yellow": "Жёлтый",
  "sch.fmt.green": "Зелёный",
  "sch.fmt.blue": "Синий",
- "sch.fmt.gray": "Серый"
+ "sch.fmt.gray": "Серый",
+ "sch.f.empty_zero": "Принято за ноль, нет значения в: {cols}",
+ "sch.f.empty_note": "Ячеек, принявших пустое значение за ноль: {n}"
 }

@@ -7,7 +7,7 @@
  "mcp.check.running": "Memeriksa",
  "mcp.check.tip": "Terhubung ke server ini seperti klien AI, lalu memberi tahu apa yang salah dan langkah berikutnya.",
  "mcp.check.result": "Hasil",
- "mcp.check.ok": "Terhubung",
+ "mcp.check.ok": "Server menjawab",
  "mcp.check.bad": "Tidak terhubung",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "GAGAL",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Belum ada token akses tersimpan. Aktifkan server MCP di sini untuk membuatnya, lalu salin konfigurasi klien.",
  "mcp.check.next.token_rejected": "Token tersimpan bukan yang dipakai editor yang sedang berjalan (diperbarui, editor lain, atau versi lama). Salin ulang konfigurasi klien; perintah ddc mcp stdio membaca sendiri token saat ini.",
  "mcp.check.next.editor_not_taking_calls": "Server berjalan, tetapi jendela editor sedang tidak menerima panggilan: bawa ke depan, tutup dialog, tunggu operasi yang berjalan, lalu periksa lagi.",
- "mcp.check.next.broken": "Server menjawab, tetapi tidak sesuai harapan: baca baris di atas, perbarui editor, lalu coba lagi."
+ "mcp.check.next.broken": "Server menjawab, tetapi tidak sesuai harapan: baca baris di atas, perbarui editor, lalu coba lagi.",
+ "mcp.client.label": "Klien AI",
+ "mcp.client.other": "Lainnya (HTTP)",
+ "mcp.client.run": "Jalankan ini di terminal.",
+ "mcp.client.paste": "Tambahkan ini ke {file}.",
+ "mcp.client.token": "Teks yang disalin berisi token akses.",
+ "mcp.client.waiting": "Menunggu panggilan pertama dari klien Anda. Mulai ulang setelah menambahkan pengaturan.",
+ "mcp.client.connected": "Terhubung: {name}"
 }

@@ -92,7 +92,9 @@ impl CheckRule for Networks {
         // errors first: they are not the ones to fall over the cap
         for errors in [true, false] {
             for c in all.iter().filter(|c| !c.runs.is_empty()) {
-                for i in c.issues.iter().filter(|i| is_error(c, i) == errors) {
+                // a vessel drain with no flow given is a note of the check, not a fault
+                let fault = |i: &&MepIssue| !matches!(i, MepIssue::NoDesignFlow) && is_error(c, i) == errors;
+                for i in c.issues.iter().filter(fault) {
                     let mut els = elements(c, i);
                     els.retain(|k| w.in_level(m, &k.0, k.1));
                     if !els.iter().any(|k| w.has(&k.0, k.1)) {

@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} contratrepte (total {m})",
  "tool.stair.err_split": "Fiecare rampă are nevoie de cel puțin 2 contratrepte: prima rampă are {n} din {m}",
  "tool.stair.err_comfort": "Contratreapta și treapta încalcă regula de confort (2R + T)",
- "tool.stair.err_input": "Dimensiunea scării este în afara intervalului: verificați lățimea, înălțimea și paliera"
+ "tool.stair.err_input": "Dimensiunea scării este în afara intervalului: verificați lățimea, înălțimea și paliera",
+ "tool.stair.no_well": "Planșeul de deasupra nu a primit gol; decupați-l manual ({why})."
 }

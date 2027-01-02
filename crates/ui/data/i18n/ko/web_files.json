@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} 파일이 다운로드 폴더에 있습니다. 이 파일이 프로젝트이므로 보관하세요.",
+ "web_files.saved": "{name} 파일의 다운로드를 브라우저에 맡겼습니다. 이 파일이 프로젝트이므로 보관하세요.",
  "web_files.opened": "열림: {name}",
  "web_files.read_failed": "{name}을(를) 읽을 수 없습니다: {why}",
  "web_files.too_big": "{name}의 크기는 {size} MB이며 브라우저는 최대 {max} MB까지 받습니다. 데스크톱 프로그램에서 여세요.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "프로젝트에서 새 IFC 파일을 씁니다. 원본에는 있지만 이 프로젝트에 없는 내용은 들어가지 않습니다.",
  "web_files.original.missing": "페이지에 원본 {name} 파일이 없습니다. 파일을 선택하면 변경 내용이 그 안에 기록됩니다.",
  "web_files.original.other": "{name}은(는) 이 프로젝트를 연 파일이 아니거나 그 뒤에 변경되었습니다.",
- "web_files.original.cannot": "이 변경 내용은 {name}에 쓸 수 없습니다."
+ "web_files.original.cannot": "이 변경 내용은 {name}에 쓸 수 없습니다. 새 파일로 저장하세요.",
+ "web_files.only_desktop": "데스크톱 프로그램에서 사용할 수 있습니다. 클릭하여 다운로드하세요.",
+ "web_files.only_desktop_ribbon": "데스크톱 프로그램에서 사용할 수 있습니다."
 }

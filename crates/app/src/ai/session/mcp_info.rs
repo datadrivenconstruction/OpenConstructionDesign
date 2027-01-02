@@ -278,7 +278,7 @@ fn write_new<T>(dir: &Path, file: &str, ext: &str, make: impl FnOnce(&Path) -> R
         return Err(refused("the exports folder cannot be created"));
     }
     if target.exists() {
-        return Err(refused("a file with this name already exists"));
+        return Err(refused("a file with this name already exists and is kept: give another name"));
     }
     let done = make(&tmp).and_then(|said| std::fs::rename(&tmp, &target).map(|_| said).map_err(|e| e.to_string()));
     match done {
@@ -388,7 +388,7 @@ impl Core {
             return refused("the exports folder cannot be created");
         }
         if target.exists() {
-            return refused("a file with this name already exists");
+            return refused("a file with this name already exists and is kept: give another name");
         }
         if let Err(e) = ddc_io::fsutil::replace_durably_bytes(&target, text.as_bytes()) {
             return ToolOutcome::error(format!("export failed: {e}"));

@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use ddc_model::{Error, Snapshots};
+use ddc_model::{Error, Snapshots, SystemKind};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::{PMep, PVal, Plan, Rd};
@@ -41,6 +41,20 @@ pub struct PMepLink {
     pub b: PEnd,
 }
 
+/// A component port that no run touches, with what the file says was set on it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PPort {
+    /// Index in `Plan::comps`.
+    pub comp: usize,
+    pub connector: String,
+    /// Name of its system; empty: none.
+    pub system: String,
+    /// GlobalId of the group of that system; empty: none.
+    pub system_guid: String,
+    pub kind: Option<SystemKind>,
+    pub flow: Option<f64>,
+}
+
 /// Entities of the plan that ports can belong to.
 pub(super) struct Known<'a> {
     /// segment entity → index in `Plan::meps`
@@ -59,6 +73,9 @@ enum Side {
     Derived(u32),
     Bad(&'static str),
 }
+
+/// Property set of a component port.
+const PORT: &str = "DDC_MepPort";
 
 const NOT_AT_END: &str = "the port is not at an end of its segment";
 
@@ -80,6 +97,30 @@ pub(super) fn pset_num(
     set: &str,
     key: &str,
 ) -> Option<f64> {
+    pset_val(f, props, id, set, key).map(|v| v.0)
+}
+
+/// Length of `key` in metres: in its own unit when it names one, else in the project's (`scale`).
+pub(super) fn pset_len(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    id: u32,
+    (set, key): (&str, &str),
+    scale: f64,
+) -> Option<f64> {
+    let (v, own) = pset_val(f, props, id, set, key)?;
+    let own = own.and_then(|u| super::props::own_unit(f, u)).filter(|u| u.label == "m");
+    Some(v * own.map_or(scale, |u| u.k))
+}
+
+/// A number and the unit it names.
+fn pset_val(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    id: u32,
+    set: &str,
+    key: &str,
+) -> Option<(f64, Option<u32>)> {
     for ps in props.get(&id).into_iter().flatten() {
         let Some(pe) = f.leaf(*ps) else { continue };
         if f.type_of(*ps) != Some("IFCPROPERTYSET") || Rd::at(&pe, 2).as_str() != Some(set) {
@@ -90,7 +131,8 @@ pub(super) fn pset_num(
             if Rd::at(&pv, 0).as_str() == Some(key) {
                 // the value text is also accepted: `IFCLABEL('2.5')`
                 let v = Rd::at(&pv, 2);
-                return v.as_f64().or_else(|| v.as_str()?.trim().parse().ok());
+                let n = v.as_f64().or_else(|| v.as_str()?.trim().parse().ok())?;
+                return Some((n, Rd::at(&pv, 3).as_ref()));
             }
         }
     }
@@ -124,6 +166,70 @@ fn port_at(rd: &mut Rd, port: u32) -> Option<[f64; 3]> {
     let f = rd.f;
     let e = f.get(port)?;
     rd.product_frame(e).ok().map(|fr| fr.o)
+}
+
+/// The flow set on a port; the one of its family comes with the family. Files that do not say
+/// which of the two it is state a set one.
+fn own_flow(f: &StepFile, props: &HashMap<u32, Vec<u32>>, port: u32) -> Option<f64> {
+    let set = pset_text(f, props, port, PORT, "Set");
+    let own = set.is_none_or(|s| s.split(' ').any(|w| w == "flow"));
+    pset_num(f, props, port, PORT, "Flow").filter(|v| own && v.is_finite() && *v >= 0.0)
+}
+
+/// Ports of our components that `links` joins to no run, with the system and flow set on them.
+pub(super) fn loose(f: &StepFile, props: &HashMap<u32, Vec<u32>>, comps: &HashMap<u32, usize>, links: &[PMepLink]) -> Vec<PPort> {
+    let joined: HashSet<(usize, &str)> = links
+        .iter()
+        .filter_map(|l| match (&l.a, &l.b) {
+            (PEnd::Port { comp, connector, .. }, PEnd::Run { .. }) | (PEnd::Run { .. }, PEnd::Port { comp, connector, .. }) => {
+                Some((*comp, connector.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut owned: Vec<(u32, usize)> = vec![];
+    for (id, ty) in f.iter() {
+        if ty != "IFCRELNESTS" && ty != "IFCRELCONNECTSPORTTOELEMENT" {
+            continue;
+        }
+        let Some(a) = f.leaf(id) else { continue };
+        let (parent, ports) = if ty == "IFCRELNESTS" {
+            (Rd::at(&a, 4).as_ref(), Rd::refs_at(&a, 5))
+        } else {
+            (Rd::at(&a, 5).as_ref(), Rd::at(&a, 4).as_ref().into_iter().collect())
+        };
+        let Some(&comp) = parent.and_then(|p| comps.get(&p)) else { continue };
+        owned.extend(ports.into_iter().filter(|p| f.type_of(*p) == Some("IFCDISTRIBUTIONPORT")).map(|p| (p, comp)));
+    }
+    let mut groups: Option<HashMap<String, String>> = None;
+    let mut seen: HashSet<(usize, String)> = HashSet::new();
+    let mut out = vec![];
+    for (port, comp) in owned {
+        let Some(connector) = pset_text(f, props, port, PORT, "Connector") else { continue };
+        if joined.contains(&(comp, connector.as_str())) || !seen.insert((comp, connector.clone())) {
+            continue;
+        }
+        let word = |key: &str| pset_text(f, props, port, PORT, key);
+        let system = word("System").map(|s| s.trim().to_string()).unwrap_or_default();
+        // a file that does not say what was set: the flow beside a system may be
+        let flow = own_flow(f, props, port).filter(|_| word("Set").is_some() || !system.is_empty());
+        let kind = word("SystemKind").or_else(|| word("Medium")).and_then(|k| SystemKind::parse(&k));
+        let system_guid = if system.is_empty() {
+            String::new()
+        } else {
+            groups.get_or_insert_with(|| group_ids(f)).get(&system).cloned().unwrap_or_default()
+        };
+        out.push(PPort { comp, connector, system, system_guid, kind, flow });
+    }
+    out
+}
+
+/// GlobalId of each system group by its name.
+fn group_ids(f: &StepFile) -> HashMap<String, String> {
+    f.iter()
+        .filter(|(_, ty)| matches!(*ty, "IFCDISTRIBUTIONSYSTEM" | "IFCSYSTEM"))
+        .filter_map(|(id, _)| Some((f.str_at(id, 2)?.trim().to_string(), f.str_at(id, 0)?.to_string())))
+        .collect()
 }
 
 /// Connections of the file between the runs and components of the plan.
@@ -207,7 +313,7 @@ pub(super) fn read(
                 comp,
                 connector,
                 system: pset_text(f, props, port, "DDC_MepPort", "System").unwrap_or_default(),
-                flow: pset_num(f, props, port, "DDC_MepPort", "Flow"),
+                flow: own_flow(f, props, port),
             });
         }
         Side::Bad("the port belongs to an element that is not an imported network element")
@@ -469,6 +575,29 @@ pub(super) fn keep_port(db: &Connection, comp: i64, connector: &str, keep: [bool
             }
         }
     }
+    Ok(())
+}
+
+/// Writes the system and flow of a port no run touches; nothing of its own leaves no row. The
+/// feeder of another system is not its feeder any more.
+pub(super) fn put_port(
+    db: &Connection,
+    snaps: &mut Snapshots,
+    (comp, connector): (i64, &str),
+    system: Option<i64>,
+    flow: Option<f64>,
+) -> Result<(), Error> {
+    snaps.watermark(db, "mep_port")?;
+    snaps.save(db, "mep_port", "comp", comp)?;
+    if system.is_none() && flow.is_none() {
+        db.execute("DELETE FROM mep_port WHERE comp=?1 AND connector=?2", params![comp, connector])?;
+        return Ok(());
+    }
+    db.execute(
+        "INSERT INTO mep_port(comp,connector,system,flow) VALUES (?1,?2,?3,?4) ON CONFLICT(comp,connector) DO UPDATE SET \
+         stub=CASE WHEN system IS excluded.system THEN stub END, system=excluded.system, flow=excluded.flow",
+        params![comp, connector, system, flow],
+    )?;
     Ok(())
 }
 
@@ -887,5 +1016,20 @@ mod tests {
             })
             .unwrap();
         assert!(stored);
+    }
+
+    #[test]
+    fn a_connector_size_is_read_in_the_unit_it_names() {
+        // 6 in in a file in millimetres; 150 without a unit
+        let src = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n\
+#3=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(0.0254),#1);\n#4=IFCCONVERSIONBASEDUNIT(#2,.LENGTHUNIT.,'INCH',#3);\n\
+#5=IFCPROPERTYSINGLEVALUE('In',$,IFCPOSITIVELENGTHMEASURE(6.),#4);\n#6=IFCPROPERTYSINGLEVALUE('Mm',$,IFCPOSITIVELENGTHMEASURE(150.),$);\n\
+#7=IFCPROPERTYSET('0000000000000000000Q01',$,'S',$,(#5,#6));\nENDSEC;\nEND-ISO-10303-21;\n";
+        let f = StepFile::parse(src.as_bytes()).unwrap();
+        let props = HashMap::from([(9, vec![7])]);
+        let len = |key| pset_len(&f, &props, 9, ("S", key), 1e-3).unwrap();
+        assert!((len("In") - 0.1524).abs() < 1e-12, "{}", len("In"));
+        assert!((len("Mm") - 0.15).abs() < 1e-12, "{}", len("Mm"));
     }
 }

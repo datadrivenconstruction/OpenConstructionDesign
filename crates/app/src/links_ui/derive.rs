@@ -10,7 +10,8 @@ use ddc_render::SceneMesh;
 use super::load::{Elem, LinkWall};
 use crate::snap::SnapWall;
 
-/// Plan cut height above the current host level elevation, m (as for plan views).
+/// The usual cut height of a plan above its level, m.
+#[cfg(test)]
 pub const PLAN_CUT: f64 = 1.2;
 /// Scene element for link meshes: it matches no host element, so it is not pickable.
 pub const LINK_ELEMENT: u32 = crate::scene_ids::LINK;

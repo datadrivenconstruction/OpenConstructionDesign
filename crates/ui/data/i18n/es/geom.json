@@ -50,6 +50,7 @@
  "geom.top_reset": "Altura establecida: la cara superior inclinada pasó a plana · Ctrl+Z la restaura",
  "geom.mesh_not_prism": "La altura no es editable: estirar esta forma la deformaría. Hágala editable o use las herramientas de malla.",
  "geom.make_editable": "Hacer editable",
+ "geom.from_shape": "Este elemento es una forma terminada sin medidas de tipo ni de capas. Para cambiar sus medidas, elija «{cmd}».",
  "geom.make_editable_tip": "Añade un elemento nativo cuando la malla se reconoce con fiabilidad; la malla se mantiene salvo que se elija Reemplazar mallas en la ventana de conversión. Ctrl+Z deshace.",
  "geom.converted": "Convertido en elemento editable · Ctrl+Z deshace",
  "geom.no_fit": "Sin coincidencia fiable con un elemento nativo: no se ha cambiado nada. Revíselo en la ventana de conversión.",

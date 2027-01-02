@@ -27,11 +27,21 @@ pub struct CurtainEditor {
     pub status: Option<String>,
     /// Grid line tool: `Some(true)` adds vertical (u) lines, `Some(false)` horizontal (v) ones.
     pub line: Option<bool>,
+    /// The locked line someone last tried to drag: its lock is ringed and says why.
+    locked_try: Option<(bool, usize)>,
 }
+
+/// Width of the column with the buttons, points.
+const SIDE: f32 = 260.0;
 
 pub const MULLION: Section = Section::Rect { w: 0.06, d: 0.15 };
 
 impl CurtainEditor {
+    /// The window on the grid `e` of a wall with axis `axis`, nothing selected.
+    pub fn new(axis: Axis, e: CurtainEdit) -> Self {
+        CurtainEditor { axis, e, sel: vec![], sel_seg: None, status: None, line: None, locked_try: None }
+    }
+
     pub fn demo() -> Self {
         let axis = Axis::new(v2(0.0, 0.0), v2(7.5, 0.0), 0.0).unwrap_or_else(|_| unreachable!());
         let mut e = CurtainEdit::new(
@@ -56,6 +66,7 @@ impl CurtainEditor {
             sel_seg: Some((true, 4, 2)),
             status: None,
             line: None,
+            locked_try: None,
         }
     }
 
@@ -63,6 +74,12 @@ impl CurtainEditor {
     pub fn hit(&self, s: f64, z: f64, tol: f64) -> Option<Hit> {
         let (u, v) = (&self.e.u, &self.e.v);
         let top = *v.last()?;
+        if (s + 0.25).abs() < tol * 2.0 {
+            let inner = v.len().saturating_sub(2);
+            if let Some(k) = v.iter().skip(1).take(inner).position(|x| (x - z).abs() < tol * 2.0) {
+                return Some(Hit::Pin(false, k + 1));
+            }
+        }
         if (z - (top + 0.25)).abs() < tol * 2.0 {
             if let Some(k) = u.iter().position(|x| (x - s).abs() < tol * 2.0) {
                 return Some(Hit::Pin(true, k));
@@ -98,10 +115,90 @@ impl CurtainEditor {
                 Ok(())
             }
             Hit::Pin(vert, k) => {
-                let on = !self.e.pin_u.get(k).copied().unwrap_or(true);
+                let pins = if vert { &self.e.pin_u } else { &self.e.pin_v };
+                let on = !pins.get(k).copied().unwrap_or(true);
                 self.e.pin(vert, k, on)
             }
         }
+    }
+
+    /// Mullion type of a segment; a section put on a removed segment brings the segment back.
+    pub fn set_segment(&mut self, s: Seg, sec: Section) -> Result<(), String> {
+        if sec != Section::None && self.e.removed.contains(&s) {
+            self.e.add_segment(s)?;
+        }
+        self.e.set_mullion(s, sec)
+    }
+
+    /// "Even spacing": the unpinned lines of both directions.
+    pub fn even(&mut self) {
+        self.e.even_out(true);
+        self.e.even_out(false);
+    }
+
+    /// `at` on the step of a free drag.
+    pub(crate) fn rounded(at: f64) -> f64 {
+        match crate::units::active_units() {
+            crate::units::Units::Metric => (at * 100.0).round() / 100.0,
+            crate::units::Units::Imperial => (at / 0.00635).round() * 0.00635,
+        }
+    }
+
+    /// Where a free drag of line `k` to `at` lands.
+    fn snapped(&self, vertical: bool, k: usize, at: f64) -> f64 {
+        self.within(vertical, k, Self::rounded(at))
+    }
+
+    /// `v` for line `k`, a drag step short of both neighbours.
+    fn within(&self, vertical: bool, k: usize, v: f64) -> f64 {
+        let step = match crate::units::active_units() {
+            crate::units::Units::Metric => 0.01,
+            crate::units::Units::Imperial => 0.0254 / 4.0,
+        };
+        let l = if vertical { &self.e.u } else { &self.e.v };
+        match (l.get(k.wrapping_sub(1)), l.get(k + 1)) {
+            (Some(a), Some(b)) => v.max(a + step).min(b - step),
+            _ => v,
+        }
+    }
+
+    /// Whether a drag may take line `k`; a locked one stays and says so.
+    fn grab_line(&mut self, vertical: bool, k: usize) -> bool {
+        let pins = if vertical { &self.e.pin_u } else { &self.e.pin_v };
+        let locked = pins.get(k).copied().unwrap_or(false);
+        self.locked_try = locked.then_some((vertical, k));
+        if locked {
+            self.status = Some(cwe_err("line is locked"));
+        }
+        !locked
+    }
+
+    /// Grid line `k` dropped at `at`. The drop locks nothing: only the lock does that.
+    pub fn drag_line(&mut self, vertical: bool, k: usize, at: f64) -> Result<(), String> {
+        self.place_line(vertical, k, Self::rounded(at))
+    }
+
+    /// A typed or snapped place, taken as it is.
+    pub fn place_line(&mut self, vertical: bool, k: usize, at: f64) -> Result<(), String> {
+        if !self.grab_line(vertical, k) {
+            return Err("line is locked".into());
+        }
+        self.e.move_line(vertical, k, self.within(vertical, k, at))?;
+        let _ = self.e.pin(vertical, k, false);
+        self.sel_seg = None;
+        Ok(())
+    }
+
+    /// Drawing area in the window, the screen point of (0, 0) and pixels per metre.
+    fn face(&self, full: Rect) -> (Rect, Pos2, f32) {
+        let r = Rect::from_min_max(
+            full.min + egui::vec2(16.0, 36.0),
+            full.max - egui::vec2(SIDE + 24.0, 24.0),
+        );
+        let len = self.axis.length();
+        let top = *self.e.v.last().unwrap_or(&1.0);
+        let k = ((r.width() - 60.0) as f64 / len).min((r.height() - 80.0) as f64 / (top + 0.5)) as f32;
+        (r, Pos2::new(r.center().x - (len as f32 * k) / 2.0, r.max.y - 30.0), k)
     }
 
     /// New grid line over the whole wall at `at` (along the wall for u, up for v); the window's
@@ -121,12 +218,35 @@ impl CurtainEditor {
         Ok(())
     }
 
+    fn within_cell(&self, a: f64, b: f64, v: f64) -> Option<f64> {
+        let step = match crate::units::active_units() {
+            crate::units::Units::Metric => 0.01,
+            crate::units::Units::Imperial => 0.0254 / 4.0,
+        };
+        (b - a >= 2.0 * step).then(|| v.clamp(a + step, b - step))
+    }
+
+    /// The line the tool would add at `(s, z)`: its place on the drag step and the distances to
+    /// the lines on both sides.
+    fn line_draft(&self, vertical: bool, s: f64, z: f64, tol: f64) -> Option<(f64, f64, f64)> {
+        let Some(Hit::Cell(i, j)) = self.hit(s, z, tol) else {
+            return None;
+        };
+        let (l, k, v) = if vertical { (&self.e.u, i, s) } else { (&self.e.v, j, z) };
+        // a step off both lines; in a cell too narrow for that, where the cursor is
+        let at = self.within_cell(l[k], l[k + 1], Self::rounded(v)).unwrap_or(v);
+        Some((at, at - l[k], l[k + 1] - at))
+    }
+
     /// Line tool click at `(s, z)`: on a line it removes that line, in a cell it adds a line of
     /// the tool's direction there.
     pub fn line_click(&mut self, vertical: bool, s: f64, z: f64, tol: f64) -> Result<(), String> {
         match self.hit(s, z, tol) {
             Some(Hit::Seg((v, k, _))) => self.remove_grid_line(v, k),
-            Some(Hit::Cell(..)) => self.add_grid_line(vertical, if vertical { s } else { z }).map(|_| ()),
+            Some(Hit::Cell(..)) => {
+                let at = self.line_draft(vertical, s, z, tol).map_or(if vertical { s } else { z }, |d| d.0);
+                self.add_grid_line(vertical, at).map(|_| ())
+            }
             _ => Ok(()),
         }
     }
@@ -180,11 +300,7 @@ impl CurtainEditor {
         let full = ui.available_rect_before_wrap();
         let p = ui.painter_at(full);
         p.rect_filled(full, 0.0, t.viewport);
-        let side = 260.0;
-        let r = Rect::from_min_max(
-            full.min + egui::vec2(16.0, 36.0),
-            full.max - egui::vec2(side + 24.0, 24.0),
-        );
+        let (r, o, k) = self.face(full);
         p.rect_filled(r, t.radius as f32, t.paper);
         p.text(
             full.min + egui::vec2(16.0, 28.0),
@@ -195,9 +311,6 @@ impl CurtainEditor {
         );
         let len = self.axis.length();
         let top = *self.e.v.last().unwrap_or(&1.0);
-        let k =
-            ((r.width() - 60.0) as f64 / len).min((r.height() - 80.0) as f64 / (top + 0.5)) as f32;
-        let o = Pos2::new(r.center().x - (len as f32 * k) / 2.0, r.max.y - 30.0);
         let sc = |s: f64, z: f64| Pos2::new(o.x + s as f32 * k, o.y - z as f32 * k);
         let fill = |pt: PanelType| match pt {
             PanelType::Glazed => t.mat[3],
@@ -304,8 +417,82 @@ impl CurtainEditor {
                 if pinned { t.sem().accent_text_on } else { t.text_dim },
             );
         }
-        let resp = ui.interact(r, ui.id().with("cw_face"), egui::Sense::click());
+        for (k2, z) in self.e.v.iter().enumerate().skip(1).take(nv.saturating_sub(2)) {
+            let c = sc(-0.25, *z);
+            let pinned = self.e.pin_v[k2];
+            p.circle_filled(c, 7.0, if pinned { t.accent } else { t.panel });
+            p.circle_stroke(c, 7.0, Stroke::new(1.0, t.border));
+        }
+        if let Some((vert, k2)) = self.locked_try {
+            let c = if vert { self.e.u.get(k2).map(|x| sc(*x, top + 0.25)) } else { self.e.v.get(k2).map(|z| sc(-0.25, *z)) };
+            if let Some(c) = c {
+                p.circle_stroke(c, 10.0, Stroke::new(2.0, t.accent));
+                p.text(
+                    c + egui::vec2(12.0, 0.0),
+                    egui::Align2::LEFT_CENTER,
+                    cwe_err("line is locked"),
+                    ddc_ui::typo::font(ddc_ui::theme::Role::CanvasTag),
+                    t.text,
+                );
+            }
+        }
+        let resp = ui.interact(r, ui.id().with("cw_face"), egui::Sense::click_and_drag());
+        let grab = ui.id().with("cw_grab");
+        let at = |pos: Pos2| (((pos.x - o.x) / k) as f64, ((o.y - pos.y) / k) as f64);
+        if resp.drag_started() && self.line.is_none() {
+            let from = ui.input(|i| i.pointer.press_origin()).map(at);
+            if let Some(Hit::Seg((vert, line, _))) = from.and_then(|(s, z)| self.hit(s, z, 6.0 / k as f64)) {
+                let n = if vert { nu } else { nv };
+                if line > 0 && line + 1 < n && self.grab_line(vert, line) {
+                    ui.data_mut(|d| d.insert_temp(grab, (vert, line)));
+                }
+            }
+        }
+        // Esc drops the drag; a grab left by a closed window is forgotten
+        if ui.data(|d| d.get_temp::<(bool, usize)>(grab)).is_some() {
+            let esc = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+            if esc || !(resp.drag_stopped() || ui.input(|i| i.pointer.any_down())) {
+                ui.data_mut(|d| d.remove::<(bool, usize)>(grab));
+            }
+        }
+        if let Some((vert, line)) = ui.data(|d| d.get_temp::<(bool, usize)>(grab)) {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let (s, z) = at(pos);
+                let v = self.snapped(vert, line, if vert { s } else { z });
+                let (a, b) = if vert { (sc(v, 0.0), sc(v, top)) } else { (sc(0.0, v), sc(len, v)) };
+                p.line_segment([a, b], Stroke::new(1.5, t.accent));
+                p.text(
+                    pos + egui::vec2(10.0, -10.0),
+                    egui::Align2::LEFT_BOTTOM,
+                    crate::units::display_length(v, crate::units::active_units()),
+                    ddc_ui::typo::font(ddc_ui::theme::Role::CanvasTag),
+                    t.text,
+                );
+                if resp.drag_stopped() {
+                    self.status = self.drag_line(vert, line, v).err().map(|e| cwe_err(&e));
+                }
+            }
+            if resp.drag_stopped() {
+                ui.data_mut(|d| d.remove::<(bool, usize)>(grab));
+            }
+        }
+        if let (Some(vert), Some(pos)) = (self.line, resp.hover_pos()) {
+            let (s, z) = at(pos);
+            if let Some((v, before, after)) = self.line_draft(vert, s, z, 6.0 / k as f64) {
+                let (a, b) = if vert { (sc(v, 0.0), sc(v, top)) } else { (sc(0.0, v), sc(len, v)) };
+                p.line_segment([a, b], Stroke::new(1.0, t.accent));
+                let length = |v| crate::units::display_length(v, crate::units::active_units());
+                p.text(
+                    pos + egui::vec2(10.0, -10.0),
+                    egui::Align2::LEFT_BOTTOM,
+                    format!("{} | {}", length(before), length(after)),
+                    ddc_ui::typo::font(ddc_ui::theme::Role::CanvasTag),
+                    t.text,
+                );
+            }
+        }
         if resp.clicked() {
+            self.locked_try = None;
             if let Some(pos) = resp.interact_pointer_pos() {
                 let (s, z) = (((pos.x - o.x) / k) as f64, ((o.y - pos.y) / k) as f64);
                 if let Some(vert) = self.line {
@@ -318,7 +505,7 @@ impl CurtainEditor {
         }
         // side properties panel
         let sr = Rect::from_min_max(
-            Pos2::new(full.max.x - side - 12.0, full.min.y + 36.0),
+            Pos2::new(full.max.x - SIDE - 12.0, full.min.y + 36.0),
             full.max - egui::vec2(12.0, 24.0),
         );
         p.rect_filled(sr, t.radius as f32, t.panel);
@@ -368,7 +555,7 @@ impl CurtainEditor {
             self.status = self.merge_selected().err().map(|e| cwe_err(&e));
         }
         if child.button(crate::tr("curtain_edit.cwe.even", &[])).clicked() {
-            self.e.even_out(true);
+            self.even();
         }
         child.horizontal_wrapped(|ui| {
             for (vert, key) in [(true, "curtain_edit.cwe.line_v"), (false, "curtain_edit.cwe.line_h")] {
@@ -403,7 +590,7 @@ impl CurtainEditor {
                     ("Ø100".to_string(), Section::Circle { d: 0.1 }),
                 ] {
                     if ui.button(&lab).clicked() {
-                        self.status = self.e.set_mullion(s, sec).err().map(|e| cwe_err(&e));
+                        self.status = self.set_segment(s, sec).err().map(|e| cwe_err(&e));
                     }
                 }
             });
@@ -440,6 +627,9 @@ pub fn cwe_err_in(ru: bool, msg: &str) -> String {
         }
     };
     let k = |key: &str, a: &[(&str, &str)]| tl(ru, &format!("curtain_edit.cwe.{key}"), a);
+    if msg == "line is locked" {
+        return k("locked", &[]);
+    }
     if let Some(r) = msg.strip_prefix("no segment ") {
         return k("no_segment", &[("seg", &seg(r))]);
     }
@@ -574,6 +764,109 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_mullion_type_brings_back_the_segment_it_is_put_on() {
+        let mut c = CurtainEditor::demo();
+        let s = (true, 1, 0);
+        c.click(Hit::Seg(s), false).unwrap();
+        c.set_segment(s, Section::Circle { d: 0.1 }).unwrap();
+        assert_eq!(c.e.section(s), Section::Circle { d: 0.1 });
+    }
+
+    #[test]
+    fn even_spacing_takes_both_directions() {
+        let mut c = CurtainEditor::demo();
+        (c.e.u[1], c.e.v[1]) = (1.0, 0.5);
+        c.even();
+        assert!((c.e.u[1] - 1.5).abs() < 1e-9 && (c.e.v[1] - 1.2).abs() < 1e-9, "{:?} {:?}", c.e.u, c.e.v);
+        assert_eq!(c.hit(-0.25, c.e.v[1], 0.05), Some(Hit::Pin(false, 1)));
+        c.click(Hit::Pin(false, 1), false).unwrap();
+        assert!(c.e.pin_v[1]);
+    }
+
+    /// The pointer drags the second vertical line of the drawn window to 1.9 m.
+    #[test]
+    fn a_grid_line_is_dragged_with_the_mouse() {
+        let mut c = CurtainEditor::demo();
+        let t = crate::shell::tokens(&ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact));
+        let ctx = ddc_ui::theme::headless_ctx();
+        let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(1200.0, 700.0));
+        let mut full = screen;
+        let frame = |c: &mut CurtainEditor, full: &mut Rect, events: Vec<egui::Event>| {
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    *full = ui.available_rect_before_wrap();
+                    c.ui(ui, &t);
+                });
+            });
+        };
+        frame(&mut c, &mut full, vec![]);
+        let (_, o, k) = c.face(full);
+        let sc = |s: f64, z: f64| Pos2::new(o.x + s as f32 * k, o.y - z as f32 * k);
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let (from, to) = (sc(1.5, 0.6), sc(1.9, 0.6));
+        frame(&mut c, &mut full, vec![egui::Event::PointerMoved(from)]);
+        frame(&mut c, &mut full, vec![button(from, true)]);
+        frame(&mut c, &mut full, vec![egui::Event::PointerMoved(to)]);
+        frame(&mut c, &mut full, vec![button(to, false)]);
+        assert!((c.e.u[1] - 1.9).abs() < 0.015, "{:?} {:?}", c.e.u, c.status);
+        assert!(!c.e.pin_u[1] && c.e.removed == CurtainEditor::demo().e.removed);
+        // Esc in the middle of the next drag leaves the line where it is
+        let was = c.e.u.clone();
+        let esc = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        let back = sc(1.0, 0.6);
+        frame(&mut c, &mut full, vec![egui::Event::PointerMoved(to)]);
+        frame(&mut c, &mut full, vec![button(to, true)]);
+        frame(&mut c, &mut full, vec![egui::Event::PointerMoved(back)]);
+        frame(&mut c, &mut full, vec![esc]);
+        frame(&mut c, &mut full, vec![button(back, false)]);
+        assert_eq!(c.e.u, was);
+    }
+
+    #[test]
+    fn the_line_tool_shows_the_place_first_and_lands_on_the_step() {
+        let mut w = CurtainEditor::demo();
+        let s = w.e.u[1] / 2.0 + 0.00123;
+        let (at, before, after) = w.line_draft(true, s, 0.5, 0.02).expect("inside a cell");
+        assert!(((at * 100.0).round() - at * 100.0).abs() < 1e-7, "{at}");
+        assert!((before + after - w.e.u[1] + w.e.u[0]).abs() < 1e-9);
+        w.line_click(true, s, 0.5, 0.02).unwrap();
+        assert_eq!(w.e.u[1], at);
+        let (at, before, after) = w.line_draft(true, 0.001, 0.5, 0.0005).expect("beside the line");
+        assert!(at > 0.0 && before > 0.0 && after > 0.0, "{at}");
+    }
+
+    #[test]
+    fn a_locked_line_is_not_dragged() {
+        let mut c = CurtainEditor::demo();
+        let was = c.e.u.clone();
+        assert!(c.drag_line(true, 2, was[2] + 0.2).is_err());
+        assert_eq!((&c.e.u, c.e.pin_u[2]), (&was, true));
+        assert_eq!(c.status, Some(cwe_err("line is locked")));
+        c.click(Hit::Pin(true, 2), false).unwrap();
+        c.drag_line(true, 2, was[2] + 0.2).unwrap();
+        assert!(c.e.u[2] > was[2] + 0.1);
+    }
+
+    #[test]
+    fn a_dragged_line_stops_short_of_its_neighbour() {
+        let mut c = CurtainEditor::demo();
+        c.drag_line(true, 1, 99.0).unwrap();
+        assert!(c.e.u[1] < c.e.u[2] && c.e.u[1] > c.e.u[2] - 0.02, "{:?}", c.e.u);
+    }
+
+    #[test]
     fn merge_selection_area() {
         let mut c = CurtainEditor::demo();
         c.sel.clear();
@@ -609,7 +902,8 @@ pub(crate) mod tests {
         }
     }
 
-    const GEOM_MSGS: [&str; 11] = [
+    const GEOM_MSGS: [&str; 12] = [
+            "line is locked",
             "no segment (true, 1, 0)",
             "grid line at 1.5 is outside or duplicates a line",
             "line 2 is a border or missing",

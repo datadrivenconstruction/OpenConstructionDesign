@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "실행 중인 작업 뒤 대기: {n}",
- "import_queue.queue_full": "대기열이 가득 차서 파일 {n}개가 추가되지 않았습니다",
+ "import_queue.queue_full": "대기열이 가득 차서 파일 {n}개가 추가되지 않았습니다. 이 파일들을 가져온 뒤 나머지를 추가하세요.",
  "import_queue.changed": "{name}이(가) 이 프로젝트를 만든 뒤 업데이트되었습니다. 이전 프로젝트를 열었습니다.",
  "import_queue.import_again": "다시 가져오기",
  "import_queue.kept": "완료된 가져오기는 보관됩니다",

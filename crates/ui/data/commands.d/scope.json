@@ -1,7 +1,7 @@
 [
  {
   "id": "mgr.scope",
-  "icon": "",
+  "icon": "scope",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "manage",

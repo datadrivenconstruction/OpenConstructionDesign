@@ -359,7 +359,14 @@ impl Editor {
             self.say(crate::status::Severity::Info, crate::tr("del.cancelled", &[]));
             return false;
         }
-        self.selection = p.sel;
+        self.selection = p.sel.clone();
+        if crate::shell::slow_step::behind_card(self) {
+            return crate::ai::apply_job::offload(|| self.confirmed_delete(p));
+        }
+        self.confirmed_delete(p)
+    }
+
+    fn confirmed_delete(&mut self, p: Pending) -> bool {
         if p.via_elem {
             return crate::elem::delete_confirmed(self);
         }

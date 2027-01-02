@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Vloer",
  "rebar_hosts.kind.footing": "Fundering",
  "rebar_hosts.kind.raft": "Funderingsplaat",
+ "rebar_hosts.kind.strip_footing": "Strokenfundering",
  "rebar_hosts.n.column": {
   "one": "# kolom",
   "other": "# kolommen"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# funderingsplaat",
   "other": "# funderingsplaten"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# strokenfundering",
+  "other": "# strokenfunderingen"
  },
  "rebar_hosts.mixed_note": "Kolommen en balken krijgen staven en beugels; wanden, vloeren en funderingen krijgen mesh. Selecteer één groep om wapening toe te voegen.",
  "rebar_hosts.why.mixed": "De selectie mengt kolommen of balken met wanden, vloeren of funderingen. Selecteer één groep.",

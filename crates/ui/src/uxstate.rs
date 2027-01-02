@@ -21,6 +21,9 @@ pub struct SavedSet {
     pub level: i64,
     #[serde(default)]
     pub items: Vec<(String, i64, u32)>,
+    /// Per item, which holder of its number it was (`Model::id_generation`).
+    #[serde(default)]
+    pub born: Vec<i64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

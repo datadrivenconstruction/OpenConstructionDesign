@@ -11,5 +11,6 @@
  "text_style.bad_number": "Enter a number from {min} to {max}",
  "text_style.tip.next_ring": "Close this contour and start another one in the same region",
  "text_style.tip.edit_text": "Edit the text in place",
- "text_style.tip.add_leader": "Add a leader line to this text"
+ "text_style.tip.add_leader": "Add a leader line to this text",
+ "text_style.tip.drop_leader": "Remove a leader line from this text"
 }

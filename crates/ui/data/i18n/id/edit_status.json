@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Dinding {id}: lapisan {l}, bagian {k}: {e}",
  "edit_status.diag.filler": "Pengisi sambungan: {e}",
  "edit_status.corner.pinned": "Dinding #{id} disematkan: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.pinned_beam": "Balok #{id} disematkan: tetap di tempat dan tidak lagi bertumpu pada yang dipindahkan",
  "edit_status.corner.join_off": "Dinding #{id} tidak boleh tersambung di sini: tetap di tempat dan sudutnya terbuka",
  "edit_status.corner.no_room": "Dinding #{id} akan memotong elemen yang menempel atau hilang: tetap di tempat dan sudutnya terbuka",
- "edit_status.corner.pinned_hosted": "Dinding #{id} memiliki elemen yang disematkan: tetap di tempat dan sudutnya terbuka"
+ "edit_status.corner.pinned_hosted": "Dinding #{id} memiliki elemen yang disematkan: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.curved": "Dinding #{id} tidak ikut bergerak pada dinding lengkung: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.off_end": "Dinding #{id}: dinding tempat ujungnya bertemu tidak lagi mencapainya dan sambungannya terbuka",
+ "cmd.edit.select_left": "Pilih dinding dengan sambungan terbuka",
+ "edit_status.opening.above_top": "Bukaan #{id} melebihi tepi atas dindingnya",
+ "edit_status.corner.grouped": "Dinding #{id} termasuk grup: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.grouped_beam": "Balok #{id} termasuk grup: tetap di tempat dan tidak lagi bertumpu pada yang dipindahkan"
 }

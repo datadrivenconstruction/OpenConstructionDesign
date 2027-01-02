@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: denne kategorien er skjult i visningen, så nye elementer vises ikke. Slå den på i visningens synlighetsinnstillinger.",
  "cmd_noeffect.isolated": "{name}: visningen viser bare isolerte elementer, så nye vises ikke. Tilbakestill midlertidig skjuling først.",
  "cmd_noeffect.filtered": "Ikke valgt: utvalgsfilteret hopper over denne kategorien. Endre filteret på statuslinjen.",
- "cmd_noeffect.skip_pinned": "Ikke valgt: elementet er festet. Tillat valg av festede elementer på statuslinjen."
+ "cmd_noeffect.skip_pinned": "Ikke valgt: elementet er festet. Tillat valg av festede elementer på statuslinjen.",
+ "cmd_noeffect.wall_of_level": "Denne veggen hører til etasjen {level}: klikk på den igjen for å åpne etasjen"
 }

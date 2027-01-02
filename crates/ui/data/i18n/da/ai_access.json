@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Hvad AI-assistenten og agenter må ændre",
+ "ai.access.hint": "De må altid læse alt. En type uden flueben bliver ikke tilføjet, ændret eller slettet af dem; du kan stadig selv redigere den. Gemmes i projektet.",
+ "ai.access.refused": "{what} forbliver uændret: AI-assistenten og agenter må ikke ændre denne type ({kind}). Tillad den i AI-assistentens indstillinger, siden Projekt: {setting}"
+}

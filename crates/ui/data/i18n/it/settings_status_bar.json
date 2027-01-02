@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Mostra i locali in 3D",
  "plan.hud.axes_tip": "Tieni premuto {key} per mostrare gli assi completi",
  "status.axes_full.on": "Assi completi attivi",
- "status.axes_full.off": "Assi completi disattivati"
+ "status.axes_full.off": "Assi completi disattivati",
+ "status.snaps.on": "Aggancio agli oggetti attivo",
+ "status.snaps.off": "Aggancio agli oggetti disattivato"
 }

@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "洞口为 {0} mm，其类型为 {1} mm",
  "ai.check.more": "此规则另有 {0} 项问题未列出",
  "ai.check.integrity": "{0} 中的数据已损坏：{1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "运动未检查：{a}；其公式无法界定运动行程",
  "ai.check.motion_blocked": "运动受阻: {a} × {b}",
  "ai.check.room_above_storey": "房间高 {0} m，而层高为 {1} m",
+ "ai.check.stair_headroom_blocked": "{0} 盖住楼梯且没有开口：净空高度不足",
  "ai.check.stair_no_arrival": "楼梯到达处没有楼板：最近的楼板在 {0} m 外",
  "ai.check.wall_in_opening": "有墙体终止在 {0} 内",
  "ai.check.grid_clear": "轴线 {0} 不经过任何墙或柱",

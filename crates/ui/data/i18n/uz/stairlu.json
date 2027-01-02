@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} ta pog'ona (jami {m})",
  "tool.stair.err_split": "Har bir marshda kamida 2 ta pog'ona bo'lishi kerak: birinchi marshda {n} ta, {m} dan",
  "tool.stair.err_comfort": "Balandlik va yurish 2R + T qulaylik qoidasini buzadi",
- "tool.stair.err_input": "Zina o'lchami diapazondan tashqarida: kenglik, balandlik va maydonchani tekshiring"
+ "tool.stair.err_input": "Zina o'lchami diapazondan tashqarida: kenglik, balandlik va maydonchani tekshiring",
+ "tool.stair.no_well": "Yuqoridagi yopmada teshik ochilmadi; uni qo‘lda kesing ({why})."
 }

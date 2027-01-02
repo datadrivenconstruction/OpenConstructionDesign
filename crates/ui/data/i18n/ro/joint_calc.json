@@ -18,7 +18,7 @@
  "joint.note.cases": "Cazuri de încărcare fără coeficienți: nu există încă o combinație de stare limită.",
  "joint.note.suspect": "Calculul cadrului este îndoielnic: verificați încărcările și reazemele.",
  "joint.note.welds": "Sudurile nu sunt verificate.",
- "joint.note.unmet": "Aceste șuruburi sau suduri nu pot prelua momentul în această dispunere.",
+ "joint.note.unmet": "Aceste șuruburi sau suduri nu pot prelua momentul în această dispunere. Modificați șuruburile, sudurile sau dispunerea.",
  "joint.basis": "Preliminar, nu este o justificare. Distribuție elastică pe șuruburi și sudură; încovoierea plăcii, efectul de pârghie și ruperea în bloc nu sunt verificate. Comparați EN 1993-1-8, 3.6.1, 3.12 și 4.5.3.3. Un inginer calificat verifică îmbinarea.",
  "joint.err.kind": "Acest tip de îmbinare nu are încă verificare de rezistență.",
  "joint.err.no_loads": "Nu există încărcări: adăugați întâi un caz de încărcare.",

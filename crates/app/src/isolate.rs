@@ -4,9 +4,11 @@
 //! visibility in plan, sections/elevations and 3D; "Apply to view" turns the temporary set into permanently hidden ones.
 //! An opening is visible only together with its host; isolating a wall keeps its openings.
 
-use crate::editor::{Editor, Sel};
+use crate::editor::{Editor, OpFn, Sel};
+use crate::fault::Said as _;
+use ddc_model::ViewKey;
 use std::sync::Arc;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Temp {
@@ -34,8 +36,93 @@ impl PartialEq for LinkKey {
     }
 }
 
+/// A temporary hide or isolate as a whole, kept to be put back later.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TempMode {
+    temp: Temp,
+    parts: HashSet<Part>,
+    links: Arc<HashSet<LinkEl>>,
+}
+
+impl TempMode {
+    /// As [`Vis::drop_gone`], for a mode kept aside.
+    pub(crate) fn drop_gone(&mut self, ed: &Editor) {
+        let mut vis = Vis::default();
+        vis.set_temp_mode(std::mem::take(self));
+        vis.drop_gone(ed);
+        *self = vis.temp_mode();
+    }
+}
+
 /// The visibility key the 3D scene was built with.
 pub type VisKey = (Temp, HashSet<Sel>, HashSet<Part>, HashSet<Part>, u64, Arc<HashSet<LinkEl>>, Arc<HashSet<LinkEl>>);
+
+/// The stored name of a hidden element: its table and id; a curtain panel by `panel.N`.
+pub fn row_of(s: Sel) -> Option<(String, i64)> {
+    match s {
+        Sel::Panel(..) => crate::view3d::saved::sel_key(s),
+        Sel::Anno(id) => Some(("anno".to_string(), id)),
+        Sel::Ext(c, id) => match crate::phase_ui::sel_ref(s) {
+            Some((t, id)) => Some((t.to_string(), id)),
+            None if c == crate::scene_ids::EXT_FREEFORM => Some(("freeform".to_string(), id)),
+            None => crate::elem::of_sel(s)
+                .map(|f| f.table)
+                .or_else(|| crate::editor::structx::kind_of(c))
+                .map(|t| (t.to_string(), id)),
+        },
+        s => crate::phase_ui::sel_ref(s).map(|(t, id)| (t.to_string(), id)),
+    }
+}
+
+/// The element a stored name stands for, the reverse of [`row_of`].
+pub fn sel_of_row(table: &str, id: i64) -> Option<Sel> {
+    if table.starts_with("panel.") {
+        crate::view3d::saved::sel_from_key(table, id)
+    } else if table == "anno" {
+        Some(Sel::Anno(id))
+    } else if table == "freeform" {
+        Some(Sel::Ext(crate::scene_ids::EXT_FREEFORM, id))
+    } else {
+        crate::section_view::sel_of(table, id)
+    }
+}
+
+/// A mark over the view while something is hidden in it for good, with the way back.
+pub fn hidden_mark(ctx: &egui::Context, rect: egui::Rect, ed: &mut Editor, vis: &mut Vis, view: ViewKey) {
+    // the temporary mode has its own banner in the same corner
+    // drawn every frame: the hidden list may hold thousands of elements
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&view, &mut h);
+    let key = std::hash::Hasher::finish(&h) as i64;
+    let read = || Ok(ed.model.view_hidden(view)?.len());
+    let n = ed.model.read_cached("hidden_in_view", key, 0, read).unwrap_or(0);
+    if n == 0 || vis.temp_on() {
+        return;
+    }
+    let th = ddc_ui::theme::of(ctx);
+    let gap = ddc_ui::theme::space::MD;
+    let mut show = false;
+    let floor = match view {
+        ViewKey::ThreeD => crate::view3d::scene::left_floor(ctx, rect),
+        _ => rect.bottom(),
+    };
+    egui::Area::new(egui::Id::new(("ddc.hidden_in_view", view.parts())))
+        .pivot(egui::Align2::LEFT_BOTTOM)
+        .fixed_pos(egui::pos2(rect.left() + gap, floor - gap))
+        .order(ddc_ui::z::Z::Canvas.order())
+        .show(ctx, |ui| {
+            crate::modify_opts::bar_frame(&th).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    crate::modify_opts::row_style(ui, &th);
+                    ui.label(crate::tr("iso.hidden_count", &[("n", &n.to_string())]));
+                    show = crate::ui_kit::secondary_button(ui, crate::tr("iso.show_all", &[])).clicked();
+                });
+            });
+        });
+    if show {
+        vis.show_all(ed, view);
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct Vis {
@@ -56,6 +143,48 @@ pub struct Vis {
     pub gfx: std::sync::Arc<crate::view_gfx_ui::GfxLayer>,
     /// Plan only: view range and drawing quality (outside the range, patterned lines).
     pub range: Option<std::sync::Arc<crate::range_layer::RangeLayer>>,
+    /// The revision of the model the sets were checked against ([`forget_gone`]).
+    pub(crate) checked: u64,
+}
+
+/// Those of `rows` (table, id) the model no longer has. A table that cannot be asked keeps its own.
+fn gone(m: &ddc_model::Model, mut rows: Vec<(String, i64)>) -> HashSet<(String, i64)> {
+    rows.sort_unstable();
+    rows.dedup();
+    let mut out = HashSet::new();
+    for same in rows.chunk_by(|a, b| a.0 == b.0) {
+        let named = same[0].0.as_str();
+        let table = if named.starts_with("panel.") { "curtain_wall" } else { named };
+        let Ok(mut st) = m.sql().prepare_cached(&format!("SELECT 1 FROM \"{table}\" WHERE id=?1")) else {
+            continue;
+        };
+        for r in same {
+            if matches!(st.exists([r.1]), Ok(false)) {
+                out.insert(r.clone());
+            }
+        }
+    }
+    out
+}
+
+/// Once a frame, before the views: elements an edit or an undo took away leave the hidden and
+/// isolated sets, so that whatever takes their number next is seen.
+pub(crate) fn forget_gone(a: &mut crate::shell::EditorApp) {
+    if a.plan.b.vis.checked == a.ed.revision {
+        return;
+    }
+    a.plan.b.vis.checked = a.ed.revision;
+    a.plan.b.vis.drop_gone(&a.ed);
+    crate::shell::highlight::forget_gone(&a.ed);
+    let of_view = &a.view.nav.view_hidden;
+    if of_view.is_empty() {
+        return;
+    }
+    let gone = gone(&a.ed.model, of_view.iter().filter_map(|s| row_of(*s)).collect());
+    if !gone.is_empty() {
+        let left = of_view.iter().copied().filter(|s| row_of(*s).is_none_or(|r| !gone.contains(&r))).collect();
+        a.view.nav.set_view_hidden(left);
+    }
 }
 
 /// Visibility masks over the editor lists; see [`Vis::stash_cached`].
@@ -66,10 +195,11 @@ pub struct Masks {
     rk: Vec<bool>,
     ck: Vec<bool>,
     lk: Vec<bool>,
+    tk: Vec<bool>,
 }
 
 /// Mask cache: (key, list lengths, masks) and a rebuild counter.
-pub struct MaskCache<K>(pub Option<(K, [usize; 6], Masks)>, pub usize);
+pub struct MaskCache<K>(pub Option<(K, [usize; 7], Masks)>, pub usize);
 
 impl<K> Default for MaskCache<K> {
     fn default() -> Self {
@@ -87,12 +217,103 @@ pub struct Stash {
     rooms: Vec<(usize, crate::editor::RoomItem)>,
     curtains: Vec<(usize, crate::editor::CurtainItem)>,
     lines: Vec<(usize, (i64, ddc_geom::V2, ddc_geom::V2))>,
+    tags: Vec<(usize, ddc_model::Tag)>,
+}
+
+/// Bodies of other storeys shown or hidden against the default for them: in the scene they all
+/// carry one number, so they are known by their address or, drawn as instances, by their place.
+#[derive(Debug, Default)]
+pub struct Apart {
+    pub bodies: HashSet<usize>,
+    pub placed: HashSet<[u32; 16]>,
+}
+
+impl Apart {
+    pub fn place(m: &ddc_render::glam::Mat4) -> [u32; 16] {
+        m.to_cols_array().map(f32::to_bits)
+    }
 }
 
 impl Vis {
+    pub fn isolating(&self) -> bool {
+        matches!(self.temp, Temp::Isolate(_))
+    }
+
+    /// Whether the body of an element on another storey shows; `own` is the element, then its host.
+    pub fn visible_away(&self, own: &[Option<Sel>]) -> bool {
+        let gone = |s: Sel| {
+            self.hidden.contains(&s)
+                || self.phase.hide.contains(&s)
+                || self.gfx.hide.contains(&s)
+                || self.range_hides(s)
+                || matches!(&self.temp, Temp::Hide(h) if h.contains(&s))
+        };
+        let mut all = own.iter().flatten();
+        !all.clone().any(|s| gone(*s))
+            && match &self.temp {
+                Temp::Isolate(k) => all.any(|s| k.contains(s)),
+                _ => true,
+            }
+    }
+
     /// The temporary mode is on (view frame and banner).
     pub fn temp_on(&self) -> bool {
         self.temp != Temp::Off
+    }
+
+    pub fn temp_mode(&self) -> TempMode {
+        TempMode { temp: self.temp.clone(), parts: self.parts.clone(), links: self.links.clone() }
+    }
+
+    pub fn set_temp_mode(&mut self, m: TempMode) {
+        (self.temp, self.parts, self.links) = (m.temp, m.parts, m.links);
+    }
+
+    /// Drops elements the model no longer has; a temporary mode with nothing left in it ends.
+    fn drop_gone(&mut self, ed: &Editor) {
+        let part_row = |p: &Part| crate::view_gfx_ui::kind_table(p.0).map(|t| (t.to_string(), p.1));
+        let named = match &self.temp {
+            Temp::Off => None,
+            Temp::Hide(s) | Temp::Isolate(s) => Some(s),
+        };
+        let mut rows: Vec<(String, i64)> =
+            named.into_iter().flatten().chain(&self.hidden).filter_map(|s| row_of(*s)).collect();
+        rows.extend(self.parts.iter().chain(&self.hidden_parts).filter_map(part_row));
+        let gone = gone(&ed.model, rows);
+        if gone.is_empty() {
+            return;
+        }
+        let here = |s: &Sel| row_of(*s).is_none_or(|r| !gone.contains(&r));
+        let part_here = |p: &Part| part_row(p).is_none_or(|r| !gone.contains(&r));
+        self.hidden.retain(here);
+        self.parts.retain(part_here);
+        self.hidden_parts.retain(part_here);
+        let nothing = match &mut self.temp {
+            Temp::Off => false,
+            Temp::Hide(s) | Temp::Isolate(s) => {
+                s.retain(here);
+                s.is_empty() && self.parts.is_empty() && self.links.is_empty()
+            }
+        };
+        if nothing {
+            self.reset();
+        }
+    }
+
+    /// Annotations under the temporary Hide, or hidden for the session. Isolate leaves them.
+    pub fn hidden_annos(&self) -> std::collections::BTreeSet<i64> {
+        let temp = match &self.temp {
+            Temp::Hide(h) => Some(h),
+            _ => None,
+        };
+        temp.into_iter()
+            .flatten()
+            .chain(&self.hidden)
+            .filter_map(|s| match *s {
+                Sel::Anno(id) => Some(id),
+                _ => None,
+            })
+            .collect()
     }
 
     pub fn any(&self) -> bool {
@@ -241,6 +462,36 @@ impl Vis {
         self.visible_hosted(ed, s, &|id| ed.opening(id).map(|o| o.wall))
     }
 
+    /// Why `s` is not drawn: the catalog key of the words for it, and the command that brings it
+    /// back where one does. `None`: it is visible.
+    pub(crate) fn hidden_why(&self, ed: &Editor, s: Sel, three_d: bool) -> Option<(&'static str, Option<&'static str>)> {
+        if self.visible(ed, s) {
+            return None;
+        }
+        // a door or window is also hidden with its wall
+        let host = match s {
+            Sel::Opening(id) => ed.opening(id).map(|o| Sel::Wall(o.wall)),
+            _ => None,
+        };
+        let any = |f: &dyn Fn(Sel) -> bool| f(s) || host.is_some_and(f);
+        Some(if any(&|x| self.phase.hide.contains(&x)) {
+            ("why.phase", None)
+        } else if any(&|x| self.gfx.by_hand.contains(&x)) {
+            ("iso.apply", Some("mod.reveal"))
+        } else if any(&|x| self.gfx.hide.contains(&x)) {
+            ("cmd.view.filters.short", Some("view.filters"))
+        } else if !three_d && any(&|x| self.range_hides(x)) {
+            ("view_range.range", None)
+        } else if any(&|x| self.hidden.contains(&x)) {
+            ("iso.apply", Some("mod.reveal"))
+        } else if three_d && any(&|x| self.range_hides(x)) {
+            // the range of a plan hides nothing in 3D
+            return None;
+        } else {
+            ("iso.hide", Some("mod.reveal"))
+        })
+    }
+
     /// [`Self::visible`] with the caller's table of opening hosts: over a whole level the
     /// search per opening is quadratic.
     pub fn visible_hosted(&self, ed: &Editor, s: Sel, host_of: &dyn Fn(i64) -> Option<i64>) -> bool {
@@ -283,8 +534,23 @@ impl Vis {
                     _ => with && self.base(s),
                 }
             }
+            // an analytical line shows with the element it stands for
+            Sel::Ext(crate::scene_ids::EXT_ANALYTICAL, id) => {
+                let Some(host) = crate::rebar_scene::an_host(id) else {
+                    return self.base(s);
+                };
+                match &self.temp {
+                    Temp::Isolate(k) => (k.contains(&s) || k.contains(&host)) && ![s, host].iter().any(|x| self.lasting_hides(*x)),
+                    _ => self.base(host) && self.base(s),
+                }
+            }
             _ => self.base(s),
         }
+    }
+
+    /// Hidden for good, or by the phase, the graphics or the range of the view.
+    fn lasting_hides(&self, s: Sel) -> bool {
+        self.hidden.contains(&s) || self.phase.hide.contains(&s) || self.gfx.hide.contains(&s) || self.range_hides(s)
     }
 
     /// Whether a section draws an element: some kinds are hidden as a selection or as a part.
@@ -352,11 +618,81 @@ impl Vis {
         self.links = Default::default();
     }
 
+    /// Elements were hidden for good ("Apply to view").
+    pub fn kept_hidden(&self) -> bool {
+        !self.hidden.is_empty() || !self.hidden_parts.is_empty() || !self.hidden_links.is_empty()
+    }
+
+    /// "Reveal hidden": ends the temporary mode; without one, shows what was hidden for good.
+    pub fn reveal(&mut self) {
+        if self.temp_on() {
+            self.reset();
+            return;
+        }
+        self.hidden.clear();
+        self.hidden_parts.clear();
+        self.hidden_links = Default::default();
+    }
+
+    /// "Apply to view" in the view `view`: what the temporary mode hides is saved with it in the
+    /// project, one undo step. Linked elements have no row and stay for the session.
+    pub fn keep_in_view(&mut self, ed: &mut Editor, view: ViewKey) {
+        // the temporary set names elements of other levels, which the list of this one lacks
+        let named = match &self.temp {
+            Temp::Hide(h) => h.clone(),
+            _ => HashSet::new(),
+        };
+        let (was, was_parts) = (self.hidden.clone(), self.hidden_parts.clone());
+        self.apply(ed);
+        let new: HashSet<Sel> = self.hidden.difference(&was).copied().chain(named).collect();
+        let new_parts: Vec<Part> = self.hidden_parts.difference(&was_parts).copied().collect();
+        (self.hidden, self.hidden_parts) = (was, was_parts);
+        let mut rows = vec![];
+        for s in new {
+            match row_of(s) {
+                Some(r) => rows.push(r),
+                None => {
+                    self.hidden.insert(s);
+                }
+            }
+        }
+        for p in new_parts {
+            match crate::view_gfx_ui::kind_table(p.0) {
+                Some(t) => rows.push((t.to_string(), p.1)),
+                None => {
+                    self.hidden_parts.insert(p);
+                }
+            }
+        }
+        if rows.is_empty() {
+            return;
+        }
+        let f = move |m: &mut ddc_model::Model| m.hide_in_view(view, &rows).map(|_| ());
+        if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
+            ed.status = Some(e.in_words());
+        }
+    }
+
+    /// "Reveal hidden": ends the temporary mode; without one, shows everything hidden in `view`.
+    pub fn show_all(&mut self, ed: &mut Editor, view: ViewKey) {
+        let temporary = self.temp_on();
+        self.reveal();
+        if temporary || ed.model.view_hidden(view).map_or(true, |h| h.is_empty()) {
+            return;
+        }
+        let f = move |m: &mut ddc_model::Model| m.show_in_view(view).map(|_| ());
+        if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
+            ed.status = Some(e.in_words());
+        }
+    }
+
     /// "Apply to view": everything now hidden temporarily becomes permanently hidden.
     pub fn apply(&mut self, ed: &Editor) {
+        let hosts = hosts(ed);
         let gone: Vec<Sel> = crate::selection::all(ed)
             .into_iter()
-            .filter(|&s| !self.visible(ed, s) && !self.phase.hide.contains(&s))
+            // what a phase, a category or the view range hides is theirs, not the person's
+            .filter(|&s| !self.visible_hosted(ed, s, &|id| hosts.get(&id).copied()) && !self.by_view(ed, s))
             .collect();
         self.hidden.extend(gone);
         // hidden elements without `Sel` become permanent; isolation does not list them
@@ -367,6 +703,19 @@ impl Vis {
         self.parts.clear();
         self.links = Default::default();
         self.temp = Temp::Off;
+    }
+
+    /// Hidden by the view's own settings; a door or window also with its host wall.
+    fn by_view(&self, ed: &Editor, s: Sel) -> bool {
+        if self.phase.hide.contains(&s) || self.gfx.hide.contains(&s) || self.range_hides(s) {
+            return true;
+        }
+        match s {
+            Sel::Opening(id) => ed.opening(id).is_some_and(|o| self.by_view(ed, Sel::Wall(o.wall))),
+            Sel::Comp(id) => ed.fills.get(&id).is_some_and(|&o| self.by_view(ed, Sel::Opening(o))),
+            Sel::Ext(crate::scene_ids::EXT_ANALYTICAL, id) => crate::rebar_scene::an_host(id).is_some_and(|h| self.by_view(ed, h)),
+            _ => false,
+        }
     }
 
     /// Removes hidden elements from the editor lists for the frame (drawing and picking do not
@@ -397,6 +746,7 @@ impl Vis {
             ed.rooms.len(),
             ed.curtains.len(),
             ed.curtain_lines.len(),
+            ed.tags.len(),
         ];
         let fresh = cache
             .0
@@ -411,7 +761,8 @@ impl Vis {
     }
 
     fn masks(&self, ed: &Editor) -> Masks {
-        let keep = |s: Sel| self.visible(ed, s);
+        let hosts = hosts(ed);
+        let keep = |s: Sel| self.visible_hosted(ed, s, &|id| hosts.get(&id).copied());
         Masks {
             wk: ed.walls.iter().map(|w| keep(Sel::Wall(w.id))).collect(),
             ok: ed
@@ -431,6 +782,7 @@ impl Vis {
                 .iter()
                 .map(|l| keep(Sel::Curtain(l.0)))
                 .collect(),
+            tk: ed.tags.iter().map(|t| self.drawn_visible(ed, t.spec.host.table(), t.spec.host.id())).collect(),
         }
     }
 
@@ -459,13 +811,14 @@ impl Vis {
             rooms: take(&mut ed.rooms, rk),
             curtains: take(&mut ed.curtains, ck),
             lines: take(&mut ed.curtain_lines, lk),
+            tags: take(&mut ed.tags, &m.tk),
         }
     }
 
-    /// 3D: without meshes of hidden elements; with isolation other levels go too
+    /// 3D: without meshes of hidden elements; with isolation the rest of other levels goes too
     /// (element indices are preserved, so 3D picking is not disturbed).
     pub fn filter_scene(&self, ed: &Editor, sc: ddc_render::Scene) -> ddc_render::Scene {
-        self.filter_scene_with(ed, sc, |_| None)
+        self.filter_scene_with(ed, sc, |_| None, &Apart::default())
     }
 
     /// The same; `other` decides for numbers without `Sel` (parts of `edit3d::scene3d`), None means the
@@ -475,23 +828,47 @@ impl Vis {
         ed: &Editor,
         sc: ddc_render::Scene,
         other: impl Fn(u32) -> Option<bool>,
+        apart: &Apart,
     ) -> ddc_render::Scene {
         if !self.any() {
             return sc;
         }
-        let iso = matches!(self.temp, Temp::Isolate(_));
+        let iso = self.isolating();
+        let hosts = hosts(ed);
         let keep = |e: u32| match ed.sel_of_element(e) {
-            Some(s) => self.visible(ed, s),
+            Some(s) => self.visible_hosted(ed, s, &|id| hosts.get(&id).copied()),
             None => other(e).unwrap_or(!iso),
         };
         // meshes are shared: pointers with ready bounds are selected, vertices are not copied
-        let (meshes, boxes): (Vec<_>, Vec<_>) = ddc_view::visible::meshes(&sc, keep)
-            .map(|(_, m, b)| (m.clone(), b))
+        let away = crate::scene_ids::is_away;
+        let (meshes, boxes): (Vec<_>, Vec<_>) = sc
+            .meshes
+            .iter()
+            .zip(sc.boxes())
+            .filter(|(m, _)| match m.element {
+                e if away(e) => iso == apart.bodies.contains(&(Arc::as_ptr(m) as usize)),
+                e => keep(e),
+            })
+            .map(|(m, b)| (m.clone(), *b))
             .unzip();
         let inst = sc
             .instanced
             .iter()
-            .filter_map(|g| ddc_view::visible::group(g, keep))
+            .filter_map(|g| {
+                if apart.placed.is_empty() {
+                    return ddc_view::visible::group(g, &keep);
+                }
+                let shown = |i: &&ddc_render::Inst| match i.element {
+                    e if away(e) => iso == apart.placed.contains(&Apart::place(&i.m)),
+                    e => keep(e),
+                };
+                let inst: Vec<_> = g.inst.iter().filter(shown).copied().collect();
+                match inst.len() {
+                    0 => None,
+                    n if n == g.inst.len() => Some(g.clone()),
+                    _ => Some(ddc_render::Instanced { inst: Arc::new(inst), ..g.clone() }),
+                }
+            })
             .collect();
         ddc_render::Scene::from_parts(meshes, boxes).with_instanced(inst)
     }
@@ -535,7 +912,23 @@ impl Vis {
         put(&mut ed.rooms, s.rooms);
         put(&mut ed.curtains, s.curtains);
         put(&mut ed.curtain_lines, s.lines);
+        put(&mut ed.tags, s.tags);
     }
+}
+
+/// Host wall of every opening, for [`Vis::visible_hosted`] over many elements.
+/// Wall of every opening a family fills, on all levels.
+pub(crate) fn walls_of_fills(ed: &Editor) -> HashMap<i64, i64> {
+    if ed.fills.is_empty() {
+        return HashMap::new();
+    }
+    let sql = "SELECT id, wall FROM opening WHERE id IN (SELECT opening FROM opening_comp)";
+    let rows = ed.model.sql().prepare_cached(sql).and_then(|mut st| st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect());
+    rows.unwrap_or_default()
+}
+
+fn hosts(ed: &Editor) -> HashMap<i64, i64> {
+    ed.openings.iter().map(|o| (o.id, o.wall)).collect()
 }
 
 #[cfg(test)]
@@ -565,6 +958,134 @@ mod tests {
         v.hide(&[b]);
         v.apply(&ed);
         assert!(!v.temp_on() && !v.visible(&ed, b) && v.visible(&ed, a));
+    }
+
+    #[test]
+    fn what_apply_to_view_hides_is_saved_for_that_view_alone() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
+        let (a, b) = (ed.walls[0].id, ed.walls[1].id);
+        let plan = ViewKey::Plan(ed.level);
+        let mut v = Vis::default();
+        v.hide(&[Sel::Wall(b)]);
+        v.keep_in_view(&mut ed, plan);
+        assert!(!v.temp_on() && v.hidden.is_empty());
+        assert_eq!(ed.model.view_hidden(plan).unwrap(), [("wall".to_string(), b)]);
+        assert!(ed.model.view_hidden(ViewKey::ThreeD).unwrap().is_empty());
+        let layer = crate::view_gfx_ui::layer(&ed, plan);
+        assert!(layer.hide.contains(&Sel::Wall(b)) && !layer.hide.contains(&Sel::Wall(a)));
+        assert!(!crate::view_gfx_ui::layer(&ed, ViewKey::ThreeD).hide.contains(&Sel::Wall(b)));
+        let drawn = Vis { gfx: layer, ..v.clone() };
+        let why = drawn.hidden_why(&ed, Sel::Wall(b), false);
+        assert_eq!(why, Some(("iso.apply", Some("mod.reveal"))), "the graphics window does not bring it back");
+        ed.undo();
+        assert!(ed.model.view_hidden(plan).unwrap().is_empty());
+        v.hide(&[Sel::Wall(a)]);
+        v.keep_in_view(&mut ed, plan);
+        v.show_all(&mut ed, plan);
+        assert!(ed.model.view_hidden(plan).unwrap().is_empty());
+    }
+
+    /// Two walls with a door each, the first wall hidden by `by`: "Apply to view" of a
+    /// temporary hide of the second stores that one, not the first wall's door.
+    fn apply_beside(by: impl Fn(&mut Vis, Sel)) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
+        let (a, b) = (ed.walls[0].id, ed.walls[1].id);
+        let door = ddc_model::OpeningSpec {
+            along: 1.0,
+            width: 0.9,
+            sill: 0.0,
+            height: 2.1,
+            kind: "door".into(),
+        };
+        let under = ed.model.add_opening(a, &door).unwrap();
+        let by_hand = ed.model.add_opening(b, &door).unwrap();
+        ed.reload().unwrap();
+        let mut v = Vis::default();
+        by(&mut v, Sel::Wall(a));
+        v.hide(&[Sel::Opening(by_hand)]);
+        v.apply(&ed);
+        assert!(!v.hidden.contains(&Sel::Opening(under)) && !v.hidden.contains(&Sel::Wall(a)));
+        assert!(v.hidden.contains(&Sel::Opening(by_hand)));
+    }
+
+    #[test]
+    fn apply_to_view_leaves_a_door_of_a_wall_the_phase_hides() {
+        apply_beside(|v, wall| {
+            v.phase.hide.insert(wall);
+        });
+    }
+
+    #[test]
+    fn apply_to_view_leaves_a_door_of_a_wall_a_graphics_filter_hides() {
+        apply_beside(|v, wall| {
+            Arc::make_mut(&mut v.gfx).hide.insert(wall);
+        });
+    }
+
+    #[test]
+    fn apply_to_view_leaves_a_door_of_a_wall_outside_the_view_range() {
+        apply_beside(|v, wall| {
+            let mut r = crate::range_layer::RangeLayer::default();
+            r.hide.insert(wall);
+            v.range = Some(Arc::new(r));
+        });
+    }
+
+    #[test]
+    fn a_temporary_hide_names_its_annotations() {
+        let mut v = Vis::default();
+        v.hide(&[Sel::Anno(4), Sel::Wall(1)]);
+        assert_eq!(v.hidden_annos().into_iter().collect::<Vec<_>>(), [4]);
+        v.reset();
+        assert!(v.hidden_annos().is_empty());
+    }
+
+    #[test]
+    fn a_stored_name_gives_back_its_element() {
+        for s in [
+            Sel::Wall(1),
+            Sel::Opening(2),
+            Sel::Curtain(3),
+            Sel::Panel(3, 4),
+            Sel::Slab(5),
+            Sel::Room(6),
+            Sel::Mep(7),
+            Sel::Comp(8),
+            Sel::Mass(9),
+            Sel::Anno(10),
+            Sel::Ext(crate::scene_ids::EXT_SOLID, 11),
+            Sel::Ext(crate::scene_ids::EXT_TOPO, 12),
+            Sel::Ext(crate::scene_ids::EXT_REBAR, 13),
+            Sel::Ext(crate::scene_ids::EXT_FREEFORM, 14),
+            Sel::Body(crate::editor::bodies::BodyKind::from_table("col").unwrap(), 15),
+        ] {
+            let (t, id) = row_of(s).unwrap();
+            assert_eq!(sel_of_row(&t, id), Some(s), "{t}");
+        }
+    }
+
+    #[test]
+    fn a_tag_goes_and_comes_back_with_its_element() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let w = ed.walls[0].id;
+        ed.model.tag_element(ed.level, ddc_model::TagHost::Wall(w), false).unwrap();
+        ed.reload().unwrap();
+        assert_eq!(ed.tags.len(), 1);
+        let mut v = Vis::default();
+        v.hide(&[Sel::Wall(w)]);
+        let st = v.stash(&mut ed);
+        assert!(ed.tags.is_empty(), "the tag of a hidden wall stays");
+        Vis::restore(&mut ed, st);
+        assert_eq!(ed.tags.len(), 1);
     }
 
     #[test]
@@ -666,5 +1187,30 @@ mod tests {
         v.hide_parts(&[], &[roof]);
         v.apply(&ed);
         assert!(!v.temp_on() && !v.part_visible(roof) && v.part_visible(col) && v.any());
+    }
+}
+
+#[cfg(test)]
+mod hidden_mark_tests {
+    use super::*;
+
+    #[test]
+    fn the_hidden_list_is_read_once_while_nothing_changes() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let view = ViewKey::Plan(ed.level);
+        ed.model.hide_in_view(view, &[("wall".to_string(), 1)]).unwrap();
+        ed.model.keep_reads();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        let mut vis = Vis::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let ran = ddc_model::perf::scoped(|| {
+            for _ in 0..3 {
+                let _ = ctx.run(Default::default(), |ctx| hidden_mark(ctx, rect, &mut ed, &mut vis, view));
+            }
+        });
+        let reads = ran.1.iter().find(|p| p.name == "model.view_hidden").map_or(0, |p| p.calls);
+        assert_eq!(reads, 1);
     }
 }

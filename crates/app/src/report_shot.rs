@@ -162,6 +162,29 @@ pub fn out_path(out: &Path, view: &str, s: Shot) -> PathBuf {
 
 thread_local! {
     static PAPER: Cell<Option<Color32>> = const { Cell::new(None) };
+    static CUT_OUT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// A picture with a see-through background is painted on this thread: no sky behind the model,
+/// and its light does not follow the papers it is painted on.
+pub(crate) fn cut_out() -> bool {
+    CUT_OUT.with(Cell::get)
+}
+
+/// Runs `f` with the 3D ground `paper`.
+pub(crate) fn on_paper<R>(paper: Color32, f: impl FnOnce() -> R) -> R {
+    PAPER.with(|p| p.set(Some(paper)));
+    let r = f();
+    PAPER.with(|p| p.set(None));
+    r
+}
+
+/// One picture with a see-through background out of two that `go` paints.
+pub(crate) fn cut<E>(mut go: impl FnMut(Color32) -> Result<Vec<u8>, E>) -> Result<Vec<u8>, E> {
+    CUT_OUT.with(|c| c.set(true));
+    let both = go(Color32::WHITE).and_then(|w| go(Color32::BLACK).map(|b| matte(&w, &b))); // design-lint: data (matte probe papers)
+    CUT_OUT.with(|c| c.set(false));
+    both
 }
 
 /// The 3D ground while a report image is painted on this thread: white unless `--bg` says else.
@@ -230,8 +253,9 @@ pub struct Look {
 }
 
 /// `--hide-cat` names to the categories of the 3D view (`wall door window curtain floor mep
-/// other`). The networks `pipe duct tray conduit` all fall in `mep`; `col beam roof comp room`
-/// in `other`, which holds everything the view has no finer category for.
+/// other`, with `roof stair structure`). The networks `pipe duct tray conduit` all fall in `mep`,
+/// `col beam` in `structure`, `comp room` in `other`. `other` by its own name takes roofs, stairs
+/// and structure along: scripts from before these had a category count on it.
 pub fn hide_cats(list: &str) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = vec![];
     for raw in list.split(',') {
@@ -241,19 +265,23 @@ pub fn hide_cats(list: &str) -> Result<Vec<String>, String> {
         }
         let c = c.strip_suffix('s').unwrap_or(&c).to_string();
         let cat = match c.as_str() {
-            "wall" | "door" | "window" | "curtain" | "mep" | "other" => c.as_str(),
+            "wall" | "door" | "window" | "curtain" | "roof" | "stair" | "structure" | "mep" | "other" => c.as_str(),
             "curtain_wall" => "curtain",
             "floor" | "slab" => "floor",
             "pipe" | "duct" | "tray" | "conduit" | "mep_run" => "mep",
-            "col" | "column" | "beam" | "roof" | "comp" | "component" | "room" => "other",
+            "col" | "column" | "beam" => "structure",
+            "comp" | "component" | "room" => "other",
             _ => {
                 return Err(format!(
-                    "--hide-cat {raw}: expected wall, door, window, curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp or other"
+                    "--hide-cat {raw}: expected wall, door, window, curtain, slab, pipe, duct, tray, conduit, mep, col, beam, structure, roof, stair, comp or other"
                 ))
             }
         };
-        if !out.iter().any(|o| o == cat) {
-            out.push(cat.to_string());
+        let along: &[&str] = if c == "other" { &crate::view3d::ONCE_OTHER } else { &[] };
+        for cat in std::iter::once(cat).chain(along.iter().copied()) {
+            if !out.iter().any(|o| o == cat) {
+                out.push(cat.to_string());
+            }
         }
     }
     if out.is_empty() {
@@ -885,8 +913,7 @@ fn paint_one(
                 _ => look.supersample,
             };
             let mut go = |paper: Color32| {
-                PAPER.with(|p| p.set(Some(paper)));
-                let r = capture_smooth(rs, app, big, smooth, &mut |app, r| {
+                let mut pose = |app: &mut EditorApp, r: egui::Rect| {
                     let aspect = r.width() / r.height().max(1.0);
                     // the saved eye turns about its own target; `--camera` still overrides it
                     if let (Some(cam), None) = (&saved, look.camera) {
@@ -895,15 +922,19 @@ fn paint_one(
                     } else if let Some(b) = app.scene.bounds {
                         app.view.camera = camera_for(look, &b, aspect, elevation, turn);
                     }
-                });
-                PAPER.with(|p| p.set(None));
-                grab(r)
+                };
+                grab(on_paper(paper, || capture_smooth(rs, app, big, smooth, &mut pose)))
             };
             let bg = look.bg.unwrap_or(Bg::White);
             if bg == Bg::Transparent {
-                let (white, black) = (go(Color32::WHITE)?, go(Color32::BLACK)?); // design-lint: data (matte probe papers)
-                let rgba = matte(&white.rgba, &black.rgba);
-                Ok(Timed { rgba, ..white })
+                let mut times = None;
+                let rgba = cut(|paper| {
+                    let t = go(paper)?;
+                    times.get_or_insert((t.first_ms, t.steady_ms));
+                    Ok::<_, String>(t.rgba)
+                })?;
+                let (first_ms, steady_ms) = times.unwrap_or_default();
+                Ok(Timed { rgba, first_ms, steady_ms })
             } else {
                 go(bg.paper())
             }
@@ -1145,7 +1176,8 @@ mod tests {
         assert_eq!(shots("Front"), &[Shot::View3d]);
         assert_eq!(shots("3d:Front"), &[Shot::View3d]);
         assert_eq!(hide_cats("pipe, Duct,ducts,walls").unwrap(), ["mep", "wall"]);
-        assert_eq!(hide_cats("slab,roof,column").unwrap(), ["floor", "other"]);
+        assert_eq!(hide_cats("slab,roof,column,stairs,comp").unwrap(), ["floor", "roof", "structure", "stair", "other"]);
+        assert_eq!(hide_cats("roof,other").unwrap(), ["roof", "other", "stair", "structure"]);
         assert!(hide_cats("pipe,teapot").unwrap_err().contains("--hide-cat teapot"));
         assert!(hide_cats(" , ").unwrap_err().contains("comma list"));
 

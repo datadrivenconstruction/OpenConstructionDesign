@@ -1,11 +1,19 @@
 {
- "sheets.print.prev": "Önceki sayfa (Page Up)",
- "sheets.print.next": "Sonraki sayfa (Page Down)",
+ "sheets.print.prev": "Önceki pafta (Page Up)",
+ "sheets.print.next": "Sonraki pafta (Page Down)",
  "sheets.print.fit": "Sayfaya sığdır (çift tıklama)",
  "sheets.print.no_sheets": "Önizlenecek pafta yok",
  "sheets.print.building": "Sayfa oluşturuluyor…",
  "sheets.print.stop_build": "Durdur",
  "sheets.print.build_stopped": "Sayfa oluşturma durduruldu",
  "sheets.print.retry": "Yeniden oluştur",
- "sheets.print.build_failed": "Önizleme oluşturulamadı"
+ "sheets.print.build_failed": "Önizleme oluşturulamadı",
+ "sheets.print.not_to_scale": "Ölçekli değil",
+ "sheets.print.fitted": "{paper} boyutuna %{pct} ile sığdırıldı: paftalarda yazılı ölçekler bu baskıda ölçülemez.",
+ "sheets.print.tiles": "%100 kalsın, birkaç sayfaya böl",
+ "sheets.print.tiled": "%100'de: {n} adet {paper} sayfa, {mm} mm bindirmeli.",
+ "sheets.print.own_paper": "Paftanın kâğıdına yazdır",
+ "sheets.print.ink": "Renkler",
+ "sheets.print.ink_grey": "Gri tonlama",
+ "sheets.print.ink_black": "Siyah beyaz"
 }

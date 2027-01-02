@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Acest argument nu este blocat pe un plan: nu este nimic de deblocat.",
+ "fe.ref.unresolved": "Poziția planului {name} nu este cunoscută: reparați mai întâi familia. Nu s-a modificat nimic.",
  "cmd.mgr.family_editor": "Editor de familii",
  "cmd.mgr.family_new": "Familie nouă",
  "cmd.mgr.family_flex": "Familie flexibilă",

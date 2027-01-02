@@ -5,6 +5,7 @@
 //! badges on walls (clicking a badge removes the constraint), conflict report in the status line.
 //! Each action is one model operation, undone with Ctrl+Z.
 
+use crate::fault::Said as _;
 use ddc_geom::{v2, V2};
 use ddc_model::{ConstraintKind, ConstraintRef, ConstraintSpec, Error, Model};
 
@@ -15,23 +16,85 @@ use crate::units::Units;
 /// Why an edit broke a constraint, in the user's words.
 pub fn conflict_why(e: &Error) -> String {
     match e {
-        Error::Conflict(m) => m.replace("edit breaks constraints", &crate::tr("modify_ops.con.breaks", &[])),
-        e => e.to_string(),
+        Error::Conflict(m) => match m.strip_prefix("edit breaks constraints") {
+            Some(rules) => crate::tr("modify_ops.con.breaks", &[]) + &rules_in_words(rules),
+            None => m.clone(),
+        },
+        e => e.in_words(),
     }
+}
+
+/// The broken rules as the panel names them: titles for codes, distances in the project's units.
+fn rules_in_words(rules: &str) -> String {
+    if let Some(text) = no_solution(rules) {
+        return format!(": {text}");
+    }
+    let named: Vec<String> =
+        rules.split(' ').map(|w| ConstraintKind::parse(w).map_or_else(|| w.to_string(), title)).collect();
+    let mut text = named.join(" ");
+    for (word, key) in [("wall", "history.kind.wall"), ("grid", "history.kind.grid"), ("level", "history.kind.level")] {
+        text = text.replace(&format!(" {word} #"), &format!(" {} #", crate::tr(key, &[])));
+    }
+    let mut parts = text.split("(off by ");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for p in parts {
+        // `1.0000 m) ...` or `1.0000 m, rule 7) ...`
+        // num-lint: the number the program wrote into this message
+        let off = p.split_once(')').and_then(|(d, rest)| Some((d.split_once(" m")?.0.parse::<f64>().ok()?, rest)));
+        match off {
+            Some((d, rest)) => {
+                let d = crate::unit_text::len(d, crate::ui_is_ru(), crate::units::active_units());
+                out += &format!("(Δ {d}){rest}");
+            }
+            None => out += &format!("(off by {p}"),
+        }
+    }
+    out
+}
+
+/// The two refusals that are sentences of the solver, not a list of broken rules.
+fn no_solution(rules: &str) -> Option<String> {
+    let named = |line: &str| {
+        let (kind, id) = line.trim().split_once(" #")?;
+        let key = if kind == "wall" { "history.kind.wall" } else { "history.kind.grid" };
+        Some(format!("{} #{id}", crate::tr(key, &[])))
+    };
+    let text = rules.trim_start_matches(':').trim();
+    if let Some(line) = text.strip_prefix("solving would collapse ") {
+        return Some(crate::tr("modify_ops.con.would_collapse", &[("line", &named(line)?)]));
+    }
+    let (rule, grid) = text.split_once(" needs a straight grid")?.0.split_once(" on ")?;
+    let rule = title(ConstraintKind::parse(rule)?);
+    Some(crate::tr("modify_ops.con.needs_straight", &[("rule", &rule), ("line", &named(grid)?)]))
 }
 
 /// Show a failed edit: a constraint conflict as a refusal, any other error as its text.
 pub fn show(ed: &mut crate::editor::Editor, e: &Error) {
     match crate::refusals::constraint_conflict(e) {
         Some(r) => ed.refuse(r),
-        None => ed.status = Some(left_out(&ed.model, e).unwrap_or_else(|| report(e))),
+        None => {
+            let text = pinned(ed, e).or_else(|| left_out(&ed.model, e));
+            ed.status = Some(text.unwrap_or_else(|| report(e)));
+        }
     }
+}
+
+/// Names the pinned element an edit would move or delete; None where the error does not tell it.
+pub(crate) fn pinned(ed: &Editor, e: &Error) -> Option<String> {
+    let text = e.to_string();
+    let (kind, id) = text.split_once("element is pinned: ")?.1.split_once(' ')?;
+    let id: i64 = id.trim().parse().ok()?;
+    let name = match crate::clip_tools::sel_of(kind, id)? {
+        Sel::Opening(id) => ed.opening_name(id),
+        s => format!("{} #{id}", crate::elem::panel_rule::kinds(ed, &[s])),
+    };
+    Some(format!("{} ({name})", crate::tr("clip.pinned", &[])))
 }
 
 /// Names the door or window an edit would leave outside its wall; None for any other error.
 pub(crate) fn left_out(m: &Model, e: &Error) -> Option<String> {
     let text = e.to_string();
-    let (head, _) = text.split_once(": outside wall bounds")?;
+    let head = text.split_once(": outside wall bounds").map(|x| x.0).or_else(|| text.strip_suffix(" would fall outside its wall"))?;
     let id: i64 = head.rsplit_once("opening ")?.1.parse().ok()?;
     let kind: String = m.sql().query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get(0)).ok()?;
     let name = match kind.as_str() {
@@ -45,12 +108,13 @@ pub(crate) fn left_out(m: &Model, e: &Error) -> Option<String> {
 pub fn report(e: &Error) -> String {
     match e {
         Error::Conflict(_) => crate::tr("modify_ops.con.refused", &[("why", &conflict_why(e))]),
+        Error::Modify(ddc_model::ModifyError::Line(..)) => crate::elem::mep::explain(e),
         e if e.to_string().contains("element is pinned") => crate::tr("clip.pinned", &[]),
         // already in the user's language; the generic «degenerate» text would hide the reason
         Error::Degenerate(m) if crate::grips::is_ring_refusal(m) => m.clone(),
         // the model names the opening by its row number, which nobody sees anywhere
         e if e.to_string().ends_with("would overlap another opening") => crate::tr("opening_grips.overlap", &[]),
-        e => e.to_string(),
+        e => crate::said(e),
     }
 }
 
@@ -714,9 +778,70 @@ mod tests {
         let e = m.set_wall_axis(a, (0.0, 0.0), (6.0, 0.0)).unwrap_err();
         let r = report(&e);
         assert!(
-            r.contains(&crate::tr("modify_ops.con.breaks", &[])) && r.contains("lock_len"),
+            r.contains(&crate::tr("modify_ops.con.breaks", &[])) && r.contains(&title(ConstraintKind::LockLength)),
             "{r}"
         );
+        assert!(!r.contains("lock_len") && !r.contains("off by"), "{r}");
+    }
+
+    /// The words of the model are read from a real refusal, so a change there is seen here.
+    #[test]
+    fn a_grid_that_became_an_arc_is_refused_in_the_users_words() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = LayerSpec { material: "c".into(), thickness: 0.2 };
+        let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+        let spec = WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let wall = m.add_wall(&spec).unwrap();
+        let axis = |bulge: f64| ddc_model::GridSpec {
+            name: Some("1".into()),
+            a: (0.0, 0.0),
+            b: (5.0, 0.0),
+            bulge,
+            base_level: None,
+            top_level: None,
+            bubble_start: true,
+            bubble_end: false,
+        };
+        let grid = m.add_grid(&axis(0.0)).unwrap();
+        m.add_constraint(&ConstraintSpec { kind: ConstraintKind::AlignGrid, walls: vec![wall, grid], value: None }).unwrap();
+        let shown = conflict_why(&m.update_grid(grid, &axis(0.2)).unwrap_err());
+        let line = format!("{} #{grid}", crate::tr("history.kind.grid", &[]));
+        let rule = title(ConstraintKind::AlignGrid);
+        let why = crate::tr("modify_ops.con.needs_straight", &[("rule", &rule), ("line", &line)]);
+        assert_eq!(shown, format!("{}: {why}", crate::tr("modify_ops.con.breaks", &[])));
+    }
+
+    #[test]
+    fn a_solution_without_length_is_refused_in_the_users_words() {
+        for (word, key) in [("wall", "history.kind.wall"), ("grid", "history.kind.grid")] {
+            let raw = format!("edit breaks constraints: solving would collapse {word} #5");
+            let line = format!("{} #5", crate::tr(key, &[]));
+            let why = crate::tr("modify_ops.con.would_collapse", &[("line", &line)]);
+            let shown = conflict_why(&Error::Conflict(raw));
+            assert_eq!(shown, format!("{}: {why}", crate::tr("modify_ops.con.breaks", &[])));
+            assert!(!shown.contains("solving"), "{shown}");
+        }
+    }
+
+    #[test]
+    fn a_refused_edit_names_the_locks_as_the_panel_does() {
+        let raw = "edit breaks constraints: lock_dist #3 #5 (off by 1.0000 m); align_grid #3 grid #8 (off by 0.2500 m); \
+                   level_gap level #1 level #2 (off by 0.5000 m, rule 7)";
+        let shown = conflict_why(&Error::Conflict(raw.into()));
+        let len = |m: f64| crate::unit_text::len(m, crate::ui_is_ru(), crate::units::active_units());
+        let (grid, level) = (crate::tr("history.kind.grid", &[]), crate::tr("history.kind.level", &[]));
+        let want = format!(
+            "{}: {} #3 #5 (Δ {}); {} #3 {grid} #8 (Δ {}); {} {level} #1 {level} #2 (Δ {})",
+            crate::tr("modify_ops.con.breaks", &[]),
+            title(ConstraintKind::LockDist),
+            len(1.0),
+            title(ConstraintKind::AlignGrid),
+            len(0.25),
+            title(ConstraintKind::LevelGap),
+            len(0.5),
+        );
+        assert_eq!(shown, want);
     }
 
     const ALL: [ConstraintKind; 10] = [
@@ -890,7 +1015,7 @@ mod tests {
             switch_marks(&mut ed, on);
             ed.selection.clear();
             hover(&mut ed, Some(a), Some(mid));
-            crate::pick_rules::click(&mut ed, &Default::default(), mid);
+            crate::pick_rules::click(&mut ed, &Default::default(), mid, true);
             assert_eq!(ed.selection, vec![Sel::Wall(a)], "switch {on}");
             assert_eq!(ed.model.constraints().unwrap().len(), 1, "switch {on}");
         }

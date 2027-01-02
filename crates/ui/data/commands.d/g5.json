@@ -133,6 +133,20 @@
   "priority": 8
  },
  {
+  "id": "site.survey_point",
+  "icon": "survey-point",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "arch",
+  "surfaces": [
+   "R",
+   "M"
+  ],
+  "stage": "M2",
+  "group": "site",
+  "priority": 8
+ },
+ {
   "id": "site.properties",
   "icon": "site",
   "mnemonic": null,

@@ -1,5 +1,5 @@
 {
- "cmd.keys.undo_import": "Annuler le dernier import de raccourcis",
+ "cmd.keys.undo_import": "Annuler l’import de raccourcis",
  "keys_import.title": "Import de « {file} » : {new} nouveaux, {changed} modifiés, {conflicts} conflits",
  "keys_import.none": "Ce fichier ne modifie aucun de vos raccourcis.",
  "keys_import.new_head": "Nouveaux raccourcis",

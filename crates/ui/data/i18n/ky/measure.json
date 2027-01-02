@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Чекиттер чынжыры",
  "measure.orphan": "Шилтеме жоголду",
  "measure.not_planar": "Беттер параллель эмес",
- "measure.unsupported": "Муну өлчөөгө болбойт",
+ "measure.unsupported": "Муну өлчөөгө болбойт. Башка элементти тандаңыз.",
  "cmd.ann.measure_distance": "Аралыкты өлчөө",
  "cmd.ann.measure_gap": "Беттер ортосундагы боштукту өлчөө",
  "cmd.ann.measure_angle": "Бурчту өлчөө",

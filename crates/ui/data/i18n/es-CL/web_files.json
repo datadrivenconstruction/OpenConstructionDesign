@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} está en su carpeta de descargas. Guárdelo: este archivo es su proyecto.",
+ "web_files.saved": "{name} se ha entregado al navegador para su descarga. Guarde el archivo: es su proyecto.",
  "web_files.opened": "Abierto: {name}",
  "web_files.read_failed": "No se pudo leer {name}: {why}",
  "web_files.too_big": "{name} ocupa {size} MB y el navegador admite {max} MB como máximo. Ábralo en el programa de escritorio.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Se escribe un archivo IFC nuevo a partir del proyecto. Lo que contiene el original y este proyecto no, no estará en él.",
  "web_files.original.missing": "La página no tiene a mano el original {name}. Elíjalo y sus cambios se escribirán en él.",
  "web_files.original.other": "{name} no es el archivo del que se abrió este proyecto, o ha cambiado desde entonces.",
- "web_files.original.cannot": "Estos cambios no se pueden escribir en {name}."
+ "web_files.original.cannot": "Estos cambios no se pueden escribir en {name}. Guárdelos como un archivo nuevo.",
+ "web_files.only_desktop": "En el programa de escritorio. Haga clic para descargarlo.",
+ "web_files.only_desktop_ribbon": "En el programa de escritorio."
 }

@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use super::loads;
 use super::props::Units;
 use super::{Plan, Rd};
-use crate::ifc::foreign::{ser, Unit, CLASSES};
+use crate::ifc::foreign::{ser, Unit, ASSEMBLY, ASSEMBLY_TYPE, CLASSES};
 use crate::ifc::loads_common::ACTIONS;
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::step::is_global_id;
@@ -30,13 +30,29 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan, warnings:
     let mut known: HashSet<&str> = pl.elems.iter().map(|e| e.guid.as_str()).collect();
     known.extend([pl.project_guid.as_str(), pl.site_guid.as_str(), pl.building_guid.as_str()]);
     known.extend(pl.meps.iter().map(|m| m.system_guid.as_str()));
+    known.extend(pl.mep_ports.iter().filter(|p| p.kind.is_some()).map(|p| p.system_guid.as_str()));
     known.extend(pl.loads.done.iter().map(String::as_str));
-    let mine: BTreeMap<u32, String> = f
+    let mut mine: BTreeMap<u32, String> = f
         .iter()
         .filter(|(_, c)| CLASSES.contains(c) || structural(c))
         .filter_map(|(id, _)| guid(id).map(|g| (id, g)))
         .filter(|(_, g)| !known.contains(g.as_str()))
         .collect();
+    // the export builds an assembly with parts anew; kept as well it would stand there twice
+    let of = |class: &str, i: usize| -> Vec<(u32, u32)> {
+        let rels = f.iter().filter(|(_, c)| *c == class);
+        rels.filter_map(|(id, _)| Some((id, f.args(id).get(i)?.as_ref()?))).collect()
+    };
+    if mine.keys().any(|id| matches!(f.type_of(*id), Some(ASSEMBLY | ASSEMBLY_TYPE))) {
+        let whole: HashSet<u32> = of("IFCRELAGGREGATES", 4).into_iter().map(|(_, parent)| parent).collect();
+        mine.retain(|id, _| f.type_of(*id) != Some(ASSEMBLY) || !whole.contains(id));
+        let used: HashSet<u32> = of("IFCRELDEFINESBYTYPE", 5)
+            .into_iter()
+            .filter(|(rel, _)| refs_of(f.args(*rel).get(4)).iter().any(|i| mine.contains_key(i)))
+            .map(|(_, ty)| ty)
+            .collect();
+        mine.retain(|id, _| f.type_of(*id) != Some(ASSEMBLY_TYPE) || used.contains(id));
+    }
 
     let mut out = vec![];
     let mut shapes = 0usize;

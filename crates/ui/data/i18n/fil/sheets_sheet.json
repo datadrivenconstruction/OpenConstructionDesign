@@ -7,5 +7,15 @@
  "sheets.dup.none": "Magbukas ng sheet para madoble ito",
  "sheets.dup.copy": "kopya",
  "cmd.view.sheet_duplicate.short": "Doblehin kasama ang mga view",
- "cmd.view.sheet_duplicate_title.short": "Doblehin ang title block"
+ "cmd.view.sheet_duplicate_title.short": "Doblehin ang title block",
+ "sheets.move.to": "Ilipat sa sheet",
+ "sheets.move.done": "Nailipat sa sheet {number}",
+ "sheets.overlap": "Sheet {number}: walang bakanteng puwang, pumapatong ito sa naroon",
+ "sheets.split.sheets": "Ilipat sa mga bagong sheet",
+ "sheets.rev.also": "Iba pang sheet na may rebisyong ito na papalitan din ang pangalan: {n}",
+ "sheets.rev.renamed": "Pinalitan ang pangalan ng rebisyon sa {n} sheet. I-undo kung naipadala na ito.",
+ "sheets.rev.left": "Hindi binago, may mas bagong rebisyon doon: {sheets}.",
+ "sheets.rev.shared": "Nananatili ang marka ng ulap sa view na kasama ang {sheets}: may sarili itong rebisyon sa markang iyon.",
+ "sheets.print.markups": "Mga bukas na markup",
+ "sheets.print.levels_missing": "Walang sheet na may plano ng: {levels}"
 }

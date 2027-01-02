@@ -185,5 +185,7 @@
  "sch.group_fold": "Tiivistä ryhmä",
  "sch.group_unfold": "Laajenna ryhmä",
  "sch.partial_tip": "Osasumma: vain {n}/{m} rivillä on arvo. Ei arvoa: {rows}",
- "sch.partial_total": "{total} ({n}/{m})"
+ "sch.partial_total": "{total} ({n}/{m})",
+ "sch.f.empty_zero": "Laskettu nollaksi, arvo puuttuu: {cols}",
+ "sch.f.empty_note": "Soluja, joissa tyhjä arvo on laskettu nollaksi: {n}"
 }

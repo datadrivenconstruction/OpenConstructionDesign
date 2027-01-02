@@ -27,6 +27,5 @@ ignore = [
     { id = "RUSTSEC-2026-0371", reason = "zbus_names: Linux only, accessibility bus via zbus <- accesskit_unix (egui); no fixed zbus release" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant: Linux only, same zbus/accesskit_unix chain; no fixed release" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: Linux only, same zbus/accesskit_unix chain; no fixed release" },
-    { id = "RUSTSEC-2026-0724", reason = "zbus: Linux only, accessibility bus and file dialogs via accesskit_unix and ashpd; a local program can cut the app off from D-Bus, no data access; fixed only in zbus 6.9.0, all dependents require 5.x; review by 2027-01-31 or on the next egui bump" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser: also pulled by egui (ab_glyph/owned_ttf_parser), so dropping our direct use would not clear it; our use reads font files (bundled/system) for PDF metrics only, not project data; skrifa port deferred; no fixed release" },
 ]

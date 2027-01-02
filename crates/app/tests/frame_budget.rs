@@ -26,6 +26,13 @@ fn isolate() {
     update::set_freq(Freq::Never);
 }
 
+/// The app keeps the point cloud list for the whole process: another test's app would make an idle
+/// frame here read again, so the tests of this file run one at a time.
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// A k x k grid of rooms: 2 * k * (k + 1) walls.
 fn seeded(k: usize) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -80,6 +87,7 @@ fn idle(what: &str, n: u64) {
 }
 
 fn run(k: usize) {
+    let _alone = alone();
     isolate();
     let ru = ddc_app::ui_is_ru();
     let mut ed = seeded(k);
@@ -132,6 +140,7 @@ fn run(k: usize) {
 /// parameter value is locked: both are read once, then idle frames run nothing.
 #[test]
 fn idle_frames_with_ai_options_and_locked_params() {
+    let _alone = alone();
     isolate();
     let ru = ddc_app::ui_is_ru();
     let mut ed = seeded(3);

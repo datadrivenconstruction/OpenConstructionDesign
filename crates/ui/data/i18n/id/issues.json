@@ -53,7 +53,7 @@
  "issues.issue.created": "Isu dibuat: {title}",
  "issues.issue.open": "Buka",
  "issues.issue.exists": "Ini sudah diarsipkan sebagai isu #{id}.",
- "issues.issue.elems_gone": "Tidak ada elemen tertaut di model ini.",
+ "issues.issue.elems_gone": "Tidak ada elemen tertaut di model ini. Pastikan ini proyek yang benar.",
  "issues.bcf.import_title": "Impor BCF",
  "issues.bcf.export_title": "Ekspor BCF",
  "issues.bcf.imported": "Diimpor {n} isu ({created} baru, {updated} diperbarui). Elemen cocok: {matched}, tidak ditemukan: {unmatched}.",

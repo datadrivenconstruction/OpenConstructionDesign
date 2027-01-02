@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Vægte fra denne fil blev læst i den forkerte enhed af en tidligere version og skrives ikke: importér filen igen",
  "ifc_patch.reason.no_export": "Dette nye element har ingen repræsentation i IFC. Gem projektet for at beholde det",
  "ifc_patch.reason.new_kind": "Dette nye element er ikke skrevet i kildefilen. Gem projektet for at beholde det, eller eksportér projektet til en ny IFC-fil",
+ "ifc_patch.reason.circuits": "Elektriske kredse i denne tavle er ændret eller slettet, og kildefilen har stadig de gamle. Gem projektet for at beholde ændringen, eller eksportér projektet til en ny IFC-fil",
+ "ifc_patch.reason.zone": "Zonen for dette rum er ændret, og kildefilen indeholder ikke ændringen. Gem projektet for at beholde ændringen, eller eksportér projektet til en ny IFC-fil",
  "ifc_patch.reason.openings": "Åbninger eller ovenlys i dette element er ændret eller slettet, og kildefilen har stadig de gamle. Gem projektet for at beholde ændringen, eller eksportér projektet til en ny IFC-fil",
  "ifc_patch.reason.link": "Elementet er i filen, men et link til dets materiale eller type skrives ikke; det vises som ikke skrevet",
  "ifc_patch.drop": "Fjern",

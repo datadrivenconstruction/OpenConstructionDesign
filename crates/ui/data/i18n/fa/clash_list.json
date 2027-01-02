@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "{fixed} از {found} تقاطع در یک مرحله اصلاح شد",
  "clash_list.fix_all_hint": "اصلاح انتخابی برای همه تقاطع‌های همان سامانه از همان نوع عنصر؛ ابتدا تعداد را می‌بینید و یک واگرد همه را برمی‌گرداند",
  "clash_list.fix_all_none": "در این گروه چیزی برای اصلاح نیست",
- "clash_list.fix_all_preview": "{fixable} از {found} تقاطع قابل اصلاح است، {skipped} می‌ماند"
+ "clash_list.fix_all_preview": "{fixable} از {found} تقاطع قابل اصلاح است، {skipped} می‌ماند",
+  "clash_list.show_way": "نمایش مسیر دور زدن",
+  "clash_list.way_shown": "مسیر دور زدن رسم شد؛ هنوز چیزی تغییر نکرده است."
 }

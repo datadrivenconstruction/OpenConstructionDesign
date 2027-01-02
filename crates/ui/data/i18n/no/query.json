@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "feltet \"{key}\" kan ikke endres på de valgte elementene",
+ "query.err.cannot_change": "feltet \"{key}\" kan ikke endres på de valgte elementene. Velg et annet felt.",
  "query.err.div0": "divisjon med null",
  "query.err.empty_cond": "tom betingelse",
  "query.err.expect_assign": "forventet \"felt=verdi\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# rom",
   "other": "# rom"
- }
+ },
+ "query.err.no_material": "Ingen materialer heter «{name}»: det er omdøpt eller slettet."
 }

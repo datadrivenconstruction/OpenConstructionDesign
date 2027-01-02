@@ -10,7 +10,8 @@
     ],
     "stage": "M3",
     "group": "edit3d",
-    "priority": 3
+    "priority": 3,
+    "keeps_tie": true
   },
   {
     "id": "e3d.box",

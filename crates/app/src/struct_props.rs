@@ -4,6 +4,7 @@
 //! release/focus loss (choices commit immediately) as a single model operation (`Editor::run_op`).
 //! Also hosts plan highlighting of the selection and beam-system layout rules for the options.
 
+use crate::fault::Said as _;
 use crate::editor::structx::of_sel;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit;
@@ -388,7 +389,8 @@ fn qty_rows(cat: &Catalog, q: &ddc_model::StructQty, u: Units) -> Vec<(&'static 
     rows.push(("sp.volume", vol(q.volume, ru, u)));
     rows.push(("sp.area", area(q.area, ru, u)));
     if let Some(w) = q.weight {
-        rows.push(("sp.weight", format!("{}\u{a0}{}", fmt_num_lang(w, 0, cat.lang), cat.t("sp.kg"))));
+        let about = if q.guessed { "\u{2248}\u{a0}" } else { "" };
+        rows.push(("sp.weight", format!("{about}{}\u{a0}{}", fmt_num_lang(w, 0, cat.lang), cat.t("sp.kg"))));
     }
     rows
 }
@@ -435,6 +437,9 @@ fn rows(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, kind: &'static str, i
             for (k, v) in weight {
                 ui_kit::kv_num(ui, &cat.t(k), v.clone());
             }
+            if q.guessed {
+                crate::shell::panels::density_note(ui);
+            }
         }
         // the length of a separator is an editable row of the element panel
         if head || kind != "room_sep" {
@@ -452,7 +457,7 @@ fn rows(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, kind: &'static str, i
             crate::tools::CoreEdit::Name(n) => rename_datum(m, kind, id, n),
         })));
         if let Err(e) = r {
-            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model"), e = e.in_words()));
         }
     }
     if commit && cur != init {
@@ -461,7 +466,7 @@ fn rows(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, kind: &'static str, i
             apply(m, kind, id, &vals)
         })));
         if let Err(e) = r {
-            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model"), e = e.in_words()));
         }
     }
     ui_kit::hint(ui, cat.t("sp.hint"));
@@ -509,6 +514,7 @@ mod tests {
             area: 0.0,
             material: String::new(),
             weight: Some(12345.0),
+            guessed: false,
         };
         let m = Units::Metric;
         for (lang, len, kg, v) in [
@@ -524,10 +530,13 @@ mod tests {
             assert!(rows[3].1.starts_with('0') && !rows[3].1.contains('-'), "{:?}", rows[3].1);
             assert!(rows[4].1.starts_with(kg), "{lang:?} {:?}", rows[4].1);
         }
-        let bare = ddc_model::StructQty { length: 0.0, weight: None, ..q };
+        let bare = ddc_model::StructQty { length: 0.0, weight: None, ..q.clone() };
         let rows = qty_rows(&Catalog::new(ddc_ui::Lang::En), &bare, m);
         let keys: Vec<_> = rows.iter().map(|r| r.0).collect();
         assert_eq!(keys, ["sp.parts", "sp.volume", "sp.area"]);
+        let guess = ddc_model::StructQty { guessed: true, ..q };
+        let rows = qty_rows(&Catalog::new(ddc_ui::Lang::En), &guess, m);
+        assert_eq!(rows[4].1, "\u{2248}\u{a0}12,345\u{a0}kg");
     }
 
     #[test]

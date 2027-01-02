@@ -171,6 +171,7 @@ fn every_elem() -> Vec<NewElem> {
             dn: 50,
             points: vec![(0.0, 0.0, 2.5), (3.0, 0.0, 2.5)],
             section: None,
+            insulation: 0.0,
         },
         NewElem::Curtain {
             level: 1,

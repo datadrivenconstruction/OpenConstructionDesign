@@ -57,7 +57,7 @@
  "rebar.host.wall": "Muro",
  "rebar.host.slab": "Solaio",
  "rebar.host.footing": "Fondazione",
- "rebar.host.raft": "Platea",
+ "rebar.host.raft": "Platea di fondazione",
  "rebar.host.strip_footing": "Trave di fondazione",
  "rebar.host.pile": "Palo",
  "rebar.host.brace": "Controvento",

@@ -772,7 +772,7 @@ fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pat
         for (i, s) in st.pat.segs.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 let mut sel = SegKind::ALL.iter().position(|k| *k == s.kind).unwrap_or(0);
-                if widgets::dropdown(ui, th, (cx.gen, "seg", i), &mut sel, &kind_refs, Some(96.0)).changed() {
+                if ddc_ui::widgets::field::in_row_named(&t("fe.col.kind"), || widgets::dropdown(ui, th, (cx.gen, "seg", i), &mut sel, &kind_refs, Some(96.0))).changed() {
                     s.kind = SegKind::ALL[sel];
                 }
                 if s.kind.has_len() {

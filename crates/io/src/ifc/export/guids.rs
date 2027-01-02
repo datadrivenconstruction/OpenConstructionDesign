@@ -10,7 +10,7 @@ use ddc_model::Model;
 use super::super::step::{compress_guid, hash128, is_global_id};
 
 /// Tables an exported entity can be linked to in `ext_ref`.
-const TABLES: [&str; 27] = [
+const TABLES: [&str; 29] = [
     "wall",
     "slab",
     "comp",
@@ -36,8 +36,10 @@ const TABLES: [&str; 27] = [
     "ramp",
     "mep_system",
     "zone",
+    "solid",
     "iso_footing",
     "strip_footing",
+    "brace",
 ];
 
 /// `ext_ref.kind` (table) of an exported entity kind; None — never imported 1:1.
@@ -71,6 +73,24 @@ pub(super) fn ext_kind(kind: &str) -> Option<&'static str> {
         "strip_footing" => "strip_footing",
         _ => return None,
     })
+}
+
+/// Row of an entity whose element is read back 1:1 but keyed apart from `ext_kind`: a solid, and
+/// the part `g6/<kind>/<row>/<part>` of a structural element.
+fn kept_row(kind: &str, id: i64) -> Option<(&'static str, i64)> {
+    if kind == "solid" {
+        return Some(("solid", id));
+    }
+    let mut it = kind.strip_prefix("g6/")?.split('/');
+    let table = match it.next()? {
+        "footing" => "iso_footing",
+        "strip_footing" => "strip_footing",
+        "brace" => "brace",
+        _ => return None,
+    };
+    let row = it.next()?.parse().ok()?;
+    it.next()?.parse::<i64>().ok()?;
+    it.next().is_none().then_some((table, row))
 }
 
 /// IFC GlobalId from a native-rvt unique id: `<8-4-4-4-12 guid>-<8 hex element id>` maps to the
@@ -137,7 +157,7 @@ pub(crate) fn own_unlinked<'a>(model: &Model, elems: impl Iterator<Item = (&'a s
         };
         let mut st = sql
             .prepare(&format!(
-                "SELECT id FROM \"{table}\" WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{table}')"
+                "SELECT id FROM \"{table}\" WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{table}') ORDER BY id"
             ))
             .map_err(e)?;
         let rows: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
@@ -467,9 +487,9 @@ impl Guids {
             };
             // a row under an id a deleted element had: never the deleted element's id
             let gen = (!self.gens.is_empty())
-                .then(|| row_table(kind))
+                .then(|| row_table(kind).map(|t| (t, id)).or_else(|| kept_row(kind, id)))
                 .flatten()
-                .and_then(|t| self.gens.get(&(t.to_string(), id)));
+                .and_then(|(t, row)| self.gens.get(&(t.to_string(), row)));
             if let Some((g, _)) = gen {
                 key.push_str(&format!("~g{g}"));
             }
@@ -575,7 +595,10 @@ impl Guids {
         if let Some(g) = self.done.get(&key) {
             return format!("'{}'", g.as_str());
         }
-        let own = ext_kind(kind).map(|k| (k, id));
+        // of an element written in several parts the first one keeps its id
+        let own = ext_kind(kind).map(|k| (k, id)).or_else(|| {
+            kept_row(kind, id).filter(|k| self.ext.get(k).is_some_and(|(_, g)| !self.taken(g)))
+        });
         let mut want = None;
         let mut lost: Option<(String, (&'static str, i64))> = None;
         for k in via.iter().chain(own.iter().filter(|_| via.is_empty())) {
@@ -643,9 +666,23 @@ mod tests {
         assert!(linked.contains(&"mass") && linked.contains(&"wall"), "{linked:?}");
         let done = named(commit, "lk.done(\"");
         assert!(done.contains(&"stair"), "{done:?}");
+        // or its elements get a new GlobalId with every export
+        let unkept: Vec<&&str> = linked.iter().chain(&done).filter(|k| !TABLES.contains(k)).collect();
+        assert!(unkept.is_empty(), "not in TABLES: {unkept:?}");
         let mut missing: Vec<&str> = TABLES.into_iter().chain(linked).chain(done).collect();
         missing.retain(|k| !ddc_model::link_kind_watched(k));
         assert!(missing.is_empty(), "in neither phases::TRACKED nor gid_gen::UNTRACKED: {missing:?}");
+    }
+
+    #[test]
+    fn a_part_of_a_structural_element_names_its_row() {
+        assert_eq!(kept_row("solid", 7), Some(("solid", 7)));
+        assert_eq!(kept_row("g6/footing/7/0", 0), Some(("iso_footing", 7)));
+        assert_eq!(kept_row("g6/strip_footing/8/2", 0), Some(("strip_footing", 8)));
+        assert_eq!(kept_row("g6/brace/9/0", 0), Some(("brace", 9)));
+        for other in ["wall", "g6/raft/7/0", "g6/footing/7", "g6/qto/g6/footing/7/0", "g6/agg/brace/7", "g6/strip_footing_spline/7"] {
+            assert_eq!(kept_row(other, 7), None, "{other}");
+        }
     }
 
     fn imported() -> Model {

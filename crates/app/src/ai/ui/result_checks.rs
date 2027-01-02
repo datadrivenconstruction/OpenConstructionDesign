@@ -3,6 +3,7 @@
 //! The Checks tab of an applied result: what the model's rules find on its elements now and did
 //! not find, or found less badly, just before it. The earlier state comes from a trial run.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use super::checks::{element_list, message, tone_of};
 use super::kit::{self, space, Button, Tone};
@@ -297,7 +298,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
             let Some(h) = st.hits.get(i) else { return };
             let (level, text) = match crate::ai::fix::fix_now(&mut app.ed, &h.f) {
                 Ok(()) => (Level::Success, crate::tr("ai_result.checks.fixed", &[])),
-                Err(e) => (Level::Warning, crate::tr("ai_result.checks.not_fixed", &[("e", &e.to_string())])),
+                Err(e) => (Level::Warning, crate::tr("ai_result.checks.not_fixed", &[("e", &e.in_words())])),
             };
             app.sh.toasts.push(level, text, None);
         }

@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "พาธของไฟล์",
- "dlg.imp.unsupported": "ไม่สามารถนำเข้าไฟล์ .{ext} ได้",
+ "dlg.imp.unsupported": "ไม่สามารถนำเข้าไฟล์ .{ext} ได้ รองรับ: {list} บันทึกไฟล์เป็นรูปแบบใดรูปแบบหนึ่ง",
  "dlg.imp.module_missing": "หากต้องการเปิดไฟล์ {label} ให้ติดตั้งโมดูล",
  "dlg.imp.module_untrusted": "ติดตั้งโมดูล {label} แล้ว แต่ยังไม่ยืนยันลายเซ็น",
  "dlg.imp.ready": "พร้อม",

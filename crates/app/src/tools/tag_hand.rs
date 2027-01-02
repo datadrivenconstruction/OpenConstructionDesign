@@ -5,6 +5,7 @@
 //! Shift adds to the selection and the selected tags move together. Reset, align and delete work
 //! on the selection, each as one undo step. Placement made here is kept by a rebuilt drawing set.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit::Tokens;
@@ -60,7 +61,7 @@ fn run(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<usize, ddc_m
         seen.store(f(m)?, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     }));
-    ed.run_op(op).map_err(|e| crate::tr("dims.err", &[("e", &e.to_string())]))?;
+    ed.run_op(op).map_err(|e| crate::tr("dims.err", &[("e", &e.in_words())]))?;
     Ok(n.load(std::sync::atomic::Ordering::Relaxed) > 0)
 }
 
@@ -102,12 +103,7 @@ impl TagSel {
     /// The tag under `p` (pick margin `r`, m).
     pub fn hit(&self, ed: &Editor, p: V2, r: f64) -> Option<Tag> {
         let k = if self.scale > 0.0 { self.scale / 100.0 } else { 1.0 };
-        let near = |t: &Tag| {
-            let (w, h) = ddc_model::tag_size(t.cat, &t.text);
-            // an upright or turned tag stands on its side
-            let (w, h) = if t.angle.abs() > std::f64::consts::FRAC_PI_4 { (h, w) } else { (w, h) };
-            (p.x - t.head.0).abs() <= w * k / 2.0 + r * 0.5 && (p.y - t.head.1).abs() <= h * k / 2.0 + r * 0.5
-        };
+        let near = |t: &Tag| super::tags::on_head(t, k, p, r * 0.5);
         if let Some(own) = &self.own {
             return own.iter().find(|t| near(t)).cloned();
         }
@@ -206,7 +202,7 @@ impl TagSel {
                     .model
                     .sql()
                     .query_row("SELECT px, py FROM room WHERE id=?1", [room], |r| Ok((r.get(0)?, r.get(1)?)))
-                    .map_err(|e| crate::tr("dims.err", &[("e", &e.to_string())]))?;
+                    .map_err(|e| crate::tr("dims.err", &[("e", &e.in_words())]))?;
                 let off = (centre.x + d.x - px, centre.y + d.y - py);
                 let spec = ddc_model::TagSpec {
                     level: self.level.unwrap_or(ed.level),
@@ -288,8 +284,14 @@ pub fn draw_selected(p: &egui::Painter, ed: &Editor, s: &TagSel, to_s: &dyn Fn(V
             Some(TagDrag::Elbow(i, _, to)) if i == tag.id => elbow = Some(to),
             _ => {}
         }
-        let r = egui::Rect::from_two_pos(to_s(head - v2(w / 2.0, h / 2.0)), to_s(head + v2(w / 2.0, h / 2.0))).expand(2.0);
-        p.rect_stroke(r, 2.0, Stroke::new(1.5, col), egui::StrokeKind::Outside);
+        if tag.angle.abs() > 1e-6 {
+            // the frame turns with the text
+            let ring = ddc_geom::turned_box::corners(head, w / 2.0, h / 2.0, tag.angle).map(to_s);
+            p.add(egui::Shape::closed_line(ring.to_vec(), Stroke::new(1.5, col)));
+        } else {
+            let r = egui::Rect::from_two_pos(to_s(head - v2(w / 2.0, h / 2.0)), to_s(head + v2(w / 2.0, h / 2.0))).expand(2.0);
+            p.rect_stroke(r, 2.0, Stroke::new(1.5, col), egui::StrokeKind::Outside);
+        }
         if let Some(g) = elbow {
             let c = to_s(g);
             p.circle_filled(c, 4.0, t.paper);
@@ -310,6 +312,7 @@ enum Act {
     DimText,
     DimAdd,
     DimRemove,
+    DimEqual,
     DimDelete,
 }
 
@@ -343,7 +346,7 @@ pub(crate) fn key_anchor(ed: &Editor, tags: &TagSel, dims: &super::dims::DimSel)
     if let Some(t) = tags.ids.iter().find_map(|i| tags.tag(ed, *i)) {
         return Some(v2(t.head.0, t.head.1));
     }
-    super::dims::label_of(&dims.current(ed)?.geom)
+    super::dims::label_at(ed, dims)
 }
 
 /// Right-click menu of the selected tags or dimension; `open` is the pointer (screen, model)
@@ -362,6 +365,7 @@ pub fn menu(
     let mut act = None;
     let sel: Vec<Tag> = tags.ids.iter().filter_map(|i| tags.tag(ed, *i)).collect();
     let dim = dims.current(ed);
+    let steps = dims.stepped_walls(ed);
     let area = egui::Area::new(egui::Id::new("annot.menu"))
         .order(egui::Order::Foreground)
         .fixed_pos(pos)
@@ -411,6 +415,9 @@ pub fn menu(
                     row(ui, "annot.menu.dim_text_reset", "annot.menu.no_text_shift", shifted, MenuTone::Normal, Act::DimText);
                     row(ui, "annot.menu.dim_point_add", "annot.menu.no_linear", linear, MenuTone::Normal, Act::DimAdd);
                     row(ui, "annot.menu.dim_point_del", "annot.menu.no_linear", linear, MenuTone::Normal, Act::DimRemove);
+                    let on = steps.as_deref().is_some_and(|w| super::dims::DimSel::steps_rule(ed, w).is_some());
+                    let key = if on { "annot.menu.dim_equal_off" } else { "modify_ops.con.equal" };
+                    row(ui, key, "annot.menu.no_equal", steps.is_some(), MenuTone::Normal, Act::DimEqual);
                     row(ui, "annot.menu.dim_delete", "", true, MenuTone::Danger, Act::DimDelete);
                 }
             });
@@ -434,6 +441,7 @@ pub fn menu(
         Some(Act::DimText) => dims.reset_text(ed),
         Some(Act::DimAdd) => dims.add_point(ed, at, r),
         Some(Act::DimRemove) => dims.remove_point(ed, at),
+        Some(Act::DimEqual) => dims.equal_steps(ed),
         Some(Act::DimDelete) => dims.delete(ed),
         None => return,
     };

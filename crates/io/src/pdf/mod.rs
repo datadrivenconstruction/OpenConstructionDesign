@@ -7,12 +7,16 @@ mod bitmap;
 mod book;
 mod embedded;
 mod font;
+mod ink;
 pub mod import;
 mod rtl;
 mod shape;
+mod tile;
 mod writer;
 
 pub use bitmap::picture;
+pub use ink::Ink;
+pub use tile::{tile_origins, tiles, TILE_OVERLAP_MM};
 pub use book::{PdfBook, Place, PRODUCER};
 pub(crate) use embedded::SCRIPTS;
 pub(crate) use rtl::{first_strong_is_rtl, in_rtl};
@@ -92,6 +96,19 @@ pub enum Item {
         image: std::sync::Arc<PdfImage>,
         layer: usize,
     },
+}
+
+impl Item {
+    pub fn layer_mut(&mut self) -> &mut usize {
+        match self {
+            Item::Polyline { layer, .. }
+            | Item::Arc { layer, .. }
+            | Item::Text { layer, .. }
+            | Item::Fill { layer, .. }
+            | Item::Image { layer, .. }
+            | Item::Picture { layer, .. } => layer,
+        }
+    }
 }
 
 /// Points of a circular arc counter-clockwise from `a0` to `a1` degrees, no chord farther than

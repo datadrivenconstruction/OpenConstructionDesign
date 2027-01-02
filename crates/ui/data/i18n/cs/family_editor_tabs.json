@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Tento argument není uzamčen k rovině: není co odemknout.",
+ "fe.ref.unresolved": "Poloha roviny {name} není známa: nejprve opravte rodinu. Nic se nezměnilo.",
  "cmd.mgr.family_editor": "Editor rodin",
  "cmd.mgr.family_new": "Nová rodina",
  "cmd.mgr.family_flex": "Flexibilní rodina",

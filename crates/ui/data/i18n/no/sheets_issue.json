@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": tittelfeltet dekker den ved 1:{scale} på {paper}. Passer i rammen ved: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": tittelfeltet dekker den ved 1:{scale} på {paper}. Ingen av de oppførte målestokkene eller arkformatene rommer det",
  "sheets.paper.warn_heavy": "«{title}»: modellen er for stor for én visning; objekter som mangler eller ikke skjuler det bak seg: {n}",
+ "sheets.paper.warn_simpler": "«{title}»: svært stor modell; komponenter tegnet forenklet: {n}",
  "sheets.paper.warn_revisions": "Eldre revisjoner vises ikke: {n}",
  "sheets.print.hint": "Felt: {number}, {name}",
  "sheets.print.progress": "{n} av {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Start skyen over en visning plassert på arket",
  "sheets.redline.few": "Denne markeringen trenger flere punkter",
  "sheets.redline.hint": "Markering: klikk punkter på arket, Enter eller dobbeltklikk plasserer den, Esc avbryter",
- "sheets.redline.need_text": "Skriv markeringsteksten i saksvinduet først"
+ "sheets.redline.need_text": "Skriv markeringsteksten i saksvinduet først",
+ "sheets.paper.warn_overlap": "«{title}»: visningene tegnes oppå hverandre"
 }

@@ -1026,3 +1026,36 @@ fn calculated_empty_text_is_a_value_not_uncalculated() {
     assert!(no_calc(&rep).is_empty(), "{rep:?}");
     assert_eq!(heights(&m), before, "{rep:?}");
 }
+
+/// A formula in a parameter column: never applied, and never read as a cleared value.
+#[test]
+fn a_formula_in_a_parameter_column_keeps_the_value() {
+    use ddc_model::{PVal, ParamSet, ParamSpec, ParamType};
+    let mut m = model();
+    let spec = ParamSpec {
+        name: "Mark".into(),
+        ptype: ParamType::Text,
+        per_type: false,
+        unit: String::new(),
+        group: String::new(),
+        guid: None,
+        categories: vec!["wall".into()],
+    };
+    let p = m.add_param(&spec).unwrap();
+    let kept = PVal::Text("A".into());
+    m.set_param_values(&[ParamSet { param: p, kind: "wall".into(), id: 1, value: Some(kept.clone()) }]).unwrap();
+    let a = export(&m, "param_f_a");
+    let g: Grid = {
+        let mut wb: Xlsx<_> = open_workbook(&a).unwrap();
+        wb.worksheet_range(WALLS).unwrap().rows().map(|r| r.to_vec()).collect()
+    };
+    let (r, c) = (row_of(&g, 1) as u32, col(&g, "Mark") as u16);
+    for (tag, result) in [("nc", ""), ("cached", "B")] {
+        let q = tmp(&format!("edge_param_f_{tag}"));
+        rewrite(&a, &q, &[], |_, _| {}, &[(WALLS, r, c, "=\"B\"", result)]);
+        let rep = apply(&mut m, &q);
+        assert_eq!(m.param_values(p).unwrap().get(&("wall".to_string(), 1)), Some(&kept), "{tag}: {rep:?}");
+        let named = if result.is_empty() { no_calc(&rep).len() } else { formula_left(&rep) };
+        assert_eq!(named, 1, "{tag}: {rep:?}");
+    }
+}

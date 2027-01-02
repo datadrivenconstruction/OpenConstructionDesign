@@ -7,7 +7,7 @@
  "mcp.check.running": "Ellenőrzés",
  "mcp.check.tip": "Úgy csatlakozik ehhez a kiszolgálóhoz, mint egy MI-kliens, és megmondja, mi a baj és mi a teendő.",
  "mcp.check.result": "Eredmény",
- "mcp.check.ok": "Csatlakozva",
+ "mcp.check.ok": "A kiszolgáló válaszol",
  "mcp.check.bad": "Nincs kapcsolat",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "HIBA",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Még nincs tárolt hozzáférési token. Kapcsolja be itt az MCP-kiszolgálót, amely létrehozza, majd másolja ki a kliens konfigurációját.",
  "mcp.check.next.token_rejected": "A tárolt token nem egyezik a futó szerkesztő által használttal (megújult, másik szerkesztő vagy régebbi verzió). Másolja ki újra a kliens konfigurációját; a ddc mcp stdio parancs maga olvassa be az aktuális tokent.",
  "mcp.check.next.editor_not_taking_calls": "A kiszolgáló fut, de a szerkesztő ablaka most nem fogad hívásokat: hozza előtérbe, zárja be a párbeszédablakokat, várja meg a futó műveletet, majd ellenőrizze újra.",
- "mcp.check.next.broken": "A kiszolgáló válaszol, de nem a várt módon: olvassa el a fenti sorokat, frissítse a szerkesztőt, és próbálja újra."
+ "mcp.check.next.broken": "A kiszolgáló válaszol, de nem a várt módon: olvassa el a fenti sorokat, frissítse a szerkesztőt, és próbálja újra.",
+ "mcp.client.label": "MI-kliens",
+ "mcp.client.other": "Egyéb (HTTP)",
+ "mcp.client.run": "Futtassa ezt egy terminálban.",
+ "mcp.client.paste": "Adja hozzá ezt a következőhöz: {file}.",
+ "mcp.client.token": "A másolt szöveg tartalmazza a hozzáférési tokent.",
+ "mcp.client.waiting": "Várakozás a kliens első hívására. A beállítás hozzáadása után indítsa újra.",
+ "mcp.client.connected": "Csatlakozva: {name}"
 }

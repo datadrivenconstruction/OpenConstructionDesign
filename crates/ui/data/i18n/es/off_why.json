@@ -26,5 +26,7 @@
  "off_why.in_use": "Está en uso",
  "off_why.unsaved": "Guárdelo primero",
  "off_why.read_end": "Primero lea el texto hasta el final",
- "off_why.read_width": "Ensanche la ventana para ver todo el texto"
+ "off_why.read_width": "Ensanche la ventana para ver todo el texto",
+ "off_why.no_sheet": "Abra primero una hoja",
+ "off_why.no_set": "Todavía no hay ningún juego de hojas"
 }

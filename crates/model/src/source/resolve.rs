@@ -160,6 +160,10 @@ pub(crate) fn drop_element(
         "curtain_wall" => {
             snaps.save(db, "curtain_panel", "cw", id)?;
             db.execute("DELETE FROM curtain_panel WHERE cw=?1", [id])?;
+            if crate::wall_edit::has_table(db, "curtain_edit")? {
+                snaps.save(db, "curtain_edit", "cw", id)?;
+                db.execute("DELETE FROM curtain_edit WHERE cw=?1", [id])?;
+            }
         }
         "stair" => {
             snaps.save(db, "stair_qty", "stair", id)?;
@@ -268,8 +272,13 @@ fn write_field(
             return super::write_uparam(db, snaps, &slot, &dec(v).unwrap_or(Sql::Null));
         }
     }
+    if super::is_note(field) {
+        // a circuit is read from the file again
+        return Ok(false);
+    }
     if let Some(key) = field.strip_prefix("p:") {
         snaps.save(db, "prop", "ref", id)?;
+        let (v, given) = super::unit_of(v).map_or((v, None), |(v, u)| (v, Some(u.to_string())));
         match dec(v) {
             Some(Sql::Null) | None => {
                 db.execute(
@@ -278,14 +287,14 @@ fn write_field(
                 )?;
             }
             Some(val) => {
-                let unit: String = db
+                let here: Option<String> = db
                     .query_row(
                         "SELECT unit FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
                         params![kind, id, key],
                         |r| r.get(0),
                     )
-                    .optional()?
-                    .unwrap_or_default();
+                    .optional()?;
+                let unit = given.or(here).unwrap_or_default();
                 db.execute(
                     "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,?4,?5)",
                     params![kind, id, key, val, unit],
@@ -365,11 +374,29 @@ fn rebase_field(
     let Some(mut base) = load_base(db, &mut Shapes::new(), source, guid)? else {
         return Ok(());
     };
-    let key = vec![field.to_string()];
-    let now = current_fields(db, kind, id, &key)?
-        .and_then(|m| m.get(field).cloned())
-        .unwrap_or(J::Null);
-    base.vals.insert(field.to_string(), now);
+    if super::is_note(field) {
+        let now = super::note_now(db, source, id, field)?.unwrap_or(J::Null);
+        match super::circuits::way_of(field) {
+            Some(way) => {
+                let ways = base.vals.entry(super::CIRCUITS_HERE.to_string()).or_insert_with(|| J::Object(Default::default()));
+                if let Some(ways) = ways.as_object_mut() {
+                    ways.remove(way);
+                    if !now.is_null() {
+                        ways.insert(way.to_string(), now);
+                    }
+                }
+            }
+            None => {
+                base.vals.insert(field.to_string(), now);
+            }
+        }
+    } else {
+        let key = vec![field.to_string()];
+        let now = current_fields(db, kind, id, &key)?
+            .and_then(|m| m.get(field).cloned())
+            .unwrap_or(J::Null);
+        base.vals.insert(field.to_string(), now);
+    }
     snaps.save(db, "src_base", "id", base.row)?;
     db.execute(
         "UPDATE src_base SET vals=?2 WHERE id=?1",
@@ -512,7 +539,9 @@ impl Model {
                         }
                     }
                     (ConflictCase::EditEdit, Pick::Theirs) => {
+                        let zone = c.field == super::ZONE_HERE;
                         if alive
+                            && !(zone && super::zones::take_zone(db, &mut snaps, &c.source, c.element, &c.theirs)?)
                             && !write_field(
                                 db, &mut snaps, &c.kind, c.element, &c.field, &c.theirs,
                             )?
@@ -534,6 +563,11 @@ impl Model {
                             }
                             unlink(db, &mut snaps, &c.source, &c.guid)?;
                             st.deleted += 1;
+                        } else if alive && super::is_note(&c.field) {
+                            rebase_field(
+                                db, &mut snaps, &c.source, &c.guid, &c.kind, c.element, &c.field,
+                            )?;
+                            st.deferred += 1;
                         } else if alive {
                             write_field(db, &mut snaps, &c.kind, c.element, &c.field, &J::Null)?;
                         }

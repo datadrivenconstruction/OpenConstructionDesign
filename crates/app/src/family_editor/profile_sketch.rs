@@ -261,6 +261,14 @@ fn rule_geo(kind: usize, a: usize, b: usize, sk: &ProfileSketch) -> Option<Geo> 
     })
 }
 
+/// A value still open in its field counts without Enter.
+fn typed_value(p: &mut Panel, names: &dyn Fn(&str) -> Option<Q>) -> Result<(), ValueError> {
+    if p.editing.is_some() {
+        p.commit(names)?;
+    }
+    Ok(())
+}
+
 /// Status-line text: degrees of freedom with the verdict colour.
 pub fn status_label(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, p: &Panel) {
     let Some((dof, v)) = p.status() else {
@@ -508,7 +516,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
         let names: Vec<String> = RULES.iter().map(|r| cat.t(r.0)).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         p.r_kind = p.r_kind.min(RULES.len() - 1);
-        widgets::dropdown(ui, th, "profile_sketch.rule", &mut p.r_kind, &refs, None);
+        ddc_ui::widgets::field::in_row_named(&cat.t("gap_rule.rule"), || widgets::dropdown(ui, th, "profile_sketch.rule", &mut p.r_kind, &refs, None));
         let (_, two, lines) = RULES[p.r_kind];
         let h = if lines { "L" } else { "P" };
         let _ = field(ui, th, "ri7.ra", &mut p.r_a, h, 40.0);
@@ -546,12 +554,18 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
             .on_hover_text(cat.t("profile_sketch.use_profile_tip"))
             .clicked()
         {
-            match p.sk.profile_json() {
-                Ok(j) => {
-                    s.f.s_json = j;
-                    p.err = None;
+            match typed_value(p, &names) {
+                Err(e) => {
+                    let (k, m) = value_err(&e);
+                    p.err = Some(cat.tf(k, &[("msg", &m)]));
                 }
-                Err(e) => p.err = Some(cat.t(&format!("profile_sketch.err.profile.{}", e.key()))),
+                Ok(()) => match p.sk.profile_json() {
+                    Ok(j) => {
+                        s.f.s_json = j;
+                        p.err = None;
+                    }
+                    Err(e) => p.err = Some(cat.t(&format!("profile_sketch.err.profile.{}", e.key()))),
+                },
             }
         }
     });
@@ -582,6 +596,17 @@ mod tests {
             Ok::<_, ()>(sk.analyze())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn a_typed_dimension_counts_without_enter() {
+        let mut p = Panel::default();
+        square(&mut p);
+        let t = p.place_dim(0, 1, [0.0, -0.2]).unwrap();
+        p.edit_text = "700mm".into();
+        typed_value(&mut p, &none).unwrap();
+        assert_eq!(p.editing, None);
+        assert_eq!(p.sk.dim(t).unwrap().text, "700mm");
     }
 
     #[test]

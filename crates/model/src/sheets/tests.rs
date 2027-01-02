@@ -658,3 +658,123 @@ fn numbering_by_a_pattern_is_one_undo_step_and_a_clash_changes_nothing() {
     m.undo().unwrap();
     assert_eq!((numbers(&m), m.sheet_number_pattern().unwrap()), (vec!["1".into(), "2".into(), "S-02".into()], None));
 }
+
+#[test]
+fn a_drawing_set_run_again_steps_past_the_numbers_of_other_sheets() {
+    let mut m = Model::open(":memory:").unwrap();
+    let sheet = |key: &str, number: &str| DsetSheet { key: key.into(), def: SheetDef::new(number, key), viewports: vec![], schedules: vec![] };
+    let mut p = DsetPlan { set_name: "Set".into(), sheets: vec![sheet("cover", "A-1"), sheet("plan:1", "A-2")], ..DsetPlan::default() };
+    let ids = m.apply_drawing_set(&p).unwrap().sheets;
+    let copy = m.duplicate_sheet(ids[1], true, "copy").unwrap();
+    assert_eq!(m.sheet(copy).unwrap().number, "A-3");
+    p.sheets = vec![sheet("cover", "A-1"), sheet("plan:1", "A-2"), sheet("plan:2", "A-3"), sheet("sections:1", "A-4")];
+    let ids = m.apply_drawing_set(&p).unwrap().sheets;
+    let numbers: Vec<String> = ids.iter().map(|&id| m.sheet(id).unwrap().number).collect();
+    assert_eq!(numbers, ["A-1", "A-2", "A-5", "A-4"]);
+    assert_eq!(m.sheet(copy).unwrap().number, "A-3");
+}
+
+#[test]
+fn a_drawing_set_run_again_keeps_what_was_placed_by_hand() {
+    let mut m = Model::open(":memory:").unwrap();
+    let shown = DsetViewport { view: DsetRef::Def(0), scale: 100.0, center: (180.0, 150.0), crop: None, title: "1-1".into() };
+    let sheet = DsetSheet { key: "sections:1".into(), def: SheetDef::new("A-1", "S"), viewports: vec![shown], schedules: vec![] };
+    let p = DsetPlan { set_name: "Set".into(), views: vec![section()], sheets: vec![sheet], ..DsetPlan::default() };
+    let first = m.apply_drawing_set(&p).unwrap();
+    let (id, view) = (first.sheets[0], first.views[0]);
+    let (run, mut moved) = m.viewports(id).unwrap().remove(0);
+    moved.center = (90.0, 80.0);
+    m.update_viewport(run, &moved).unwrap();
+    let own = m.add_viewport(&ViewportDef { center: (300.0, 60.0), ..moved.clone() }).unwrap();
+    let mut line = section();
+    line.a.0 += 1.0;
+    line.b.0 += 1.0;
+    m.update_view_def(view, &line).unwrap();
+    // the planner hands a line moved by hand back as it is
+    let p = DsetPlan { views: vec![line.clone()], ..p };
+    for _ in 0..2 {
+        let again = m.apply_drawing_set(&p).unwrap();
+        assert_eq!(again.kept, 3);
+        let on: Vec<(i64, (f64, f64))> = m.viewports(id).unwrap().into_iter().map(|v| (v.0, v.1.center)).collect();
+        assert_eq!(on, [(run, (90.0, 80.0)), (own, (300.0, 60.0))]);
+        assert_eq!(m.view_def(view).unwrap(), line);
+    }
+}
+
+#[test]
+fn a_reference_names_the_sheet_of_the_set_not_a_copy_or_a_hand_sheet() {
+    let mut m = Model::open(":memory:").unwrap();
+    let view = ViewRef::View(m.add_view_def(&section()).unwrap());
+    let on = |m: &mut Model, number: &str, field: Option<&str>| {
+        let mut s = SheetDef::new(number, "S");
+        if let Some(f) = field {
+            s.fields.insert(f.into(), "sections:1".into());
+        }
+        let id = m.add_sheet(&s).unwrap();
+        m.add_viewport(&vp(id, view)).unwrap();
+        id
+    };
+    on(&mut m, "H-1", None);
+    let set = on(&mut m, "A-1", Some(DSET_FIELD));
+    let copy = m.duplicate_sheet(set, true, "copy").unwrap();
+    m.move_sheet(copy, -2).unwrap();
+    let numbers: Vec<String> = m.view_placements().unwrap().into_iter().map(|p| p.sheet_number).collect();
+    let copied = m.sheet(copy).unwrap().number;
+    assert_eq!(numbers, ["A-1".to_string(), "H-1".into(), copied]);
+}
+
+#[test]
+fn a_table_moved_by_hand_stays_when_the_set_is_run_again() {
+    let mut m = Model::open(":memory:").unwrap();
+    let table = |key: &str, x: f64| DsetSchedule { key: key.into(), pos: (x, 250.0), max_h: 0.0 };
+    let sheet = |doors: &str, x: f64| DsetSheet { key: "schedules:1".into(), def: SheetDef::new("A-1", "S"), viewports: vec![], schedules: vec![table(doors, x), table("walls", 200.0)] };
+    let mut p = DsetPlan { set_name: "Set".into(), sheets: vec![sheet("doors@0-5", 20.0)], ..DsetPlan::default() };
+    let id = m.apply_drawing_set(&p).unwrap().sheets[0];
+    let doors = m.schedule_places(id).unwrap()[0].0;
+    m.move_schedule_place(doors, (50.0, 90.0)).unwrap();
+    let own = SchedulePlace { sheet: id, schedule: "rooms".into(), pos: (300.0, 90.0) };
+    m.add_schedule_place(&own).unwrap();
+    // more doors and another planned place
+    p.sheets = vec![sheet("doors@0-9", 25.0)];
+    for _ in 0..2 {
+        assert_eq!(m.apply_drawing_set(&p).unwrap().kept, 2);
+        let mut on: Vec<(String, (f64, f64))> = m.schedule_places(id).unwrap().into_iter().map(|s| (s.1.schedule.split('@').next().unwrap_or("").to_string(), s.1.pos)).collect();
+        on.sort_by(|a, b| a.0.cmp(&b.0));
+        let want = [("doors~all", (50.0, 90.0)), ("rooms", (300.0, 90.0)), ("walls", (200.0, 250.0))];
+        assert_eq!(on, want.map(|w| (w.0.to_string(), w.1)));
+    }
+}
+
+#[test]
+fn each_part_of_a_split_table_keeps_the_place_given_by_hand() {
+    let mut m = Model::open(":memory:").unwrap();
+    let part = |key: &str, x: f64| DsetSchedule { key: key.into(), pos: (x, 250.0), max_h: 0.0 };
+    let sheet = SheetDef::new("A-1", "S");
+    let schedules = vec![part("doors@0-24", 20.0), part("doors@24-48", 200.0)];
+    let p = DsetPlan { set_name: "Set".into(), sheets: vec![DsetSheet { key: "schedules:1".into(), def: sheet, viewports: vec![], schedules }], ..DsetPlan::default() };
+    let id = m.apply_drawing_set(&p).unwrap().sheets[0];
+    let second = m.schedule_places(id).unwrap()[1].0;
+    m.move_schedule_place(second, (300.0, 90.0)).unwrap();
+    for _ in 0..2 {
+        assert_eq!(m.apply_drawing_set(&p).unwrap().kept, 1);
+        let mut on: Vec<(f64, f64)> = m.schedule_places(id).unwrap().iter().map(|s| s.1.pos).collect();
+        on.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(on, [(20.0, 250.0), (300.0, 90.0)]);
+    }
+}
+
+#[test]
+fn a_scale_and_a_crop_given_by_hand_stay_when_the_set_is_run_again() {
+    let mut m = Model::open(":memory:").unwrap();
+    let shown = DsetViewport { view: DsetRef::Def(0), scale: 100.0, center: (180.0, 150.0), crop: None, title: "1-1".into() };
+    let sheet = DsetSheet { key: "sections:1".into(), def: SheetDef::new("A-1", "S"), viewports: vec![shown], schedules: vec![] };
+    let p = DsetPlan { set_name: "Set".into(), views: vec![section()], sheets: vec![sheet], ..DsetPlan::default() };
+    let id = m.apply_drawing_set(&p).unwrap().sheets[0];
+    let (vid, mut own) = m.viewports(id).unwrap().remove(0);
+    (own.scale, own.crop) = (50.0, Some([0.0, 0.0, 4.0, 3.0]));
+    m.update_viewport(vid, &own).unwrap();
+    for _ in 0..2 {
+        assert_eq!(m.apply_drawing_set(&p).unwrap().kept, 1);
+        assert_eq!(m.viewports(id).unwrap(), [(vid, own.clone())]);
+    }
+}

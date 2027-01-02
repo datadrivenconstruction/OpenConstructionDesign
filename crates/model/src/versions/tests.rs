@@ -284,6 +284,22 @@ fn a_note_needs_a_name_and_fits_the_caps() {
 }
 
 #[test]
+fn a_note_that_cannot_be_written_leaves_the_old_one() {
+    let d = Dir::new();
+    let (_m, p, _, _) = project(&d);
+    let v = snapshot(&p, NOW, &note("Issued"), &Keep::default()).unwrap();
+    // a folder with the name of the side file refuses the write on every system
+    let side = note_path(&v.path).with_extension("json.tmp");
+    fs::create_dir(&side).unwrap();
+    assert!(set_note(&p, &v.path, &note("Renamed")).is_err());
+    assert_eq!(list(&p).unwrap()[0].note.as_ref().unwrap().name, "Issued");
+    fs::remove_dir(&side).unwrap();
+    set_note(&p, &v.path, &note("Renamed")).unwrap();
+    assert_eq!(list(&p).unwrap()[0].note.as_ref().unwrap().name, "Renamed");
+    assert!(!side.exists());
+}
+
+#[test]
 fn a_branch_starts_a_new_project_from_a_version() {
     let d = Dir::new();
     let (mut m, p, level, t) = project(&d);

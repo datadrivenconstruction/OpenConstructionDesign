@@ -132,6 +132,43 @@ const TRACKED: &[(&str, &[&str])] = &[
 /// Tables whose rows reach the file as generic proxies, not as their own class.
 const PROXY: [&str; 3] = ["mesh", "solid", "mass"];
 
+/// Tables whose rows reach the file but are not counted in [`ExportStats`].
+const UNCOUNTED: &[(&str, &[&str])] = &[
+    ("freeform", &["freeform"]),
+    ("shell_elem", &["shell-roof", "shell-slab"]),
+    ("gridshell", &["g6/gridshell"]),
+];
+
+/// The entities that stand for each row, by GlobalId: what a reader of the file sees of it.
+pub(super) fn row_guids(model: &Model, g: &Guids) -> Result<super::RowGuids, String> {
+    let table: HashMap<&str, &str> =
+        TRACKED.iter().chain(UNCOUNTED).flat_map(|(t, kinds)| kinds.iter().map(move |k| (*k, *t))).collect();
+    let mut out = super::RowGuids::new();
+    let mut put = |table: &str, id: i64, guid: &str| out.entry((table.to_string(), id)).or_default().push(guid.to_string());
+    for (kind, id, guid) in g.issued() {
+        let Some((kind, id)) = normal_kind(kind, id) else { continue };
+        // one wall, and one footing under it, for all the pieces of a spline wall
+        if matches!(kind.as_str(), "wall_spline" | "g6/strip_footing_spline") {
+            for wall in model.spline_wall_pieces(id).map_err(|e| e.to_string())? {
+                if kind == "wall_spline" {
+                    put("wall", wall, guid);
+                    continue;
+                }
+                let e = |e: rusqlite::Error| format!("db: {e}");
+                let mut st = model.sql().prepare_cached("SELECT id FROM strip_footing WHERE wall=?1").map_err(e)?;
+                let under = st.query_map([wall], |r| r.get::<_, i64>(0)).map_err(e)?;
+                for footing in under {
+                    put("strip_footing", footing.map_err(e)?, guid);
+                }
+            }
+        } else if let Some(t) = table.get(kind.as_str()) {
+            put(t, id, guid);
+        }
+    }
+    out.values_mut().for_each(|v| v.sort());
+    Ok(out)
+}
+
 /// Export kind and row of a GlobalId request, for the ones that carry the row in the kind text.
 fn normal_kind(kind: &str, id: i64) -> Option<(String, i64)> {
     if let Some(rest) = kind.strip_prefix("g6/") {

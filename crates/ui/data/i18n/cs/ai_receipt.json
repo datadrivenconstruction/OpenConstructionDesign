@@ -21,7 +21,7 @@
  "ai.receipt.promote": "Zprovoznit",
  "ai.receipt.promote.tip": "Převede rodinu návrhu na pracovní (jeden krok zpět)",
  "ai.receipt.promoted": "Rodina je nyní pracovní",
- "ai.receipt.promote_failed": "Rodinu nelze zprovoznit",
+ "ai.receipt.promote_failed": "Rodinu nelze zprovoznit. Zkuste to znovu; pokud se to opakuje, nahlaste to z nápovědy.",
  "cmd.ai.receipt_undo": "Vrátit zpět poslední plán AI",
  "ai.receipt.play": "Přehrát stavbu",
  "ai.receipt.play.tip": "Sledujte, jak se tato změna staví, kamera sleduje",

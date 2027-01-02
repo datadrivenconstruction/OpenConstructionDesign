@@ -5,6 +5,7 @@
 //! crash capture (the panic hook writes a note, the shell flushes a snapshot).
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
+use super::recover_old;
 use super::recover_rows::{self as rows, Danger, Ev, ListState, Nav};
 use super::EditorApp;
 use crate::jobs::{Job, Poll};
@@ -75,6 +76,8 @@ pub struct Autosave {
     held_since: Option<Instant>,
     /// How long a hold defers a snapshot; a field so a test needs no clock far in the past.
     gesture_cap: Duration,
+    /// The family edits beside the working file.
+    pub(super) drafts: super::recover_drafts::Written,
 }
 
 impl Autosave {
@@ -151,6 +154,7 @@ impl Default for Autosave {
             banner: None,
             held_since: None,
             gesture_cap: GESTURE_CAP,
+            drafts: Default::default(),
         }
     }
 }
@@ -268,6 +272,8 @@ pub struct Recover {
     /// Offered for a damaged `project`: a restore binds to no file, so Save never replaces it.
     pub damaged: bool,
     pub unread: Unread,
+    /// Whose snapshots these are, in the list of edits older than their files.
+    pub old: Vec<recover_old::Owner>,
 }
 
 /// Snapshots worth offering: newer than the file; for a model without a file, only if
@@ -277,7 +283,7 @@ pub fn scan(folder: &Path, crashed: bool) -> Option<Recover> {
 }
 
 /// Modification time of `p` through the clock that also runs in the browser build.
-fn file_time_of(p: &Path) -> Option<SystemTime> {
+pub(super) fn file_time_of(p: &Path) -> Option<SystemTime> {
     ddc_model::wtime::modified(&std::fs::metadata(p).ok()?).ok()
 }
 
@@ -288,7 +294,7 @@ pub fn scan_for(folder: &Path, crashed: bool, project: Option<&Path>) -> Option<
 }
 
 /// The snapshot of a dead window's working file: the edits that were in no file.
-fn of_dead_window(s: &SnapInfo, base: &str) -> bool {
+pub(super) fn of_dead_window(s: &SnapInfo, base: &str) -> bool {
     let name = s.path.file_name().map(|n| n.to_string_lossy().into_owned());
     name.is_some_and(|n| n.strip_prefix(base).is_some_and(|r| r.starts_with(".r")))
 }
@@ -323,6 +329,7 @@ pub fn all_for(folder: &Path, project: &Path) -> Option<Recover> {
         ..Default::default()
     });
     r.snaps.extend(held_by(folder, Some(project), None, list));
+    r.snaps.extend(recover_old::of(folder, project));
     if r.snaps.is_empty() {
         return None;
     }
@@ -358,6 +365,7 @@ fn collect_snaps(
         diff: None,
         damaged: false,
         unread: Unread::default(),
+        old: vec![],
     })
 }
 
@@ -405,7 +413,7 @@ pub fn recovered_name(bad: &Path, first: bool) -> String {
 }
 
 /// Families `<base>.r*` and `<base>.i*` (without `.snap-<ms>`) that rotation of the common name leaves alone.
-fn side_families(folder: &Path, base: &str) -> Vec<PathBuf> {
+pub(super) fn side_families(folder: &Path, base: &str) -> Vec<PathBuf> {
     let pre = format!("{base}.");
     let mut v: Vec<PathBuf> = std::fs::read_dir(folder)
         .into_iter()
@@ -447,11 +455,13 @@ pub fn bump_later(folder: &Path, project: Option<&Path>) -> u32 {
 pub fn offer_for_arg(list: Vec<Recover>, arg: &Path) -> Option<Recover> {
     let abs = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
     let key = crate::project::path_key(&abs(arg));
-    list.into_iter().find(|r| {
+    let (old, bound): (Vec<Recover>, Vec<Recover>) = list.into_iter().partition(Recover::is_old);
+    let own = bound.into_iter().find(|r| {
         r.project
             .as_deref()
             .is_some_and(|p| crate::project::path_key(&abs(p)) == key)
-    })
+    });
+    own.or_else(|| old.into_iter().find_map(|r| r.only(arg)))
 }
 
 fn undecided_file(folder: &Path, project: Option<&Path>) -> PathBuf {
@@ -464,12 +474,19 @@ fn undecided_file(folder: &Path, project: Option<&Path>) -> PathBuf {
 pub fn mark_undecided(folder: &Path, project: Option<&Path>) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let text = project.map_or_else(String::new, |p| p.display().to_string());
+    // an earlier promise was made for another state of the file: its older edits must not be taken
+    // for edits of the file as it is now
+    let now = file_mark(project);
+    let mark = match std::fs::read_to_string(undecided_file(folder, project)) {
+        Ok(t) if t.lines().nth(2).and_then(|l| l.strip_prefix("file ")) != Some(now.as_str()) => "changed".into(),
+        _ => now,
+    };
     // the first line is the project; the second says which release left the promise, the third
     // what the file was then
     let text = format!("{text}
 version {}
 file {}
-", env!("CARGO_PKG_VERSION"), file_mark(project));
+", env!("CARGO_PKG_VERSION"), mark);
     // on the disk before the caller removes the working file: half a promise offers nothing
     ddc_io::fsutil::replace_durably_bytes(&undecided_file(folder, project), text.as_bytes())
         .map_err(std::io::Error::other)
@@ -535,20 +552,28 @@ pub fn settle_recovery(folder: &Path, project: Option<&Path>) {
     }
 }
 
-/// Dialogs for all unresolved projects; a promise with nothing left to offer is cleared.
+/// Dialogs for all unresolved projects; a promise with nothing left to offer is cleared. Edits
+/// older than their files come in one list of their own, shown last.
 pub fn pending_recoveries(folder: &Path) -> Vec<Recover> {
-    undecided(folder)
+    recover_old::gather(folder);
+    let mut v: Vec<Recover> = undecided(folder)
         .into_iter()
         .filter_map(|p| {
             let p = p.as_deref();
             let same = file_untouched(folder, p);
+            let moved = p.filter(|_| !same).is_none_or(|p| recover_old::take(folder, p));
             let r = with_held_since(scan_since(folder, true, p, same), folder, p, same);
-            if r.is_none() {
+            if r.is_none() && moved {
                 let _ = std::fs::remove_file(undecided_file(folder, p));
             }
             r
         })
-        .collect()
+        .collect();
+    // the queue is taken from its end
+    if let Some(old) = recover_old::list(folder) {
+        v.insert(0, old);
+    }
+    v
 }
 
 /// Session started: marker in the autosave folder; returns whether a marker already existed (crash exit).
@@ -653,7 +678,7 @@ pub fn held_for(folder: &Path, project: Option<&Path>, after: Option<SystemTime>
     held_by(folder, project, after, &ddc_model::snapshot_infos)
 }
 
-fn held_by(
+pub(super) fn held_by(
     folder: &Path,
     project: Option<&Path>,
     after: Option<SystemTime>,
@@ -734,7 +759,8 @@ pub fn hold_snapshots(folder: &Path, snaps: &[SnapInfo]) -> usize {
     }
     snaps
         .iter()
-        .filter(|s| !is_held(&s.path))
+        // edits older than their file wait where they are, whichever dialog showed them
+        .filter(|s| !is_held(&s.path) && !recover_old::holds(&s.path))
         .filter(|s| match s.path.file_name() {
             Some(name) => std::fs::rename(&s.path, dir.join(name)).is_err(),
             None => true,
@@ -995,7 +1021,7 @@ impl EditorApp {
 
     /// Read-only window with no edits: a snapshot protects nothing, the file is intact anyway.
     pub(crate) fn nothing_to_snapshot(&self) -> bool {
-        self.ed.project.read_only() && !self.ed.is_dirty()
+        self.ed.project.read_only() && !self.ed.is_dirty() && !super::recover_drafts::any(self)
     }
 
     /// After a caught panic: the last snapshot and a promise to offer it at launch.
@@ -1005,6 +1031,7 @@ impl EditorApp {
         crate::ai::apply_job::settle(self);
         // a stuck copy must not cost the edits: past the limit the final copy is written anyway
         self.wait_snapshot(CRASH_WAIT);
+        super::recover_drafts::on_crash(self);
         self.flush_autosave();
         if let Some(dir) = self.prefs.autosave_folder() {
             let p = &self.ed.project;
@@ -1084,6 +1111,7 @@ impl EditorApp {
 
     /// Every frame: schedule a snapshot, write the scheduled one, remind about saving.
     pub(crate) fn autosave_tick(&mut self, ctx: &egui::Context) {
+        super::recover_drafts::tick(self, ctx);
         if !self.autosave_on() {
             // no folder for a copy: the reminder is all the person has
             if self.prefs.autosave {
@@ -1331,14 +1359,13 @@ impl EditorApp {
         let Some(r) = self.autosave.banner.as_ref() else {
             return;
         };
-        let name = r
-            .project
+        let (project, _) = r.whose();
+        let name = project
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let full = r
-            .project
+        let full = project
             .as_ref()
             .map(|p| p.display().to_string())
             .unwrap_or_default();
@@ -1427,6 +1454,12 @@ impl EditorApp {
     /// Later: snapshots leave the rotation; the third time they count as handled and go to
     /// `_archive` (nothing is deleted).
     fn set_aside(&mut self, r: &Recover) {
+        if r.is_old() {
+            // they are out of the rotation already, and only the person ends their offer
+            let msg = later_text(&self.sh.cat, "recover.later_done");
+            self.sh.toasts.push(Level::Info, msg, None);
+            return;
+        }
         let Some(dir) = self.prefs.autosave_folder() else {
             return;
         };
@@ -1533,15 +1566,20 @@ impl EditorApp {
         }
         let focus_restore = modal
             && pending.is_none()
-            && ctx.memory(|m| m.focused().is_none())
+            && super::pane_focus::focused(ctx).is_none()
             && ctx.input(|i| kit::fresh_key(i, egui::Key::Enter))
             && rows::enter_focuses_restore(&r.snaps, r.pick);
         let mut ev: Option<Ev> = None;
+        let old = r.is_old();
+        let (project, file_time) = r.whose();
         let _ = kit::modal_dialog("recover", ctx, |ui| {
             ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
             kit::modal_title(ui, c.t("recover.title"));
-            ui.label(RichText::new(c.t("recover.lead")).color(th.c("text.secondary")));
-            if let Some(n) = &note {
+            let lead = if old { "recover.old_lead" } else { "recover.lead" };
+            ui.label(RichText::new(c.t(lead)).color(th.c("text.secondary")));
+            if old {
+                // several ends of the program, some long ago: no one note tells about them
+            } else if let Some(n) = &note {
                 let name = n
                     .file_name()
                     .map(|f| f.to_string_lossy().into_owned())
@@ -1562,10 +1600,10 @@ impl EditorApp {
             }
             ui.add_space(space::MD);
             // the queue holds one dialog per project: say which one this is
-            if let Some(name) = r.project.as_ref().and_then(|p| p.file_name()) {
+            if let Some(name) = project.as_ref().and_then(|p| p.file_name()) {
                 kit::elided(ui, &name.to_string_lossy());
             }
-            let note = match (r.project.is_some(), r.file_time) {
+            let note = match (project.is_some() || old, file_time) {
                 (false, _) => c.t("recover.untitled_note"),
                 (true, Some(t)) => c.tf("recover.file_time", &[("time", fmt_time(t).as_str())]),
                 (true, None) => c.t("recover.file_missing"),
@@ -1676,11 +1714,22 @@ impl EditorApp {
                                 egui::Align::Min,
                             );
                             let rel_x = x + abs_w + space::SM;
+                            let beside = match r.owner(&s.path) {
+                                Some(o) => {
+                                    let name = o.project.as_ref().and_then(|p| p.file_name());
+                                    let at = o.file_time.map_or_else(
+                                        || c.t("recover.file_missing"),
+                                        |t| c.tf("recover.file_time", &[("time", fmt_time(t).as_str())]),
+                                    );
+                                    format!("{} · {at}", name.unwrap_or_default().to_string_lossy())
+                                }
+                                None => rows::rel_time(c, now_ms, s.ms),
+                            };
                             if !cut && stop - rel_x > icon_size::LG {
                                 widgets::text::paint_in(
                                     ui,
                                     band(rel_x, stop),
-                                    &rows::rel_time(c, now_ms, s.ms),
+                                    &beside,
                                     th.font(Role::Caption),
                                     sem.text_secondary,
                                     egui::Align::Min,
@@ -1726,6 +1775,18 @@ impl EditorApp {
                         crate::collab::diff_view::table_grid(ui, c, v);
                     }
                     Err(e) => kit::error_note(ui, e),
+                }
+            }
+            // these edits are no difference of the models the comparison shows
+            if let Some(p) = r.snaps.get(r.pick).map(|s| s.path.clone()).filter(|p| !r.unread.has(p)) {
+                let id = egui::Id::new(("recover.drafts", &p));
+                let open = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| {
+                    let s = super::recover_drafts::told(c, &super::recover_drafts::of_copy(&p));
+                    ui.data_mut(|d| d.insert_temp(id, s.clone()));
+                    s
+                });
+                if !open.is_empty() {
+                    kit::warn_note(ui, open);
                 }
             }
             ui.add_space(space::MD);
@@ -1862,7 +1923,7 @@ impl EditorApp {
                 );
             }
             (Some(2), Some(p)) => {
-                if let Err(e) = ddc_model::archive_snapshot(&p) {
+                if let Err(e) = recover_old::archive(&p) {
                     r.diff = Some(Err(e.to_string()));
                 } else {
                     r.snaps.remove(r.pick);
@@ -1875,7 +1936,7 @@ impl EditorApp {
                 let failed = r
                     .snaps
                     .iter()
-                    .find_map(|s| ddc_model::archive_snapshot(&s.path).err());
+                    .find_map(|s| recover_old::archive(&s.path).err());
                 r.snaps.retain(|s| s.path.exists());
                 r.pick = first_good(&r.snaps);
                 r.diff = failed.map(|e| Err(e.to_string()));
@@ -1885,7 +1946,8 @@ impl EditorApp {
         }
         if close {
             self.chrome.recover_note = None;
-            if !handled {
+            // the list belongs to no one project whose ordinary offer it could settle
+            if !handled && !old {
                 settle_recovery(&r.folder, r.project.as_deref());
             }
             self.next_recovery();
@@ -1901,7 +1963,10 @@ impl EditorApp {
         let mut now = false;
         let mut browse = false;
         let mut left_folder = false;
+        let mut review = None;
         let c = &self.sh.cat;
+        let bad_copies: Vec<String> =
+            self.web_keep.iter().flat_map(|k| k.unreadable().iter().map(move |s| k.says(c, s))).collect();
         let p = &mut self.prefs;
         kit::Dialog::new("autosave", c.t("autosave.title"), kit::DialogSize::Form)
             .open(&mut open)
@@ -1932,6 +1997,16 @@ impl EditorApp {
                         browse = r.browse;
                         left_folder = r.left_folder;
                     });
+                for (i, text) in bad_copies.iter().enumerate() {
+                    ui.separator();
+                    ui.label(c.t("web_keep.damaged_next"));
+                    ui.label(text);
+                    ui.push_id(i, |ui| {
+                        if Button::secondary(&c.t("recover.banner_review")).show(ui, th).clicked() {
+                            review = Some(i);
+                        }
+                    });
+                }
                 ui.separator();
                 ui.horizontal(|ui| {
                     now = crate::off_why::gate(ui, p.autosave, "option", |ui| {
@@ -1955,6 +2030,10 @@ impl EditorApp {
                     };
                 });
             });
+        if let (Some(i), Some(k)) = (review, self.web_keep.as_mut()) {
+            k.review(i);
+            open = false;
+        }
         self.autosave_open = open;
         if browse {
             if let Some(d) = crate::file_pick::Dlg::new().pick_folder() {
@@ -2211,9 +2290,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Offer with nothing to offer goes away by itself: the file was saved after the snapshot.
+    /// The file was saved after the edits: they never replace it, and they are not lost either.
     #[test]
-    fn an_offer_older_than_the_file_is_dropped() {
+    fn edits_older_than_the_file_are_offered_beside_it() {
         let d = scratch("older");
         let (work, auto) = (d.join("work"), d.join("auto"));
         std::fs::create_dir_all(&work).unwrap();
@@ -2222,8 +2301,23 @@ mod tests {
         crate::project::sweep_dir(&work, &auto);
         std::thread::sleep(Duration::from_millis(1100));
         std::fs::write(&proj, b"saved later").unwrap();
-        assert!(pending_recoveries(&auto).is_empty());
-        assert!(undecided(&auto).is_empty());
+        // the dialog may be closed without an answer as often as one likes
+        for start in 1..=3 {
+            let found = pending_recoveries(&auto);
+            assert_eq!(found.len(), 1, "start {start}");
+            let r = &found[0];
+            assert!(r.is_old() && r.project.is_none(), "bound to no file");
+            assert_eq!(r.snaps.len(), 1);
+            let at = file_time_of(&proj).unwrap();
+            assert!(r.snaps[0].ms <= at.duration_since(UNIX_EPOCH).unwrap().as_millis());
+            assert_eq!(r.whose(), (Some(proj.clone()), Some(at)), "both dates are known");
+            assert!(undecided(&auto).is_empty(), "no promise for the file itself");
+            assert_eq!(std::fs::read(&proj).unwrap(), b"saved later");
+        }
+        let own = offer_for_arg(pending_recoveries(&auto), &proj);
+        assert!(own.is_some_and(|r| r.is_old()), "also when the file is opened by name");
+        assert!(offer_for_arg(pending_recoveries(&auto), &d.join("q.ddc")).is_none());
+        assert_eq!(all_for(&auto, &proj).map(|r| r.snaps.len()), Some(1), "a copy when the file breaks");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -2452,6 +2546,22 @@ mod tests {
         assert!(a.ed.save_project().is_err(), "a plain save has no file to write");
         assert_eq!(state(&bad), bad0, "the damaged file is untouched");
         assert_eq!(state(&prev), prev0, "the .prev is neither written nor rotated");
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_recovery_copy_of_a_newer_format_is_not_restored() {
+        let d = scratch("newer");
+        let mut a = autosave_app(d.join("auto"));
+        let other = Model::open(":memory:").unwrap();
+        let next = crate::collab::claim_newer(other.sql());
+        let snap = other.autosave_as(&d.join("auto").join("house.ddc"), 3).unwrap();
+        let before = a.ed.model.content_hash().unwrap();
+        let e = a.restore(&snap, None, false).err().expect("refused");
+        assert!(e.contains(&crate::collab::newer_words(next)), "{e}");
+        assert_eq!(a.ed.model.content_hash().unwrap(), before, "the open project stays");
+        assert!(snap.is_file(), "and so does the copy");
         drop(a);
         let _ = std::fs::remove_dir_all(&d);
     }

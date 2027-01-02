@@ -1,0 +1,17 @@
+# Own line weights: plan and window.
+size 1800x1300
+scale 1
+sample-demo house
+mode select
+quiet
+fit
+frames 6
+ai-tool create_drawing_set {"title":"x","pen_set":{"name":"Heavy","base":"iso","rows":[{"max":50,"cut":1.0,"outline":0.5,"thin":0.18,"hatch":0.13,"dim":0.18,"tag":2.5,"dim_text":2.5,"grid_text":3.5},{"cut":1.0,"outline":0.18,"thin":0.18,"hatch":0.13,"dim":0.18,"tag":2.5,"dim_text":2.5,"grid_text":3.5}]}}
+wait 3
+frames 8
+shot plan.png
+open-sheet 2
+wait 2
+frames 8
+shot sheet.png
+set-pdf pens-{lang}.pdf

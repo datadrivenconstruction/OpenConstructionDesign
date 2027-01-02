@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Os contornos mostram as novas camadas. Junções, ambientes e quantidades são atualizados após a confirmação da alteração.",
+ "type_layers.draft_limit": "Prévia: {n} de {of} elementos",
  "type_layers.layer.insert": "Inserir camada abaixo",
  "type_layers.layer.delete": "Excluir camada",
  "type_layers.layer.delete_last": "Um tipo precisa de pelo menos uma camada",
